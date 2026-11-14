@@ -143,6 +143,9 @@ namespace Icaro.EditorTools
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = s_SpriteHits[i];
+                // Os pedaços do portal quebrado voltam ao lugar quando ele abre: nada pode ficar em cima deles
+                if (s_BastionPortal && hit.transform.IsChildOf(s_BastionPortal.transform))
+                    continue;
                 bool seen = hit.collider.TryGetComponent(out MeshRenderer renderer) && renderer.enabled;
                 if (seen && hit.distance < visible)
                 {
@@ -208,9 +211,10 @@ namespace Icaro.EditorTools
             // Sela: a leste e a oeste do santuário
             foreach (float s in new[] { -1f, 1f })
                 Brazier(set, stones, k_Saddle + Vector3.right * s * 4.4f, 0f);
-            // Bastião: na frente do portal quebrado
+            // Bastião: no plinto do portal quebrado, dos dois lados dos degraus, longe de tudo que cai e volta ao lugar
+            // (um ficava em cima da viga caída e, quando o portal se reconstruía, ficava no ar)
             foreach (float s in new[] { -1f, 1f })
-                Brazier(set, stones, B(4f + s * 8f, k_TerraceHigh, 38f), 0f);
+                Brazier(set, stones, B(4f + s * 6.5f, k_TerraceHigh + 1.2f, 44.4f), 0f);
             // Vilas do Alto: dos lados do portal inteiro
             foreach ((Vector3 floor, Vector3 facing) in s_SpritePortals)
             {
@@ -257,7 +261,7 @@ namespace Icaro.EditorTools
                 Candles(set, s_NicheRune.bounds.center + Vector3.down * 2.4f + BDir(0f, 0f, -1f) * 0.45f, 1, 0.3f);
             // Portal quebrado: no plinto, dos dois lados dos degraus
             foreach (float s in new[] { -1f, 1f })
-                Candles(set, B(4f + s * 6f, k_TerraceHigh + 1f, 45f), 2, 1f);
+                Candles(set, B(4f + s * 5f, k_TerraceHigh + 1.2f, 45.6f), 2, 0.4f);
             // Monólitos dos portais das Vilas do Alto
             foreach ((Vector3 floor, Vector3 facing) in s_SpritePortals)
             {

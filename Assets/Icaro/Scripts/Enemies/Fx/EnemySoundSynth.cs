@@ -1,8 +1,10 @@
 namespace Icaro
 {
     // Síntese dos sons dos ataques dos inimigos (sem UnityEngine: o EnemySounds converte em AudioClip e a prévia fora
-    // do Unity grava os mesmos sons em WAV). Sabor de 8 e 16 bits (onda quadrada, bits reduzidos, amostra segurada a
-    // 22 kHz) com corpo grave. Cada som devolve as amostras mono a 44,1 kHz, normalizadas.
+    // do Unity grava os mesmos sons em WAV). Os tiros e chilros têm sabor de 8 e 16 bits (onda quadrada, bits
+    // reduzidos, amostra segurada a 22 kHz); os baques e explosões (morteiro, pancada do Orbe, pouso e torrão do
+    // Pé-de-Musgo) são limpos, sem bits reduzidos (pedido do usuário em 2026-11-13: ficavam granulados), com o grave em
+    // ruído filtrado duas vezes. Cada som devolve as amostras mono a 44,1 kHz, normalizadas.
     public static class EnemySoundSynth
     {
         public const int Rate = 44100;
@@ -12,8 +14,8 @@ namespace Icaro
         public static readonly string[] Names =
         {
             "PlasmaCarga", "PlasmaTiro", "PlasmaImpacto", "MariposaCarga", "MariposaTiro", "MariposaImpacto",
-            "MorteiroTiro", "MorteiroAssobio", "MorteiroExplosao", "MusgoRugido", "MusgoRosnado", "MusgoPouso",
-            "MusgoGarra", "MusgoArranca", "MusgoTorrao", "MusgoNuvem", "MusgoAtordoado",
+            "MorteiroTiro", "MorteiroVoo", "MorteiroExplosao", "OrbeImpacto", "MusgoRugido", "MusgoRosnado", "MusgoPouso",
+            "MusgoGarra", "MusgoArranca", "MusgoTorrao", "MusgoNuvem", "MusgoAtordoado", "GolemTremor", "GolemEmerge", "PlantaRacha", "PlantaBrota",
         };
 
         public static float[] ByName(string name)
@@ -27,8 +29,9 @@ namespace Icaro
                 case "MariposaTiro": return MothShot();
                 case "MariposaImpacto": return MothHit();
                 case "MorteiroTiro": return MortarLaunch();
-                case "MorteiroAssobio": return MortarWhistle();
+                case "MorteiroVoo": return MortarWhistle();
                 case "MorteiroExplosao": return MortarBlast();
+                case "OrbeImpacto": return OrbSlam();
                 case "MusgoRugido": return MossRoar();
                 case "MusgoRosnado": return MossGrowl();
                 case "MusgoPouso": return MossLand();
@@ -37,6 +40,10 @@ namespace Icaro
                 case "MusgoTorrao": return ClodHit();
                 case "MusgoNuvem": return SporeCloud();
                 case "MusgoAtordoado": return MossStun();
+                case "GolemTremor": return GolemRumble();
+                case "GolemEmerge": return GolemEmerge();
+                case "PlantaRacha": return PlantCrack();
+                case "PlantaBrota": return PlantSprout();
                 default: return new float[0];
             }
         }
@@ -117,28 +124,137 @@ namespace Icaro
             return Drive(thunk + tube + blop + puff, 1.4f);
         });
 
-        // Assobio da bola caindo (1,2 s, desce de tom; o tom acompanha o tempo de voo)
-        public static float[] MortarWhistle() => Render("MorteiroAssobio", 1.2f, (t, d, s) =>
+        // Voo da bola (1,2 s; o tom acompanha o tempo de voo): ronco grave de ar deslocado, de uma coisa pesada girando,
+        // que cresce e sobe um pouco de tom chegando perto (como o Doppler de algo vindo na direção de quem ouve)
+        public static float[] MortarWhistle() => Render("MorteiroVoo", 1.2f, (t, d, s) =>
         {
             float u = t / d;
-            float f = 1500f - 900f * u;
-            float tone = SynthMath.Sin(s.Phase(0, f + 18f * SynthMath.Sin(2f * SynthMath.PI * 7f * t)) * 2f * SynthMath.PI);
-            float breath = s.Band(0, s.Noise(), f, 0.95f) * 1.2f;
-            float env = SynthMath.Clamp01(u * 4f) * (0.4f + 0.6f * u);
-            return (tone * 0.22f + breath * 0.08f) * env;
-        });
+            float env = (0.12f + 0.88f * SynthMath.Pow(u, 2.2f)) * SynthMath.Clamp01(t / 0.08f);
+            float cut = 0.012f + 0.03f * u * u;
+            float air = s.Low(1, s.Low(0, s.Noise(), cut), cut) * 9f;
+            float hum = s.Band(0, s.Noise(), 150f + 230f * SynthMath.Pow(u, 1.6f), 0.985f) * 3.2f;
+            float rush = s.Band(1, s.Noise(), 520f + 700f * u * u, 0.9f) * SynthMath.Pow(u, 3f) * 0.9f;
+            float sub = SynthMath.Sin(s.Phase(0, 36f + 26f * u) * 2f * SynthMath.PI) * 0.35f;
+            float tumble = 0.72f + 0.2f * SynthMath.Sin(2f * SynthMath.PI * (4.5f + 2.5f * u) * t) +
+                           0.08f * SynthMath.Sin(2f * SynthMath.PI * 11f * t);
+            return Drive((air + hum + rush + sub) * tumble * env * 0.35f, 1f);
+        }, false);
 
-        // Explosão de esporos: estrondo grave com ruído granulado e crepitar no fim
-        public static float[] MortarBlast() => Render("MorteiroExplosao", 1.15f, (t, d, s) =>
+        // Explosão de esporos (1,4 s): golpe surdo, estrondo grave liso que desce, sopro dos esporos abrindo e a terra
+        // chovendo de volta (chiado suave, sem estalos)
+        public static float[] MortarBlast() => Render("MorteiroExplosao", 1.4f, (t, d, s) =>
         {
-            float attack = SynthMath.Clamp01(t / 0.004f);
-            float boom = s.Low(0, Crush(s.Noise(), 24f), SynthMath.Lerp(0.4f, 0.02f, SynthMath.Clamp01(t / 0.5f))) *
-                         SynthMath.Exp(-t * 4.2f) * 1.5f;
-            float sub = SynthMath.Sin(s.Phase(0, 30f + 45f * SynthMath.Exp(-t * 7f)) * 2f * SynthMath.PI) * SynthMath.Exp(-t * 4.5f) * 0.95f;
-            float crackle = t > 0.12f && s.Random() < 0.05f * SynthMath.Exp(-(t - 0.12f) * 3f) ? s.Noise() * 0.7f : 0f;
-            float snap = t < 0.02f ? s.Noise() * (1f - t / 0.02f) * 0.8f : 0f;
-            return Drive((boom + sub + crackle + snap) * attack, 1.6f);
-        });
+            float attack = SynthMath.Clamp01(t / 0.003f);
+            float sub = SynthMath.Sin(s.Phase(0, 26f + 62f * SynthMath.Exp(-t * 9f)) * 2f * SynthMath.PI) *
+                        SynthMath.Exp(-t * 3.2f) * 1.1f;
+            float punch = SynthMath.Sin(s.Phase(1, 85f + 150f * SynthMath.Exp(-t * 42f)) * 2f * SynthMath.PI) *
+                          SynthMath.Exp(-t * 22f) * 0.8f;
+            float cut = SynthMath.Lerp(0.22f, 0.012f, t / 0.7f);
+            float rumble = s.Low(1, s.Low(0, s.Noise(), cut), cut) * SynthMath.Exp(-t * 3.6f) * 4.5f;
+            float knock = s.Low(2, s.Noise(), 0.45f) * SynthMath.Exp(-t * 70f) * 0.7f;
+            float puff = s.Band(0, s.Noise(), 420f - 180f * SynthMath.Clamp01(t / 0.6f), 0.9f) *
+                         SynthMath.Exp(-t * 5f) * 1.6f;
+            float rain = s.Low(3, s.Band(1, s.Noise(), 1400f, 0.55f), 0.35f) * SynthMath.Clamp01((t - 0.12f) * 6f) *
+                         SynthMath.Exp(-SynthMath.Clamp01(t - 0.12f) * 3.2f) * 0.6f;
+            return Drive((sub + punch + rumble + knock + puff + rain) * attack, 1.3f);
+        }, false);
+
+        // Pancada do Orbe no chão (1 s): baque pesado e limpo de terra, um golpe surdo e o vidro do orbe ressoando por
+        // baixo, com a terra assentando
+        public static float[] OrbSlam() => Render("OrbeImpacto", 1.0f, (t, d, s) =>
+        {
+            float attack = SynthMath.Clamp01(t / 0.002f);
+            float sub = SynthMath.Sin(s.Phase(0, 30f + 75f * SynthMath.Exp(-t * 13f)) * 2f * SynthMath.PI) *
+                        SynthMath.Exp(-t * 4.6f) * 1.15f;
+            float punch = SynthMath.Sin(s.Phase(1, 120f + 200f * SynthMath.Exp(-t * 55f)) * 2f * SynthMath.PI) *
+                          SynthMath.Exp(-t * 28f) * 0.75f;
+            float cut = SynthMath.Lerp(0.3f, 0.015f, t / 0.4f);
+            float earth = s.Low(1, s.Low(0, s.Noise(), cut), cut) * SynthMath.Exp(-t * 6.5f) * 4f;
+            float glass = (SynthMath.Sin(s.Phase(2, 690f) * 2f * SynthMath.PI) +
+                           0.6f * SynthMath.Sin(s.Phase(3, 1043f) * 2f * SynthMath.PI)) *
+                          SynthMath.Clamp01(t / 0.01f) * SynthMath.Exp(-t * 6f) * 0.07f;
+            float settle = s.Low(3, s.Band(0, s.Noise(), 1100f, 0.5f), 0.3f) * SynthMath.Clamp01((t - 0.06f) * 8f) *
+                           SynthMath.Exp(-SynthMath.Clamp01(t - 0.06f) * 5f) * 0.4f;
+            return Drive((sub + punch + earth + glass + settle) * attack, 1.35f);
+        }, false);
+
+        // ---------- Golem saindo do chão ----------
+
+        // Tremor antes do Golem sair (1,2 s): ronco grave do chão subindo, pedra rangendo e a terra começando a rachar
+        public static float[] GolemRumble() => Render("GolemTremor", 1.2f, (t, d, s) =>
+        {
+            float u = t / d;
+            float env = SynthMath.Clamp01(t / 0.25f) * (0.35f + 0.65f * u);
+            float cut = 0.008f + 0.02f * u;
+            float rumble = s.Low(1, s.Low(0, s.Noise(), cut), cut) * 12f;
+            float shake = 0.7f + 0.3f * SynthMath.Sin(2f * SynthMath.PI * (7f + 6f * u) * t);
+            float sub = SynthMath.Sin(s.Phase(0, 30f + 8f * u) * 2f * SynthMath.PI) * 0.45f;
+            float grind = s.Band(0, s.Noise(), 210f + 90f * u, 0.97f) * (0.5f + 0.5f * SynthMath.Sin(2f * SynthMath.PI * 3.3f * t)) * 1.8f;
+            // estalos da terra rachando, cada vez mais juntos, filtrados (sem chiado)
+            float cracks = s.Random() < 0.0004f + 0.0022f * u * u ? s.Noise() * 1.4f : 0f;
+            cracks = s.Low(2, cracks, 0.3f) * 2f;
+            return Drive((rumble * shake + sub + grind) * env + cracks * u, 1.2f);
+        }, false);
+
+        // O Golem se desenterrando (2,4 s): a terra estourando com um baque, pedra raspando enquanto ele sobe, terra
+        // escorrendo dos ombros e um passo pesado no fim
+        public static float[] GolemEmerge() => Render("GolemEmerge", 2.4f, (t, d, s) =>
+        {
+            float attack = SynthMath.Clamp01(t / 0.003f);
+            float burst = SynthMath.Sin(s.Phase(0, 28f + 70f * SynthMath.Exp(-t * 10f)) * 2f * SynthMath.PI) *
+                          SynthMath.Exp(-t * 4.5f) * 1.1f;
+            float cut = SynthMath.Lerp(0.25f, 0.012f, t / 0.5f);
+            float earth = s.Low(1, s.Low(0, s.Noise(), cut), cut) * SynthMath.Exp(-t * 3.5f) * 4.5f;
+            // subindo (0,3 a 1,9 s): pedra raspando, em ondas
+            float rise = SynthMath.Clamp01((t - 0.3f) * 3f) * SynthMath.Clamp01((1.9f - t) * 3f);
+            float scrape = s.Band(0, s.Noise(), 160f + 60f * SynthMath.Sin(2f * SynthMath.PI * 1.7f * t), 0.96f) *
+                           (0.55f + 0.45f * SynthMath.Sin(2f * SynthMath.PI * 2.6f * t)) * rise * 2.4f;
+            float groan = s.Low(2, Saw(s.Phase(1, 38f + 10f * SynthMath.Sin(2f * SynthMath.PI * 0.8f * t))), 0.04f) * rise * 0.7f;
+            // terra escorrendo
+            float spill = s.Low(3, s.Band(1, s.Noise(), 1000f, 0.5f), 0.3f) * SynthMath.Clamp01((t - 0.1f) * 4f) *
+                          SynthMath.Exp(-SynthMath.Clamp01(t - 0.1f) * 1.4f) * 0.55f;
+            // passo pesado no fim (2,0 s)
+            float k = t - 2.0f;
+            float step = k >= 0f
+                ? SynthMath.Sin(s.Phase(2, 32f + 60f * SynthMath.Exp(-k * 14f)) * 2f * SynthMath.PI) * SynthMath.Exp(-k * 9f) * 1.1f +
+                  s.Low(4, s.Noise(), 0.12f) * SynthMath.Exp(-k * 18f) * 1.2f
+                : 0f;
+            return Drive((burst + earth) * attack + scrape + groan + spill + step, 1.3f);
+        }, false);
+
+        // ---------- Flor-canhão brotando da pedra ----------
+
+        // Pedra rachando antes da flor sair (0,8 s): estalos secos de rocha, cada vez mais juntos, e um rangido de
+        // raiz forçando por dentro
+        public static float[] PlantCrack() => Render("PlantaRacha", 0.8f, (t, d, s) =>
+        {
+            float u = t / d;
+            float env = SynthMath.Clamp01(t / 0.08f);
+            float cracks = s.Random() < 0.0006f + 0.004f * u * u ? s.Noise() * 1.6f : 0f;
+            cracks = s.Band(0, cracks, 1800f, 0.6f) * 2.2f + s.Low(0, cracks, 0.2f) * 1.2f;
+            float creak = s.Band(1, Saw(s.Phase(0, 90f + 70f * u + 12f * SynthMath.Sin(2f * SynthMath.PI * 5f * t))), 700f, 0.9f) *
+                          (0.4f + 0.6f * u) * 0.8f;
+            float grind = s.Low(1, s.Low(2, s.Noise(), 0.03f), 0.03f) * 3f * u;
+            return Drive((cracks + creak + grind) * env, 1.3f);
+        }, false);
+
+        // A flor estourando a pedra e subindo (1,4 s): estalo de pedra partindo, cascalho caindo, o caule subindo
+        // num farfalhar de folhas e as pétalas abrindo num sopro
+        public static float[] PlantSprout() => Render("PlantaBrota", 1.4f, (t, d, s) =>
+        {
+            float snap = s.Low(0, s.Noise(), 0.5f) * SynthMath.Exp(-t * 45f) * 1.6f +
+                         SynthMath.Sin(s.Phase(0, 70f + 140f * SynthMath.Exp(-t * 20f)) * 2f * SynthMath.PI) *
+                         SynthMath.Exp(-t * 12f) * 0.7f;
+            float gravel = (s.Random() < 0.004f * SynthMath.Exp(-t * 2.5f) ? s.Noise() * 1.4f : 0f);
+            gravel = s.Band(0, gravel, 2600f, 0.5f) * 1.6f;
+            float rise = SynthMath.Clamp01((t - 0.1f) * 4f) * SynthMath.Clamp01((0.95f - t) * 4f);
+            float rustle = s.Band(1, s.Noise(), 3000f + 1200f * SynthMath.Sin(2f * SynthMath.PI * 6f * t), 0.7f) *
+                           (0.5f + 0.5f * SynthMath.Sin(2f * SynthMath.PI * 9f * t)) * rise * 0.6f;
+            float stalk = s.Low(1, Saw(s.Phase(1, 110f + 160f * SynthMath.Clamp01(t / 0.9f))), 0.05f) * rise * 0.45f;
+            float k = t - 0.95f;
+            float bloom = k >= 0f ? s.Band(2, s.Noise(), 900f + 1400f * k, 0.6f) * SynthMath.Exp(-k * 6f) * SynthMath.Clamp01(k * 20f) * 0.9f : 0f;
+            return Drive(snap + gravel + rustle + stalk + bloom, 1.3f);
+        }, false);
 
         // ---------- Pé-de-Musgo (chefe do Bosque) ----------
 
@@ -175,12 +291,13 @@ namespace Icaro
         {
             float sub = SynthMath.Sin(s.Phase(0, 28f + 70f * SynthMath.Exp(-t * 9f)) * 2f * SynthMath.PI) *
                         SynthMath.Exp(-t * 4f) * 1.2f;
-            float thud = s.Low(0, Crush(s.Noise(), 20f), SynthMath.Lerp(0.3f, 0.02f, SynthMath.Clamp01(t / 0.3f))) *
-                         SynthMath.Exp(-t * 6f) * 1.6f;
-            float snap = t < 0.03f ? s.Noise() * (1f - t / 0.03f) : 0f;
-            float dirt = t > 0.08f && s.Random() < 0.035f * SynthMath.Exp(-(t - 0.08f) * 3.5f) ? s.Noise() * 0.5f : 0f;
-            return Drive(sub + thud + snap + dirt, 1.7f);
-        });
+            float cut = SynthMath.Lerp(0.3f, 0.015f, SynthMath.Clamp01(t / 0.35f));
+            float thud = s.Low(1, s.Low(0, s.Noise(), cut), cut) * SynthMath.Exp(-t * 5.5f) * 4.5f;
+            float knock = s.Low(2, s.Noise(), 0.4f) * SynthMath.Exp(-t * 60f) * 0.8f;
+            float dirt = s.Low(3, s.Band(0, s.Noise(), 1200f, 0.5f), 0.3f) * SynthMath.Clamp01((t - 0.08f) * 6f) *
+                         SynthMath.Exp(-SynthMath.Clamp01(t - 0.08f) * 3.5f) * 0.5f;
+            return Drive(sub + thud + knock + dirt, 1.5f);
+        }, false);
 
         // Garra passando (0,4 s): rasgo de ar descendo e um raspar de osso
         public static float[] MossSwipe() => Render("MusgoGarra", 0.4f, (t, d, s) =>
@@ -208,10 +325,11 @@ namespace Icaro
         {
             float sub = SynthMath.Sin(s.Phase(0, 40f + 60f * SynthMath.Exp(-t * 12f)) * 2f * SynthMath.PI) *
                         SynthMath.Exp(-t * 6f);
-            float splat = s.Low(0, s.Noise(), 0.2f) * SynthMath.Exp(-t * 9f) * 1.4f;
-            float bits = t > 0.05f && s.Random() < 0.04f * SynthMath.Exp(-(t - 0.05f) * 5f) ? s.Noise() * 0.6f : 0f;
-            return Drive(sub + splat + bits, 1.5f);
-        });
+            float splat = s.Low(1, s.Low(0, s.Noise(), 0.12f), 0.12f) * SynthMath.Exp(-t * 9f) * 3f;
+            float bits = s.Low(2, s.Band(0, s.Noise(), 1500f, 0.5f), 0.35f) * SynthMath.Clamp01((t - 0.05f) * 8f) *
+                         SynthMath.Exp(-SynthMath.Clamp01(t - 0.05f) * 6f) * 0.45f;
+            return Drive(sub + splat + bits, 1.4f);
+        }, false);
 
         // Nuvem de esporos se abrindo (1,2 s): sopro chiado e estalinhos
         public static float[] SporeCloud() => Render("MusgoNuvem", 1.2f, (t, d, s) =>
@@ -240,7 +358,8 @@ namespace Icaro
 
         delegate float Voice(float t, float duration, Synth s);
 
-        static float[] Render(string name, float duration, Voice voice)
+        // lofi: amostra segurada a 22 kHz (aspereza de 16 bits); desligado nos baques e explosões
+        static float[] Render(string name, float duration, Voice voice, bool lofi = true)
         {
             int count = (int)System.Math.Ceiling(duration * k_Rate);
             var samples = new float[count];
@@ -252,7 +371,7 @@ namespace Icaro
                 float t = i / (float)k_Rate;
                 float value = voice(t, duration, synth);
                 // Amostra segurada a 22 kHz (aspereza de 16 bits)
-                if ((i & 1) == 0)
+                if (!lofi || (i & 1) == 0)
                     held = value;
                 samples[i] = held;
                 peak = System.Math.Max(peak, System.Math.Abs(held));
@@ -296,10 +415,10 @@ namespace Icaro
         // Estado da síntese: fases dos osciladores, filtros e ruído, um por voz
         sealed class Synth
         {
-            readonly float[] m_Phase = new float[4];
-            readonly float[] m_Low = new float[4];
-            readonly float[] m_B1 = new float[4];
-            readonly float[] m_B2 = new float[4];
+            readonly float[] m_Phase = new float[6];
+            readonly float[] m_Low = new float[6];
+            readonly float[] m_B1 = new float[6];
+            readonly float[] m_B2 = new float[6];
             readonly System.Random m_Random;
 
             public Synth(int seed) => m_Random = new System.Random(seed);

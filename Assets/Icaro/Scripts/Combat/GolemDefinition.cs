@@ -7,6 +7,13 @@ namespace Icaro
     [CreateAssetMenu(menuName = "Ícaro/Inimigo Golem", fileName = "Inimigo_Golem")]
     public class GolemDefinition : EnemyDefinition
     {
+        [Header("Entrada")]
+        [Tooltip("Nos biomas com entrada pela mata, surge do chão se desenterrando (rachaduras, depois sai) em vez de " +
+                 "chegar andando; tempos no CombatBalance (EmergeWarning, EmergeDuration)")]
+        public bool EmergeFromGround = true;
+
+        public override bool EmergesFromGround => EmergeFromGround;
+
         [Header("Laser")]
         public float LaserRange = 45f;
 

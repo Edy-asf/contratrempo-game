@@ -47,7 +47,7 @@ namespace Icaro
         public bool AliveByRoomSize = true;
 
         [Tooltip("Área (m²) em que o limite de vivos fica igual ao da fórmula por sala")]
-        [Min(100f)] public float ReferenceArea = 2000f;
+        [Min(100f)] public float ReferenceArea = 1500f;
 
         [Tooltip("Quanto o tamanho pesa: 1 = proporcional à área, 0,5 = pela raiz (o dobro da área dá 1,41x)")]
         [Range(0.1f, 1f)] public float AreaExponent = 0.5f;
@@ -93,6 +93,41 @@ namespace Icaro
         public float SpawnJitter = 2.5f;
 
         public GameObject SpawnWarningPrefab;
+
+        [Header("Entrada pela mata (inimigos chegam de fora do domo)")]
+        [Tooltip("Biomas em que os inimigos surgem fora do domo e chegam andando (0 Bosque, 1 Arquipélago...). " +
+                 "O Golem sai do chão e a Flor-canhão continua no poleiro")]
+        public int[] WalkInBiomes = { 0 };
+
+        [Tooltip("Distância fora da borda do domo onde eles surgem (m, mínimo e máximo)")]
+        public Vector2 WalkInDistance = new Vector2(12f, 24f);
+
+        [Tooltip("Quanto para dentro da borda vão antes de começar a lutar (m)")]
+        public float WalkInInside = 5f;
+
+        [Tooltip("Velocidade da chegada em relação à de andar do inimigo (já com o multiplicador)")]
+        public float WalkInSpeedFactor = 1.3f;
+
+        [Tooltip("Velocidade da chegada dos voadores (Mariposa), m/s a 1,0x")]
+        public float WalkInFlyerSpeed = 8f;
+
+        [Tooltip("Ângulo mínimo entre dois pontos de chegada seguidos (graus), para virem de lados diferentes")]
+        public float WalkInSpread = 50f;
+
+        [Tooltip("Tempo máximo da chegada (s); passou disso, entra direto")]
+        public float WalkInTimeout = 15f;
+
+        [Tooltip("Golem saindo do chão: aviso das rachaduras e o tempo de se desenterrar (s a 1,0x; encurtam com o " +
+                 "multiplicador até 60%)")]
+        public float EmergeWarning = 1.2f;
+
+        public float EmergeDuration = 2.4f;
+
+        [Tooltip("Flor-canhão nos biomas com entrada pela mata: a pedra do poleiro racha (aviso, segundos a 1,0x; encurta com o multiplicador até 60%)")]
+        [Min(0.1f)] public float PlantEmergeWarning = 0.8f;
+
+        [Tooltip("Quanto a Flor-canhão leva para brotar da pedra e abrir (segundos a 1,0x; encurta como o aviso)")]
+        [Min(0.1f)] public float PlantEmergeDuration = 1.4f;
 
         [Header("Escala dos inimigos por sala (índice global 1 a 20)")]
         [Tooltip("Multiplicador da vida por sala (x = sala). Inicial: 1 + 0,07 x (sala - 1), cerca de x2,3 na sala 20")]
@@ -166,6 +201,9 @@ namespace Icaro
         [Tooltip("Vida máxima do Ícaro (o Player do Microgame tem 100)")]
         public float PlayerMaxHealth = 125f;
 
+        [Tooltip("Velocidade de movimento do Ícaro em relação ao Player do Microgame (andar, correr, agachado, no ar e o deslize, que segue a corrida; o dash e o pulo não mudam). 0,7 = 30% mais lento (pedido do usuário em 2026-11-14)")]
+        [Range(0.3f, 1.5f)] public float PlayerSpeedMultiplier = 0.7f;
+
         [Tooltip("Altura do Ícaro em pé, em metros (a cápsula do PlayerCharacterController; o Player do Microgame tem 1,8)")]
         [Min(1f)] public float PlayerHeight = 2f;
 
@@ -210,6 +248,37 @@ namespace Icaro
 
         [Tooltip("Invulnerável durante o dash")]
         public bool DashInvulnerable = true;
+
+        [Header("Pulo e deslize")]
+        [Tooltip("Força do pulo (o Microgame tem 9, ~2 m com a gravidade de 20; 9,8 dá ~2,4 m)")]
+        [Min(0f)] public float PlayerJumpForce = 9.8f;
+
+        [Tooltip("Velocidade de entrada do deslize em relação à corrida (no mínimo; entrando mais rápido, fica a de entrada)")]
+        [Min(1f)] public float SlideSpeedBoost = 1.1f;
+
+        [Tooltip("Segundos para o deslize sair da velocidade de corrida e cair até a de andar agachado (no plano)")]
+        [Min(0.1f)] public float SlideDuration = 1.4f;
+
+        [Tooltip("Quanto a ladeira acelera (descendo) ou freia (subindo) o deslize: fração da gravidade ao longo do chão")]
+        [Min(0f)] public float SlideSlopeGravity = 1f;
+
+        [Tooltip("Graus por segundo que o jogador consegue virar a direção do deslize")]
+        [Min(0f)] public float SlideSteer = 70f;
+
+        [Tooltip("Segundos entre o fim de um deslize e o começo do próximo")]
+        [Min(0f)] public float SlideCooldown = 0.35f;
+
+        [Tooltip("Velocidade mínima (fração da velocidade em solo, sem correr) para começar a deslizar")]
+        [Range(0f, 2f)] public float SlideMinSpeedRatio = 0.75f;
+
+        [Tooltip("Velocidade somada ao cair deslizando logo depois de pular de um deslize (encadear), em m/s")]
+        [Min(0f)] public float SlideChainBonus = 1.5f;
+
+        [Tooltip("Segundos depois de pousar em que o encadeamento ainda vale (C apertado nesse tempo)")]
+        [Min(0f)] public float SlideChainWindow = 0.5f;
+
+        [Tooltip("Teto da velocidade do deslize e do impulso no ar, em relação à corrida")]
+        [Min(1f)] public float SlideSpeedCapRatio = 1.6f;
 
         [Header("Justiça")]
         [Tooltip("Fração máxima da vida máxima do jogador que um golpe ou projétil comum tira de uma vez")]

@@ -10,7 +10,7 @@ namespace Icaro
     // distância média, para, agacha e brilha (o aviso) e salta até onde o jogador estava no começo do aviso (até
     // LeapMaxDistance), em arco, causando dano em área ao cair (quem estiver pulando alto escapa). Uma marca no chão
     // mostra o ponto da queda durante o aviso e o salto, piscando no fim. Depois, recarga. A velocidade base é a do
-    // jogador (sem os itens de velocidade, PlayerStats.BaseGroundSpeed) / PlayerSpeedDivisor, e o EnemyTimeScaler a
+    // jogador de antes da redução de 30% (sem os itens, PlayerStats.OriginalGroundSpeed) / PlayerSpeedDivisor, e o EnemyTimeScaler a
     // multiplica pelo multiplicador de tempo. Tempos no relógio dos inimigos (CombatTiming). Valores da ficha
     // (CascudoDefinition).
     [RequireComponent(typeof(EnemyController))]
@@ -121,7 +121,7 @@ namespace Icaro
             // Antes do EnemyTimeScaler (ordem 100) guardar a velocidade base
             var player = FindAnyObjectByType<PlayerCharacterController>();
             var playerStats = player ? player.GetComponent<PlayerStats>() : null;
-            float playerSpeed = playerStats ? playerStats.BaseGroundSpeed : player ? player.MaxSpeedOnGround : 0f;
+            float playerSpeed = playerStats ? playerStats.OriginalGroundSpeed : player ? player.MaxSpeedOnGround : 0f;
             BaseSpeed = playerSpeed > 0f ? playerSpeed / PlayerSpeedDivisor : FallbackSpeed;
             m_Agent.speed = BaseSpeed;
 
@@ -273,7 +273,7 @@ namespace Icaro
 
             EnemyFxBurst.PlayFlat(EnemyFxSprites.Scorch(EnemyFxStyle.Plasma), m_LeapTarget, m_LeapNormal, 1f, 3f,
                 SlamRadius, 3f);
-            EnemySounds.Play(EnemySounds.MortarBlast, m_LeapTarget, 1f, 0.75f, 0.06f, 8f);
+            EnemySounds.Play(EnemySounds.OrbSlam, m_LeapTarget, 1f, 1f, 0.05f, 8f);
 
             if (BossTarget.Exists && BossTarget.FlatDistance(m_LeapTarget) <= SlamRadius &&
                 BossTarget.Feet.y - m_LeapTarget.y <= SlamDodgeHeight)

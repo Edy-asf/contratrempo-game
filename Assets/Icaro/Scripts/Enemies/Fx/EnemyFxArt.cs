@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Icaro
 {
@@ -531,6 +532,448 @@ namespace Icaro
                         c.Set(x, y, col);
                         if (f <= 2)
                             c.Set(x + (Math.Cos(a) > 0 ? -1 : 1), y, i % 3 == 0 ? k_Moss[2] : k_Amber[2]);
+                    }
+                }
+
+                frames[f] = c;
+            }
+
+            return frames;
+        }
+
+        // ---------- explosão no chão (GroundExplosion) ----------
+
+        public const int GroundBlastFrames = 8;
+
+        // A parte deitada no terreno (12 px/m, desenhada de cima; o GroundMarker põe cada vértice no chão), 8 quadros:
+        // clarão, disco de fogo, onda de choque abrindo até o raio com o queimado no meio, a onda virando poeira e
+        // sumindo em degraus, e o queimado sozinho com brasas apagando (o último fica no chão até sumir)
+        public static PixelCanvas[] BlastGround(float radiusMeters)
+        {
+            int r = (int)Math.Ceiling(radiusMeters * GroundPixelsPerMeter);
+            int size = r * 2 + 4;
+            float m = size / 2f;
+            var frames = new PixelCanvas[GroundBlastFrames];
+            var random = new Random(57);
+            double w0 = random.NextDouble() * 6.28, w1 = random.NextDouble() * 6.28, w2 = random.NextDouble() * 6.28;
+            // brasas do queimado e riscos da explosão, iguais em todos os quadros
+            var embers = new (int x, int y)[14];
+            for (int i = 0; i < embers.Length; i++)
+            {
+                double a = random.NextDouble() * Math.PI * 2, d = Math.Sqrt(random.NextDouble()) * r * 0.5;
+                embers[i] = ((int)Math.Floor(m + Math.Cos(a) * d), (int)Math.Floor(m + Math.Sin(a) * d));
+            }
+
+            double[] rays = new double[11];
+            for (int i = 0; i < rays.Length; i++)
+                rays[i] = i * Math.PI * 2 / rays.Length + random.NextDouble() * 0.35;
+
+            float[] ring = { 0.42f, 0.62f, 0.8f, 0.93f, 1.0f, 1.04f, 0f, 0f };
+            for (int f = 0; f < GroundBlastFrames; f++)
+            {
+                var c = new PixelCanvas(size, size);
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    double dx = x + 0.5 - m, dy = y + 0.5 - m;
+                    double d = Math.Sqrt(dx * dx + dy * dy);
+                    double a = Math.Atan2(dy, dx);
+                    double wob = 1 + 0.045 * Math.Sin(a * 7 + w0) + 0.04 * Math.Sin(a * 3 + w1);
+                    double u = d / (r * wob);
+                    bool even = (x + y) % 2 == 0;
+
+                    // queimado (do quadro 2 em diante): miolo escuro, borda em xadrez e riscos saindo do centro
+                    if (f >= 2)
+                    {
+                        double s = d / (r * 0.46 * (1 + 0.08 * Math.Sin(a * 5 + w2) + 0.05 * Math.Sin(a * 11 + w0)));
+                        if (s < 1)
+                            c.Set(x, y, k_Smoke[0].WithAlpha(232));
+                        else if (s < 1.3 && even)
+                            c.Set(x, y, k_Smoke[1].WithAlpha(180));
+                        else if (u < 0.92)
+                            foreach (double ray in rays)
+                            {
+                                double diff = Math.Abs(Math.IEEERemainder(a - ray, Math.PI * 2));
+                                if (diff * d < 0.9 && even)
+                                {
+                                    c.Set(x, y, k_Soil[1].WithAlpha(190));
+                                    break;
+                                }
+                            }
+                    }
+
+                    switch (f)
+                    {
+                        case 0:
+                            if (u < 0.42)
+                                c.Set(x, y, u < 0.24 ? k_White : k_Amber[4]);
+                            break;
+                        case 1:
+                            if (u < 0.62)
+                                c.Set(x, y, u < 0.2 ? k_White : u < 0.42 ? k_Amber[4] : u < 0.55 ? k_Amber[3] : k_Amber[2]);
+                            break;
+                        default:
+                            if (f >= 6)
+                                break;
+                            // onda de choque: anel âmbar que vira poeira e se parte
+                            double outer = ring[f], width = f <= 3 ? 0.12 : 0.08;
+                            if (u > outer || u < outer - width)
+                                break;
+                            double breakup = Math.Sin(a * 9 + f * 1.3 + w1) + 0.5 * Math.Sin(a * 17 + w2);
+                            if (f == 4 && breakup < -0.2 || f == 5 && (breakup < 0.3 || !even))
+                                break;
+                            Px col = f == 2 ? (u > outer - width * 0.5 ? k_Amber[4] : k_Amber[3])
+                                : f == 3 ? (even ? k_Amber[2] : k_Soil[3])
+                                : f == 4 ? (even ? k_Soil[3] : k_Smoke[3])
+                                : k_Smoke[2];
+                            c.Set(x, y, col);
+                            break;
+                    }
+                }
+
+                // brasas no queimado, apagando
+                if (f >= 2)
+                    for (int i = 0; i < embers.Length; i++)
+                    {
+                        if (f >= 5 && i % 2 == 1 || f >= 7 && i % 3 != 0)
+                            continue;
+                        Px col = f <= 3 ? k_Amber[4] : f <= 5 ? k_Amber[3] : k_Amber[1];
+                        c.Set(embers[i].x, embers[i].y, col);
+                    }
+
+                // esporos assentando na beira (musgo aceso)
+                if (f >= 4)
+                {
+                    var r2 = new Random(91);
+                    for (int i = 0; i < 16; i++)
+                    {
+                        double a = r2.NextDouble() * Math.PI * 2, d = r * (0.6 + r2.NextDouble() * 0.4);
+                        if (f >= 7 && i % 2 == 1)
+                            continue;
+                        c.Set((int)Math.Floor(m + Math.Cos(a) * d), (int)Math.Floor(m + Math.Sin(a) * d),
+                            f >= 6 ? k_Moss[2] : k_Moss[4]);
+                    }
+                }
+
+                frames[f] = c;
+            }
+
+            return frames;
+        }
+
+        public const int BillowFrames = 6;
+
+        // Um tufo da nuvem da explosão (24 px/m, 32 x 32, centro no meio), 6 quadros: miolo branco, bola de fogo âmbar,
+        // fogo virando fumaça com esporos acesos, fumaça com brasas, fumaça rala em xadrez e os últimos pixels. Luz de
+        // cima (o alto um tom mais claro, a base mais escura). variant muda o contorno e as pintas.
+        public static PixelCanvas[] Billow(int variant)
+        {
+            const int size = 32;
+            const float m = 16f;
+            var frames = new PixelCanvas[BillowFrames];
+            var random = new Random(130 + variant * 17);
+            double w0 = random.NextDouble() * 6.28, w1 = random.NextDouble() * 6.28;
+            float[] radius = { 5.5f, 9.5f, 12f, 13f, 13.6f, 14f };
+            for (int f = 0; f < BillowFrames; f++)
+            {
+                var c = new PixelCanvas(size, size);
+                float R = radius[f];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    double dx = x + 0.5 - m, dy = y + 0.5 - m;
+                    double d = Math.Sqrt(dx * dx + dy * dy);
+                    double a = Math.Atan2(dy, dx);
+                    // bolhas na borda (couve-flor)
+                    double edge = R * (1 + 0.06 * Math.Sin(a * 5 + w0) + 0.045 * Math.Sin(a * 8 + w1) +
+                                       0.035 * Math.Sin(a * 13 + w0 * 2));
+                    double u = d / edge;
+                    if (u > 1)
+                        continue;
+                    bool even = (x + y) % 2 == 0;
+                    // luz de cima: y cresce para baixo
+                    int lift = dy < -R * 0.35 ? 1 : dy > R * 0.45 ? -1 : 0;
+                    switch (f)
+                    {
+                        case 0:
+                            c.Set(x, y, u < 0.55 ? k_White : k_Amber[4]);
+                            break;
+                        case 1:
+                            c.Set(x, y, u < 0.3 ? k_White : Shade(k_Amber, u < 0.6 ? 4 : u < 0.85 ? 3 : 2, lift));
+                            break;
+                        case 2:
+                            if (u > 0.86 && !even)
+                                break;
+                            c.Set(x, y, u < 0.4 ? Shade(k_Amber, 3, lift) : u < 0.7 ? Shade(k_Amber, 2, lift)
+                                : Shade(k_Smoke, 3, lift));
+                            break;
+                        case 3:
+                            if (u > 0.8 && !even)
+                                break;
+                            c.Set(x, y, Shade(k_Smoke, u < 0.5 ? 3 : 2, lift));
+                            break;
+                        case 4:
+                            if (!even || u > 0.85 && (x / 2 + y / 2) % 2 == 0)
+                                break;
+                            c.Set(x, y, Shade(k_Smoke, u < 0.6 ? 2 : 1, lift).WithAlpha(220));
+                            break;
+                        case 5:
+                            if (x % 2 != 0 || y % 2 != 0 || (x / 2 + y / 2 + variant) % 2 != 0 || u < 0.35)
+                                break;
+                            c.Set(x, y, k_Smoke[1].WithAlpha(190));
+                            break;
+                    }
+                }
+
+                // esporos acesos e brasas soltos no tufo
+                if (f >= 2 && f <= 4)
+                {
+                    var r2 = new Random(200 + variant * 7 + f);
+                    int count = f == 2 ? 9 : f == 3 ? 6 : 3;
+                    for (int i = 0; i < count; i++)
+                    {
+                        double a = r2.NextDouble() * Math.PI * 2, d = r2.NextDouble() * R * 0.8;
+                        Px col = i % 3 == 0 ? k_Moss[4] : f >= 4 ? k_Amber[1] : k_Amber[f == 2 ? 4 : 3];
+                        c.Set((int)Math.Floor(m + Math.Cos(a) * d), (int)Math.Floor(m + Math.Sin(a) * d), col);
+                    }
+                }
+
+                frames[f] = c;
+            }
+
+            return frames;
+        }
+
+        static Px Shade(Px[] ramp, int level, int lift) => ramp[Math.Max(0, Math.Min(ramp.Length - 1, level + lift))];
+
+        // Pedaços que espirram da explosão (24 px/m), 2 quadros girando de cada: torrão de terra, pedra e esporo aceso
+        public static PixelCanvas[] Debris()
+        {
+            var frames = new PixelCanvas[6];
+            for (int f = 0; f < 2; f++)
+            {
+                var soil = new PixelCanvas(6, 6);
+                soil.FillFlat(f == 0 ? PixelCanvas.Ellipse(3f, 3f, 2.4f, 1.7f) : PixelCanvas.Ellipse(3f, 3f, 1.7f, 2.4f), k_Soil[2]);
+                soil.Set(f == 0 ? 2 : 3, 2, k_Soil[4]);
+                soil.Set(f == 0 ? 3 : 2, 1 + f, k_Moss[3]);
+                soil.Outline(PixelRamps.Outline);
+                frames[f] = soil;
+
+                var stone = new PixelCanvas(5, 5);
+                stone.Rect(1, 1, 3, 3, k_Smoke[3]);
+                stone.Set(f == 0 ? 1 : 3, 1, k_Smoke[4]);
+                stone.Erase(f == 0 ? 3 : 1, 3);
+                stone.Outline(PixelRamps.Outline);
+                frames[2 + f] = stone;
+
+                var spore = new PixelCanvas(4, 4);
+                spore.Rect(1, 1, 2, 2, k_Amber[3]);
+                spore.Set(f == 0 ? 1 : 2, 1, k_White);
+                spore.Set(f == 0 ? 2 : 1, 2, k_Moss[4]);
+                frames[4 + f] = spore;
+            }
+
+            return frames;
+        }
+
+        public const int CrackFrames = 10;
+
+        // Chão rachando onde o Golem sai (12 px/m, deitado no terreno pelo GroundMarker), 10 quadros: 0 a 4 rachaduras
+        // abrindo do centro com luz ciano do núcleo lá embaixo (o aviso); 5 a terra estoura (buraco escuro, anel de
+        // terra revirada e torrões); 6 a 9 o buraco assenta com pedras e torrões (o último fica no chão até sumir)
+        public static PixelCanvas[] CrackGround(float radiusMeters)
+        {
+            int r = (int)Math.Ceiling(radiusMeters * GroundPixelsPerMeter);
+            int size = r * 2 + 4;
+            float m = size / 2f;
+            var frames = new PixelCanvas[CrackFrames];
+            var random = new Random(311);
+            double w0 = random.NextDouble() * 6.28, w1 = random.NextDouble() * 6.28;
+
+            // rachaduras: caminhos tortos do centro para fora, com galhos
+            var cracks = new List<(double x, double y, double reach)>();
+            int arms = 7;
+            for (int i = 0; i < arms; i++)
+            {
+                double a = i * Math.PI * 2 / arms + random.NextDouble() * 0.5;
+                double x = m, y = m;
+                int steps = (int)(r * (0.75 + random.NextDouble() * 0.25));
+                for (int k = 0; k < steps; k++)
+                {
+                    a += (random.NextDouble() - 0.5) * 0.7;
+                    x += Math.Cos(a);
+                    y += Math.Sin(a);
+                    cracks.Add((x, y, k / (double)r));
+                    if (k > 4 && random.NextDouble() < 0.06)
+                    {
+                        double ba = a + (random.NextDouble() < 0.5 ? 0.9 : -0.9), bx = x, by = y;
+                        int branch = 3 + random.Next(Math.Max(2, r / 4));
+                        for (int b = 0; b < branch; b++)
+                        {
+                            ba += (random.NextDouble() - 0.5) * 0.6;
+                            bx += Math.Cos(ba);
+                            by += Math.Sin(ba);
+                            cracks.Add((bx, by, (k + b) / (double)r));
+                        }
+                    }
+                }
+            }
+
+            // torrões e pedras em volta do buraco (iguais em todos os quadros depois do estouro)
+            var clods = new (int x, int y, int kind)[22];
+            for (int i = 0; i < clods.Length; i++)
+            {
+                double a = random.NextDouble() * Math.PI * 2, d = r * (0.42 + random.NextDouble() * 0.5);
+                clods[i] = ((int)Math.Floor(m + Math.Cos(a) * d), (int)Math.Floor(m + Math.Sin(a) * d), i % 3);
+            }
+
+            float[] reach = { 0.2f, 0.4f, 0.6f, 0.8f, 1f };
+            for (int f = 0; f < CrackFrames; f++)
+            {
+                var c = new PixelCanvas(size, size);
+                bool burst = f >= 5;
+                double hole = f == 5 ? 0.3 : f == 6 ? 0.36 : 0.38;
+                double ring = f == 5 ? 0.62 : f == 6 ? 0.58 : 0.55;
+
+                if (burst)
+                    for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        double dx = x + 0.5 - m, dy = y + 0.5 - m;
+                        double d = Math.Sqrt(dx * dx + dy * dy);
+                        double a = Math.Atan2(dy, dx);
+                        double wob = 1 + 0.09 * Math.Sin(a * 5 + w0) + 0.06 * Math.Sin(a * 9 + w1);
+                        double u = d / (r * wob);
+                        bool even = (x + y) % 2 == 0;
+                        if (u < hole)
+                            c.Set(x, y, u < hole * 0.6 ? k_Soil[0] : k_Soil[1]);
+                        else if (u < ring)
+                        {
+                            // terra revirada: clara na beira de dentro, xadrez para fora
+                            double k = (u - hole) / (ring - hole);
+                            if (k > 0.7 && !even)
+                                continue;
+                            c.Set(x, y, k < 0.3 ? k_Soil[4] : k < 0.65 ? k_Soil[3] : k_Soil[2]);
+                        }
+                        else if (u < 0.92 && f <= 6 && even && ((x / 2 + y / 2) % 3 == 0))
+                            c.Set(x, y, k_Soil[2].WithAlpha(200));
+                    }
+
+                // rachaduras: no aviso crescem, depois do estouro ficam escuras e mais curtas para fora do anel
+                foreach ((double x, double y, double rr) in cracks)
+                {
+                    if (!burst && rr > reach[f])
+                        continue;
+                    int X = (int)Math.Floor(x), Y = (int)Math.Floor(y);
+                    if (burst)
+                    {
+                        if (rr < ring)
+                            continue;
+                        c.Set(X, Y, k_Soil[0]);
+                        continue;
+                    }
+
+                    // fundo ciano aceso no miolo da rachadura, terra escura em volta e um lábio claro em cima
+                    bool tip = rr > reach[f] - 0.15;
+                    c.Set(X, Y, tip ? k_Cyan[2] : f >= 3 ? k_Cyan[4] : k_Cyan[3]);
+                    if (c.Get(X + 1, Y).A == 0)
+                        c.Set(X + 1, Y, k_Soil[0]);
+                    if (c.Get(X, Y - 1).A == 0)
+                        c.Set(X, Y - 1, k_Soil[4]);
+                }
+
+                // no aviso o centro incha e acende
+                if (!burst && f >= 2)
+                {
+                    int glow = f - 1;
+                    for (int y = -glow; y <= glow; y++)
+                    for (int x = -glow; x <= glow; x++)
+                        if (x * x + y * y <= glow * glow)
+                            c.Set((int)m + x, (int)m + y, f >= 4 ? k_White : k_Cyan[4]);
+                }
+
+                if (burst)
+                    foreach ((int x, int y, int kind) in clods)
+                    {
+                        if (f >= 8 && kind == 2)
+                            continue;
+                        Px col = kind == 0 ? k_Soil[3] : kind == 1 ? k_Smoke[3] : k_Moss[2];
+                        c.Set(x, y, col);
+                        c.Set(x + 1, y, kind == 1 ? k_Smoke[4] : k_Soil[4]);
+                        c.Set(x, y + 1, k_Soil[1]);
+                    }
+
+                frames[f] = c;
+            }
+
+            return frames;
+        }
+
+        public const int DustFrames = 5;
+
+        // Tufo de poeira e terra (24 px/m, 32 x 32), 5 quadros: terra levantando, nuvem marrom, abrindo, rala em xadrez e
+        // os últimos pixels. Luz de cima como os tufos da explosão, sem fogo.
+        public static PixelCanvas[] Dust(int variant)
+        {
+            const int size = 32;
+            const float m = 16f;
+            var frames = new PixelCanvas[DustFrames];
+            var random = new Random(410 + variant * 13);
+            double w0 = random.NextDouble() * 6.28, w1 = random.NextDouble() * 6.28;
+            float[] radius = { 7f, 11f, 13f, 13.8f, 14.2f };
+            for (int f = 0; f < DustFrames; f++)
+            {
+                var c = new PixelCanvas(size, size);
+                float R = radius[f];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    double dx = x + 0.5 - m, dy = y + 0.5 - m;
+                    double d = Math.Sqrt(dx * dx + dy * dy);
+                    double a = Math.Atan2(dy, dx);
+                    double edge = R * (1 + 0.07 * Math.Sin(a * 5 + w0) + 0.05 * Math.Sin(a * 9 + w1));
+                    double u = d / edge;
+                    if (u > 1)
+                        continue;
+                    bool even = (x + y) % 2 == 0;
+                    int lift = dy < -R * 0.35 ? 1 : dy > R * 0.45 ? -1 : 0;
+                    switch (f)
+                    {
+                        case 0:
+                            c.Set(x, y, Shade(k_Soil, u < 0.5 ? 3 : 2, lift));
+                            break;
+                        case 1:
+                            if (u > 0.88 && !even)
+                                break;
+                            c.Set(x, y, u < 0.45 ? Shade(k_Soil, 3, lift) : Shade(k_Smoke, 3, lift));
+                            break;
+                        case 2:
+                            if (u > 0.8 && !even)
+                                break;
+                            c.Set(x, y, Shade(k_Smoke, u < 0.5 ? 3 : 2, lift).WithAlpha(230));
+                            break;
+                        case 3:
+                            if (!even || u > 0.85 && (x / 2 + y / 2) % 2 == 0)
+                                break;
+                            c.Set(x, y, Shade(k_Smoke, u < 0.6 ? 2 : 1, lift).WithAlpha(210));
+                            break;
+                        case 4:
+                            if (x % 2 != 0 || y % 2 != 0 || (x / 2 + y / 2 + variant) % 2 != 0 || u < 0.35)
+                                break;
+                            c.Set(x, y, k_Smoke[1].WithAlpha(180));
+                            break;
+                    }
+                }
+
+                // grãos de terra soltos
+                if (f <= 2)
+                {
+                    var r2 = new Random(500 + variant * 7 + f);
+                    for (int i = 0; i < 7 - f * 2; i++)
+                    {
+                        double a = r2.NextDouble() * Math.PI * 2, d = r2.NextDouble() * R * 0.85;
+                        c.Set((int)Math.Floor(m + Math.Cos(a) * d), (int)Math.Floor(m + Math.Sin(a) * d),
+                            i % 2 == 0 ? k_Soil[4] : k_Soil[1]);
                     }
                 }
 

@@ -46,10 +46,26 @@ namespace Icaro
         // Teclado navega por este kit (desligado nos kits que só respondem ao mouse, como as abas das configurações)
         public bool Keyboard { get; set; } = true;
 
+        // Navegação em grade: W/A/S/D e as setas levam ao controle mais perto naquela direção (pela posição na tela),
+        // em vez de andar pela lista; A/D não ajustam (as grades do Bestiário e do Arsenal)
+        public bool Spatial { get; set; }
+
         // Ações adiadas (o clique pisca antes da tela trocar): enquanto isso, nada responde
         public bool Busy => m_Deferred != null;
 
         public void Add(Control control) => m_Controls.Add(control);
+
+        // Tira um controle (o foco continua no mesmo, se ele ficar)
+        public void Remove(Control control)
+        {
+            int index = m_Controls.IndexOf(control);
+            if (index < 0)
+                return;
+            Control focused = Focused;
+            m_Controls.RemoveAt(index);
+            m_Focus = focused != null ? m_Controls.IndexOf(focused) : -1;
+            m_Version++;
+        }
 
         public void Clear()
         {
@@ -169,7 +185,12 @@ namespace Icaro
                            keyboard.spaceKey.wasPressedThisFrame;
             }
 
-            if (vertical != 0)
+            if (Spatial && (vertical != 0 || horizontal != 0))
+            {
+                focus = Nearest(focus, new Vector2(horizontal, -vertical));
+                horizontal = 0;
+            }
+            else if (vertical != 0)
                 focus = Step(focus, vertical);
             if (focus != m_Focus && focus >= 0)
                 UiSounds.Play(UiSounds.Hover, 0.45f);
@@ -198,6 +219,41 @@ namespace Icaro
                 if (version != m_Version || Waiting != null || Busy)
                     return;
             }
+        }
+
+        // Controle mais perto na direção 'dir' (na tela, y para cima); sem foco, o primeiro
+        int Nearest(int from, Vector2 dir)
+        {
+            if (from < 0 || from >= m_Controls.Count)
+                return Step(-1, 1);
+            Vector2 origin = Center(m_Controls[from]);
+            int best = from;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < m_Controls.Count; i++)
+            {
+                Control control = m_Controls[i];
+                if (i == from || !control.Focusable || !control.Rect || !control.Rect.gameObject.activeInHierarchy)
+                    continue;
+                Vector2 offset = Center(control) - origin;
+                float along = Vector2.Dot(offset, dir);
+                if (along <= 1f)
+                    continue;
+                float across = Mathf.Abs(offset.x * dir.y - offset.y * dir.x);
+                float score = along + across * 2.5f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = i;
+                }
+            }
+
+            return best;
+        }
+
+        static Vector2 Center(Control control)
+        {
+            RectTransform rect = control.HitRect ? control.HitRect : control.Rect;
+            return rect.TransformPoint(rect.rect.center);
         }
 
         // Próximo controle com foco na direção 'dir' (dá a volta)

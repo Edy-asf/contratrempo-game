@@ -2,8 +2,8 @@
   "name": "Cascudo",
   "cellWidth": 64,
   "cellHeight": 64,
-  "columns": 7,
-  "rows": 48,
+  "columns": 10,
+  "rows": 56,
   "pixelsPerMeter": 24,
   "directions": 8,
   "pivotX": 32,
@@ -16,6 +16,7 @@
     {"name": "Windup", "row": 16, "frames": 6, "fps": 9, "loop": false},
     {"name": "Attack", "row": 24, "frames": 7, "fps": 11, "loop": false},
     {"name": "Hit", "row": 32, "frames": 2, "fps": 10, "loop": false},
-    {"name": "Death", "row": 40, "frames": 4, "fps": 6, "loop": false}
+    {"name": "Death", "row": 40, "frames": 4, "fps": 6, "loop": false},
+    {"name": "Emerge", "row": 48, "frames": 10, "fps": 6, "loop": false}
   ]
 }

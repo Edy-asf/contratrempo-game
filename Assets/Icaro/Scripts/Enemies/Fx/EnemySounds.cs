@@ -47,6 +47,22 @@ namespace Icaro
             source.Play();
         }
 
+        // Fonte presa a um objeto que anda (o ronco da bola do morteiro), no mesmo grupo do mixer, com um pouco de Doppler
+        public static AudioSource CreateSource(Transform parent, float minDistance = 4f)
+        {
+            var go = new GameObject("Som");
+            go.transform.SetParent(parent, false);
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            source.minDistance = minDistance;
+            source.maxDistance = 90f;
+            source.dopplerLevel = 0.6f;
+            source.outputAudioMixerGroup = Group();
+            return source;
+        }
+
         static AudioSource FreeSource()
         {
             for (int i = s_Sources.Count - 1; i >= 0; i--)
@@ -108,8 +124,9 @@ namespace Icaro
         public static AudioClip MothShot => Clip("MariposaTiro", EnemySoundSynth.MothShot);
         public static AudioClip MothHit => Clip("MariposaImpacto", EnemySoundSynth.MothHit);
         public static AudioClip MortarLaunch => Clip("MorteiroTiro", EnemySoundSynth.MortarLaunch);
-        public static AudioClip MortarWhistle => Clip("MorteiroAssobio", EnemySoundSynth.MortarWhistle);
+        public static AudioClip MortarWhistle => Clip("MorteiroVoo", EnemySoundSynth.MortarWhistle);
         public static AudioClip MortarBlast => Clip("MorteiroExplosao", EnemySoundSynth.MortarBlast);
+        public static AudioClip OrbSlam => Clip("OrbeImpacto", EnemySoundSynth.OrbSlam);
         public static AudioClip MossRoar => Clip("MusgoRugido", EnemySoundSynth.MossRoar);
         public static AudioClip MossGrowl => Clip("MusgoRosnado", EnemySoundSynth.MossGrowl);
         public static AudioClip MossLand => Clip("MusgoPouso", EnemySoundSynth.MossLand);
@@ -118,6 +135,10 @@ namespace Icaro
         public static AudioClip ClodHit => Clip("MusgoTorrao", EnemySoundSynth.ClodHit);
         public static AudioClip SporeCloud => Clip("MusgoNuvem", EnemySoundSynth.SporeCloud);
         public static AudioClip MossStun => Clip("MusgoAtordoado", EnemySoundSynth.MossStun);
+        public static AudioClip GolemRumble => Clip("GolemTremor", EnemySoundSynth.GolemRumble);
+        public static AudioClip GolemEmerge => Clip("GolemEmerge", EnemySoundSynth.GolemEmerge);
+        public static AudioClip PlantCrack => Clip("PlantaRacha", EnemySoundSynth.PlantCrack);
+        public static AudioClip PlantSprout => Clip("PlantaBrota", EnemySoundSynth.PlantSprout);
 
         static AudioClip Clip(string name, Func<float[]> render)
         {

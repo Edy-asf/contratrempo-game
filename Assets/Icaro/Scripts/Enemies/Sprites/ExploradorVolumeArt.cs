@@ -67,11 +67,16 @@ namespace Icaro
             new EnemyClipSpec("Attack2", 3, 10f, false),
             new EnemyClipSpec("Hit", 2, 10f, false),
             new EnemyClipSpec("Death", 6, 9f, false),
+            // Saindo do chão (spawn, pedido do usuário em 2026-11-14): preso à duração pela ArenaArrival
+            new EnemyClipSpec("Emerge", 10, 6f, false),
         };
 
         struct Pose
         {
             public float Walk, Bob, Aim, Charge, Recoil, Flash, Lean, Fall, Shroom, Puff, HeadBack;
+
+            // Saindo do chão: quanto está enterrado (px) e o monte de terra em volta
+            public float Sink, Mound;
             public bool Walking;
         }
 
@@ -128,6 +133,9 @@ namespace Icaro
                 case "Hit":
                     p.Lean = f == 0 ? -8f : -3f;
                     break;
+                case "Emerge":
+                    EmergePose(ref p, f);
+                    break;
                 case "Death":
                     p.Fall = Ease(t);
                     p.Shroom = 0.3f * (1f - t);
@@ -137,13 +145,56 @@ namespace Icaro
             return p;
         }
 
+        // Desenterrando (10 quadros): o capacete fura a terra com o cogumelo aceso, ele sobe curvado para a frente
+        // como quem escala para fora do buraco, endireita e assenta com um tranco
+        static void EmergePose(ref Pose p, int f)
+        {
+            float t = f / 9f;
+            p.Mound = 1f;
+            p.Shroom = 0.75f;
+            if (t < 0.45f)
+            {
+                float u = t / 0.45f;
+                p.Sink = Lerp(48f, 16f, Ease(u));
+                p.Lean = 12f;
+                p.HeadBack = -4f;
+            }
+            else if (t < 0.8f)
+            {
+                float u = (t - 0.45f) / 0.35f;
+                p.Sink = Lerp(16f, 0f, Ease(u));
+                p.Lean = Lerp(12f, 3f, u);
+                p.Bob = -1.5f * u;
+                p.Shroom = Lerp(0.75f, 0.45f, u);
+                p.Mound = 1f - 0.4f * u;
+            }
+            else
+            {
+                p.Bob = t < 0.9f ? -1f : 0f;
+                p.Shroom = 0.35f;
+                p.Mound = 0.5f;
+            }
+        }
+
         protected override void Draw(EnemyView view, string clip, float t, int frame)
         {
+            // Avisando e atirando (rajada e morteiro) ele está sempre de frente para o jogador (VaganteAI, EnemyFacing):
+            // esses clipes usam a vista de frente em todas as direções
+            if (clip == "Windup" || clip == "Attack" || clip == "Windup2" || clip == "Attack2")
+                view = EnemyView.Front;
             m_Pose = PoseFor(clip, frame, t);
             m_Alive = m_Pose.Fall < 0.6f;
             m_Parts.Clear();
             m_Next = 1;
             Build(m_Pose);
+            if (m_Pose.Sink > 0f)
+                foreach (Part q in m_Parts)
+                {
+                    q.Y -= m_Pose.Sink;
+                    q.Ay -= m_Pose.Sink;
+                    if (!q.Box)
+                        q.Y1 -= m_Pose.Sink;
+                }
 
             float yaw = view == EnemyView.Front ? 0f : view == EnemyView.FrontSide ? 45f : view == EnemyView.Side ? 90f
                 : view == EnemyView.BackSide ? 135f : 180f;
@@ -169,6 +220,8 @@ namespace Icaro
             }
 
             Shade(v);
+            if (m_Pose.Mound > 0f)
+                DirtMound(22f, k_Pitch, m_Pose.Mound, SoilRamp, Px.Hex(0x5b5852), Px.Hex(0x48823e));
         }
 
         // ---------- montagem (pixels: y para cima a partir do chão, z para a frente) ----------
@@ -473,6 +526,9 @@ namespace Icaro
                     float light = v.LightAt(x, y);
                     float bay = (k_Bayer[(y & 3) * 4 + (x & 3)] / 16f - 0.47f) * 0.5f;
                     v.WorldAt(x, y, out float wx, out float wy, out float wz);
+                    // saindo do chão: o que ainda está enterrado não aparece
+                    if (p.Sink > 0f && wy < 0.4f)
+                        continue;
                     float ox = wx - anchor[id * 3], oy = wy - anchor[id * 3 + 1], oz = wz - anchor[id * 3 + 2];
                     float val = 0.64f + (light - 0.45f) * 1.15f + m_Bias[id];
                     int ramp = r_Metal;

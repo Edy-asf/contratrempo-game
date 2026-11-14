@@ -19,8 +19,8 @@ MonoBehaviour:
   Directions: 4
   CellWidth: 34
   CellHeight: 44
-  Columns: 5
-  Rows: 16
+  Columns: 12
+  Rows: 20
   PixelsPerMeter: 16
   Pivot: {x: 17, y: 1}
   Clips:
@@ -42,5 +42,10 @@ MonoBehaviour:
   - Name: Death
     Row: 12
     Frames: 5
+    Fps: 8
+    Loop: 0
+  - Name: Emerge
+    Row: 16
+    Frames: 12
     Fps: 8
     Loop: 0

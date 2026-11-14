@@ -54,6 +54,8 @@ namespace Icaro
             m_ReloadLabel = VisorUI.Label("Recarregando", m_Root, anchor, new Vector2(-14f, 26f),
                 new Vector2(220f, 40f), 24f, TextAlignmentOptions.BottomRight, VisorUI.Accent, true);
             m_ReloadLabel.text = "RECARREGANDO";
+            // nasce escondido: o Update só troca quando o estado muda, e o rótulo ficava ligado desde o começo
+            m_ReloadLabel.gameObject.SetActive(false);
 
             // Barra do pente (e da recarga) na base do painel
             m_MagFill = VisorUI.Bar("Pente", m_Root, anchor, new Vector2(-14f, 12f), new Vector2(k_Width - 28f, 5f),
@@ -98,7 +100,8 @@ namespace Icaro
                 m_ShownAmmo = -1;
             }
 
-            if (reloading != m_ShownReloading || m_Count.gameObject.activeSelf == reloading)
+            if (reloading != m_ShownReloading || m_Count.gameObject.activeSelf == reloading ||
+                m_ReloadLabel.gameObject.activeSelf != reloading)
             {
                 m_ShownReloading = reloading;
                 m_Count.gameObject.SetActive(!reloading);

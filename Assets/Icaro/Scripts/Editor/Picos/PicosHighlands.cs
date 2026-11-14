@@ -336,7 +336,7 @@ namespace Icaro.EditorTools
 
                     placed.Add((p, footprint));
                     if (generated)
-                        PicosMountainKit.Mountain(s_MountainFar, kinds[s_Random.Next(kinds.Length)],
+                        LooseMountain(kinds[s_Random.Next(kinds.Length)],
                             new Vector3(p.x, R(60f, 200f), p.y), size, s_Random, 2);
                     else
                         PlaceMassif(background ? far[model % far.Length] : near[model], new Vector3(p.x, 0f, p.y), scale, root);
@@ -682,7 +682,7 @@ namespace Icaro.EditorTools
         // Topo plano de um pico sozinho (torres): pilar de rocha até a nuvem e o calçamento por cima
         static void Plateau(Vector3 top, float radius, int seed)
         {
-            PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+            RockPillar(new PicosMountainKit.PillarSpec
             {
                 Top = top + Vector3.down * 0.5f, TopRadius = radius, BaseRadius = radius * 1.7f, Taper = 3f,
                 Cap = PicosMountainKit.Cap.Flat, Sides = 36, RingStep = 3f, Corners = 7, Flutes = 4, FluteDepth = 0.05f,
@@ -826,7 +826,7 @@ namespace Icaro.EditorTools
                 else
                 {
                     float r = Mathf.Max(pierWidth, pierDepth) * 0.75f + 1.5f;
-                    PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                    RockPillar(new PicosMountainKit.PillarSpec
                     {
                         Top = top + Vector3.down * (masonry - 0.5f), TopRadius = r, BaseRadius = r * 2.2f, Taper = 2.5f,
                         Cap = PicosMountainKit.Cap.Flat, Sides = 14, RingStep = 0f, Corners = 5, Flutes = 3, FluteDepth = 0.08f,
@@ -1763,7 +1763,7 @@ namespace Icaro.EditorTools
             const float masonry = 26f, pierWidth = 4.14f, pierDepth = 3.6f;
             ArquipelagoRuinKit.Pillar(s_Ruins.Pick(), top + Vector3.down * (masonry * 0.5f), new Vector2(pierWidth, pierDepth), masonry, rotation, 0.1f);
             float r = pierWidth * 0.75f + 1.5f;
-            PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+            RockPillar(new PicosMountainKit.PillarSpec
             {
                 Top = top + Vector3.down * (masonry - 0.5f), TopRadius = r, BaseRadius = r * 2.2f, Taper = 2.5f,
                 Cap = PicosMountainKit.Cap.Flat, Sides = 14, RingStep = 0f, Corners = 5, Flutes = 3, FluteDepth = 0.08f,
@@ -2247,7 +2247,7 @@ namespace Icaro.EditorTools
         {
             var m = new RuinMesh(3801);
             float depth = n.Radius * 1.4f;
-            PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+            RockPillar(new PicosMountainKit.PillarSpec
             {
                 Top = n.Center + Vector3.down * (depth * 0.55f), TopRadius = 15f, BaseRadius = 30f, Taper = 2.5f,
                 Cap = PicosMountainKit.Cap.Flat, Sides = 20, RingStep = 3f, Corners = 6, Flutes = 3, FluteDepth = 0.06f,

@@ -60,6 +60,7 @@ namespace Icaro
         PlayerWeaponsManager m_Weapons;
         Health m_Health;
         float m_BaseAirSpeed;
+        float m_AirSpeedFloor;
         float m_BaseMaxHealth = -1f;
         float m_WaterFactor = 1f;
         float m_AdrenalineEnd = -1f;
@@ -139,6 +140,8 @@ namespace Icaro
                 gameObject.AddComponent<PlayerAirJump>();
             if (m_Controller && !GetComponent<PlayerDash>())
                 gameObject.AddComponent<PlayerDash>();
+            if (m_Controller && !GetComponent<PlayerSlide>())
+                gameObject.AddComponent<PlayerSlide>();
             if (!GetComponent<AimAssist>())
                 gameObject.AddComponent<AimAssist>();
             if (m_Weapons && !GetComponent<PlayerArsenal>())
@@ -155,6 +158,9 @@ namespace Icaro
                 gameObject.AddComponent<DialogueMemory>();
             if (!GetComponent<NpcGuard>())
                 gameObject.AddComponent<NpcGuard>();
+            // Correndo ou deslizando, a arma sobe para a pose parada antes do tiro
+            if (m_Controller && !GetComponent<WeaponReadyGate>())
+                gameObject.AddComponent<WeaponReadyGate>();
             // Modo livre para prints (imortal e voo, F11): só no Editor e em builds de desenvolvimento
             if (m_Controller && (Application.isEditor || Debug.isDebugBuild) && !GetComponent<PlayerFreeMode>())
                 gameObject.AddComponent<PlayerFreeMode>();
@@ -331,6 +337,26 @@ namespace Icaro
                 m_Health.CurrentHealth = m_Health.MaxHealth;
         }
 
+        // Velocidade base do Ícaro (CombatBalance.PlayerSpeedMultiplier, pelo PlayerBalance): multiplica a do
+        // Player do Microgame no chão e no ar, uma vez, antes dos itens
+        public void SetBaseSpeedMultiplier(float multiplier)
+        {
+            if (!m_Controller || m_BaseSpeedScaled)
+                return;
+            m_BaseSpeedScaled = true;
+            m_BaseSpeedMultiplier = multiplier;
+            BaseGroundSpeed *= multiplier;
+            m_BaseAirSpeed *= multiplier;
+            ApplyMoveSpeed();
+        }
+
+        bool m_BaseSpeedScaled;
+        float m_BaseSpeedMultiplier = 1f;
+
+        // Velocidade em solo do Player do Microgame, sem o PlayerSpeedMultiplier nem os itens (o Orbe/Cascudo
+        // continua na velocidade de antes da redução; pedido do usuário em 2026-11-14)
+        public float OriginalGroundSpeed => BaseGroundSpeed / Mathf.Max(0.01f, m_BaseSpeedMultiplier);
+
         void ApplyMoveSpeed()
         {
             if (!m_Controller)
@@ -338,7 +364,20 @@ namespace Icaro
             m_AdrenalineApplied = AdrenalineActive;
             float factor = (1f + Get(PlayerStat.MoveSpeed) + AdrenalineBonus) * m_WaterFactor;
             m_Controller.MaxSpeedOnGround = BaseGroundSpeed * factor;
-            m_Controller.MaxSpeedInAir = m_BaseAirSpeed * factor;
+            m_Controller.MaxSpeedInAir = Mathf.Max(m_BaseAirSpeed * factor, m_AirSpeedFloor);
+        }
+
+        // Piso do limite de velocidade no ar (PlayerSlide: pular do deslize mantém a velocidade); 0 = sem piso
+        public float AirSpeedFloor
+        {
+            get => m_AirSpeedFloor;
+            set
+            {
+                if (Mathf.Approximately(value, m_AirSpeedFloor))
+                    return;
+                m_AirSpeedFloor = value;
+                ApplyMoveSpeed();
+            }
         }
 
         // Fração do tempo de recarga do pente (Resfriador Avançado; nunca abaixo do piso do catálogo). O IcaroWeapon lê.

@@ -47,6 +47,34 @@ namespace Icaro
         [Tooltip("Quanto cada fatia tira do multiplicador")]
         [Min(0f)] public float TimeSliceReduction = 0.15f;
 
+        [Header("Luta (pedido do usuário em 2026-11-14, Pé-de-Musgo)")]
+        [Tooltip("Sem faixas no meio do visor durante a luta (entrada, fases, atordoado); a de chefe derrotado fica")]
+        public bool QuietFight;
+
+        [Tooltip("Entrada: nasce em silêncio fora da arena e longe da vista do jogador, ruge (a tela treme) e salta " +
+                 "até o meio da arena, já armando o primeiro ataque")]
+        public bool LeapEntrance;
+
+        [Tooltip("Distância além da borda do domo onde ele nasce (m)")]
+        [Min(5f)] public float EntranceDistance = 35f;
+
+        [Tooltip("Segundos escondido antes do rugido")]
+        [Min(0f)] public float EntranceWait = 1.5f;
+
+        [Tooltip("Segundos do rugido (a tela treme)")]
+        [Min(0.2f)] public float EntranceRoarTime = 1.8f;
+
+        [Tooltip("Tempo no ar do salto de entrada (s) e altura do arco (m)")]
+        [Min(0.3f)] public float EntranceAirTime = 1.6f;
+
+        [Min(1f)] public float EntranceJumpHeight = 24f;
+
+        [Tooltip("Segundos por +1,0x na luta (0 = o do TimeManager)")]
+        [Min(0f)] public float FightSecondsPerStep;
+
+        [Tooltip("Teto do multiplicador em cada fase (x = fase 1, y = 2, z = 3; 0 = o teto geral)")]
+        public Vector3 PhaseCeilings;
+
         [Header("Reforços")]
         [Tooltip("Inimigos que surgem junto com o chefe (sorteados por igual, com o MaxAlive de cada um). Vazio = a " +
                  "tabela normal da sala")]
@@ -60,5 +88,14 @@ namespace Icaro
 
         [Tooltip("Ao morrer o chefe, os reforços vivos morrem juntos e os que faltam surgir não surgem mais")]
         public bool ReinforcementsDieWithBoss = true;
+
+        [Tooltip("Reforços sem fim enquanto o chefe vive (a cota se renova)")]
+        public bool InfiniteReinforcements;
+
+        [Tooltip("Segundos até um ponto alto voltar a receber reforço depois que o ocupante morre (0 = na hora)")]
+        [Min(0f)] public float ReinforcementRespawn;
+
+        // Teto do multiplicador na fase (0 = o geral)
+        public float CeilingFor(int phase) => phase >= 3 ? PhaseCeilings.z : phase == 2 ? PhaseCeilings.y : PhaseCeilings.x;
     }
 }

@@ -194,7 +194,7 @@ namespace Icaro.EditorTools
             foreach ((float deg, float r, float top) in new[] { (140f, 22f, 40f), (215f, 18f, 30f), (300f, 20f, 34f), (60f, 16f, 26f) })
             {
                 float distance = 70f + 30f + r * 1.35f;
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                RockPillar(new PicosMountainKit.PillarSpec
                 {
                     Top = k_Isle + new Vector3(Mathf.Cos(deg * Mathf.Deg2Rad) * distance, top - k_Isle.y, Mathf.Sin(deg * Mathf.Deg2Rad) * distance),
                     TopRadius = r, BaseRadius = r * 1.6f, Taper = 3f, Cap = PicosMountainKit.Cap.Crag, CapHeight = r * 0.3f, Sides = 40,

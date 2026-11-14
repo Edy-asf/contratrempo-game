@@ -37,6 +37,7 @@ namespace Icaro
         PlayerWallet m_Wallet;
 
         // Números da run guardados ao trocar de cena (RunCarry)
+        [System.Serializable]
         public class Totals
         {
             public float PlayTime, MaxMultiplier, DamageDealt, DamageTaken;

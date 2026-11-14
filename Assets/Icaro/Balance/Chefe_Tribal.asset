@@ -24,6 +24,8 @@ MonoBehaviour:
   Damage: 24
   AttackCooldown: 1
   ProjectileSpeed: 0
+  FaceTurnSpeed: 360
+  FaceAngle: 12
   MovementMultiplierCap: 0
   MaxHitFraction: 0
   TimeReduction: 0
@@ -39,6 +41,10 @@ MonoBehaviour:
   TimeRewind: 0
   TimeSlice: 0.1
   TimeSliceReduction: 0.15
+  Reinforcements: []
+  ReinforcementQuota: -1
+  ReinforcementAlive: -1
+  ReinforcementsDieWithBoss: 1
   HoverHeight: 1.2
   Beams: {x: 2, y: 3}
   BeamLength: 30

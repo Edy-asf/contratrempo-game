@@ -32,6 +32,11 @@ namespace Icaro
         [Tooltip("Velocidade acima da qual o inimigo conta como andando (m/s), sem IA que diga")]
         public float MoveThreshold = 0.2f;
 
+        // Clipe imposto de fora (entrada na arena: "Move" chegando pela mata, "Emerge" do Golem saindo do chão), com
+        // prioridade sobre a IA; vazio = normal. Progresso negativo = pelo relógio.
+        [System.NonSerialized] public string OverrideClip;
+        [System.NonSerialized] public float OverrideProgress = -1f;
+
         static readonly int k_BaseMapST = Shader.PropertyToID("_BaseMap_ST");
         static readonly int k_EmissionColor = Shader.PropertyToID("_EmissionColor");
         static readonly int k_PixelsPerMeter = Shader.PropertyToID("_PixelsPerMeter");
@@ -179,7 +184,15 @@ namespace Icaro
             // Clipe pelo nome (chefes): tem prioridade enquanto existir na folha
             bool hidden = false;
             string named = m_ClipSource != null ? m_ClipSource.SpriteClip : null;
-            if (!string.IsNullOrEmpty(named) && Set.Find(named) != null)
+            if (!string.IsNullOrEmpty(OverrideClip) && Set.Find(OverrideClip) != null)
+            {
+                name = OverrideClip;
+                progress = OverrideProgress;
+                warning = false;
+                busy = true;
+                action = name == "Move" ? SpriteAction.Move : SpriteAction.Idle;
+            }
+            else if (!string.IsNullOrEmpty(named) && Set.Find(named) != null)
             {
                 name = named;
                 progress = m_ClipSource.SpriteClipProgress;

@@ -41,6 +41,20 @@ namespace Icaro
         // Durante um ataque que precisa ficar parado, o chefe não circula
         protected bool HoldPosition { get; set; }
 
+        // Entrando aos saltos de fora da arena (BeginLeapEntrance); o domo não o puxa para dentro
+        public bool Entering { get; private set; }
+        Vector3 m_EntranceTarget;
+
+        // Chamado pelo RoomManager logo depois de nascer fora da arena (antes do Start)
+        public void BeginLeapEntrance(Vector3 target)
+        {
+            Entering = true;
+            m_EntranceTarget = target;
+            Agent = Agent ? Agent : GetComponent<NavMeshAgent>();
+            if (Agent)
+                Agent.enabled = false;   // nasce fora do NavMesh
+        }
+
         // Altura extra do visual (flutuar)
         protected float HoverHeight { get; set; }
 
@@ -113,10 +127,20 @@ namespace Icaro
 
         IEnumerator Brain()
         {
-            // Entrada: ruge (estica) antes do primeiro ataque
-            yield return CombatTiming.Wait(0.8f);
-            Squash(-0.35f);
-            yield return CombatTiming.Wait(0.8f);
+            if (Entering)
+            {
+                // Entrada em salto: o primeiro ataque já começa no pouso
+                HoldPosition = true;
+                yield return LeapEntrance();
+                Entering = false;
+            }
+            else
+            {
+                // Entrada: ruge (estica) antes do primeiro ataque
+                yield return CombatTiming.Wait(0.8f);
+                Squash(-0.35f);
+                yield return CombatTiming.Wait(0.8f);
+            }
 
             while (!m_Dead)
             {
@@ -136,11 +160,49 @@ namespace Icaro
         // O próximo ataque (o chefe escolhe pela fase e por sorteio)
         protected abstract IEnumerator NextAttack();
 
+        // ---------- entrada em salto ----------
+
+        // Espera escondido, ruge (a tela treme) e salta até o meio da arena
+        IEnumerator LeapEntrance()
+        {
+            yield return CombatTiming.Wait(Definition.EntranceWait);
+            FacePlayer(100f);
+            OnEntranceRoar();
+            float roar = Definition.EntranceRoarTime;
+            CameraShake.AddTrauma(0.7f);
+            for (float t = 0f; t < roar; t += CombatTiming.DeltaTime)
+            {
+                // tremor forte o rugido inteiro (compensa o decaimento do CameraShake)
+                CameraShake.AddTrauma(2.4f * Time.deltaTime);
+                FacePlayer(4f);
+                yield return null;
+            }
+
+            OnEntranceJump();
+            yield return JumpTo(m_EntranceTarget, Definition.EntranceAirTime, Definition.EntranceJumpHeight);
+            if (Agent)
+            {
+                Agent.enabled = true;
+                if (NavMesh.SamplePosition(m_EntranceTarget, out NavMeshHit hit, 6f, NavMesh.AllAreas))
+                    Agent.Warp(hit.position);
+            }
+            OnEntranceLanded(m_EntranceTarget);
+        }
+
+        // Rugido da entrada (cada chefe põe o próprio som e pose); o padrão estica o corpo
+        protected virtual void OnEntranceRoar() => Squash(-0.4f);
+
+        protected virtual void OnEntranceJump() { }
+
+        // Pouso da entrada no meio da arena
+        protected virtual void OnEntranceLanded(Vector3 point) => CameraShake.AddTrauma(0.6f);
+
         // Chamado ao entrar numa fase nova (2 ou 3)
         protected virtual void OnPhaseChanged(int phase)
         {
             Squash(-0.4f);
-            VisorBanner.Show(phase == 2 ? "O chefe se enfurece" : "Fúria final", $"Fase {phase}",
+            if (!Definition.QuietFight)
+                VisorBanner.Show(phase == 2 ? "O chefe se enfurece" : "Fúria final", $"Fase {phase}",
                 BannerTone.Danger);
         }
 
@@ -168,6 +230,10 @@ namespace Icaro
             if (phase <= Phase)
                 return;
             Phase = phase;
+            // Teto do multiplicador da fase (ficha do chefe)
+            float ceiling = Definition.CeilingFor(phase);
+            if (ceiling > 0f && TimeManager.Instance)
+                TimeManager.Instance.SetFightLimits(Definition.FightSecondsPerStep, ceiling);
             OnPhaseChanged(phase);
         }
 

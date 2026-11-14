@@ -32,7 +32,10 @@ namespace Icaro
         // Inimigo que está neste ponto agora (um por vez)
         public GameObject Occupant { get; set; }
 
-        public bool IsFree => !Occupant;
+        public bool IsFree => !Occupant && CombatTiming.Now >= ReadyAt;
+
+        // Recarga depois que o ocupante morre (reforços infinitos do chefe: BossDefinition.ReinforcementRespawn)
+        public float ReadyAt { get; set; }
 
         public bool Validate()
         {

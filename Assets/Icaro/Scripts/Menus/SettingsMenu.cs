@@ -13,7 +13,7 @@ namespace Icaro
     // - Vídeo: modo de tela, resolução, qualidade, VSync, limite de FPS, escala de renderização, sombras, brilho,
     //   campo de visão e intensidade dos efeitos de tempo na tela.
     // - Áudio: volume geral e da música.
-    // - Controles: sensibilidade, inverter Y e as teclas (ações do Microgame, dash e loja).
+    // - Controles: sensibilidade, inverter Y, agachar segurando ou alternando e as teclas (ações do Microgame, dash e loja).
     // Teclado: W/S passam pelas linhas, A/D ajustam, Enter altera, Q/E (ou Tab) trocam de aba, Esc volta. Tudo é
     // aplicado e salvo na hora (GameSettings).
     public class SettingsMenu
@@ -232,13 +232,15 @@ namespace Icaro
         void BuildControls()
         {
             Transform c = m_Content;
-            // 12 linhas: um passo um pouco menor que o das outras abas para caberem no painel
-            float Y(int row) => -row * 48f;
+            // 13 linhas: um passo menor que o das outras abas para caberem no painel
+            float Y(int row) => -row * 44f;
             m_Rows.Slider(c, "Sensibilidade do mouse", Y(0), 0.1f, 3f, 0.05f, () => GameSettings.MouseSensitivity,
                 v => GameSettings.MouseSensitivity = v, v => v.ToString("0.00"));
             m_Rows.Toggle(c, "Inverter eixo Y", Y(1), () => GameSettings.InvertY, v => GameSettings.InvertY = v);
+            m_Rows.Toggle(c, "Agachar segurando a tecla", Y(2), () => GameSettings.CrouchHold,
+                v => GameSettings.CrouchHold = v);
 
-            int row = 2;
+            int row = 3;
             foreach ((string label, string action) in GameSettings.RebindableActions)
                 m_Rows.KeyAction(c, label, Y(row++), action);
             m_Rows.KeyCustom(c, "Dash", Y(row++), () => GameSettings.DashKey, k => GameSettings.DashKey = k);

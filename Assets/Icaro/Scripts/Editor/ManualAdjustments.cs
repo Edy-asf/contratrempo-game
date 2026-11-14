@@ -26,6 +26,12 @@ namespace Icaro.EditorTools
             public string Model;        // nome do FBX, sem extensão
             public string Folder;       // pasta do FBX
             public string ParentPath;   // caminho do pai a partir da raiz do cenário ("" = na raiz)
+            // Formato novo (2026-11-14): pose local e o pai pela referência estável do objeto ("~/caminho" ou
+            // "@chave/caminho"; "/" = raiz da cena; vazio = o pai de sempre). Vale para qualquer objeto da cena (a chave
+            // é a referência dele) e para as cópias (Model "@clone:<ref>" ou "@asset:<caminho do prefab>")
+            public bool Local;
+            public string ParentRef;
+            public string Name;
         }
 
         public List<Entry> Entries = new List<Entry>();

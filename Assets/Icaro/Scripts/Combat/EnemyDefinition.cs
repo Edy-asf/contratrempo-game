@@ -31,6 +31,15 @@ namespace Icaro
         [Tooltip("Reaproveita instâncias (PrefabPool) em vez de criar e destruir; a IA do tipo precisa suportar")]
         public bool Pooled;
 
+        // Nos biomas com entrada pela mata (CombatBalance.WalkInBiomes), surge saindo do chão em vez de chegar andando
+        public virtual bool EmergesFromGround => false;
+
+        // Tempos próprios da saída do chão (aviso e desenterrar a 1,0x; 0 = os do CombatBalance, os do Golem) e se a
+        // saída é pequena (só lascas, sem o ronco do aviso, efeito e som de saída baixos)
+        public virtual float EmergeWarningTime => 0f;
+        public virtual float EmergeTime => 0f;
+        public virtual bool EmergeSmall => false;
+
         [Header("Combate (a 1,0x, antes da escala por sala)")]
         [Min(1f)] public float MaxHealth = 50f;
 
@@ -42,6 +51,14 @@ namespace Icaro
 
         [Tooltip("Velocidade do projétil a 1,0x (0 = a do prefab do projétil)")]
         [Min(0f)] public float ProjectileSpeed;
+
+        [Header("Mira de frente (inimigos que atiram)")]
+        [Tooltip("Quem atira só começa o aviso e só dispara de frente para o jogador (o sprite do aviso e do tiro só " +
+                 "existe na vista de frente): giro do corpo até ele, em graus/s a 1,0x (cresce com o multiplicador)")]
+        [Min(1f)] public float FaceTurnSpeed = 360f;
+
+        [Tooltip("Diferença de ângulo (graus, no plano) em que já conta como de frente")]
+        [Range(1f, 45f)] public float FaceAngle = 12f;
 
         [Header("Multiplicador de tempo")]
         [Tooltip("Teto do efeito do multiplicador de tempo sobre o movimento (velocidade e aceleração). 0 = igual ao " +

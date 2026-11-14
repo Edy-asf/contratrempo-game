@@ -33,10 +33,97 @@ namespace Icaro
         [Range(0.05f, 2f)] public float RaiseTime = 0.25f;
 
         [Tooltip("Balanço ao andar (pixels do desenho em código, 160 de altura)")]
-        [Range(0f, 20f)] public float BobAmount = 4f;
+        [Range(0f, 30f)] public float BobAmount = 3f;
+
+        [Tooltip("Giro do balanço correndo (graus no pico do passo; andando não gira)")]
+        [Range(0f, 10f)] public float BobRoll = 2.1f;
 
         [Tooltip("Quanto o sprite atrasa ao virar a câmera (pixels do desenho em código por grau)")]
-        [Range(0f, 3f)] public float SwayPerDegree = 0.6f;
+        [Range(0f, 8f)] public float SwayPerDegree = 0.6f;
+
+        [Tooltip("Atraso máximo ao virar a câmera (pixels do desenho em código; x de lado, y de cima a baixo)")]
+        public Vector2 SwayMax = new Vector2(28f, 18f);
+
+        [Tooltip("Sobra da arma além do canto da tela (fração do tamanho): espaço para balançar para a esquerda e para " +
+                 "cima sem abrir vão na borda; o meio da arma fica quase no mesmo lugar")]
+        [Range(0f, 0.3f)] public float Overscan = 0.15f;
+
+        [Tooltip("Giro da arma ao virar a câmera (graus por pixel de atraso de lado)")]
+        [Range(0f, 1f)] public float SwayRoll = 0.15f;
+
+        [Tooltip("Quão rápido o atraso alcança a câmera (maior = mais firme, menor = mais solto)")]
+        [Range(1f, 30f)] public float SwaySmoothing = 10f;
+
+        [Header("Correndo (a arma vem para perto, desce e tomba para dentro)")]
+        [Tooltip("Tamanho correndo (1 = igual; cresce a partir do canto de baixo à direita, então avança para o meio)")]
+        [Range(1f, 1.5f)] public float SprintScale = 1.1f;
+
+        [Tooltip("Quanto desce correndo, em fração da altura do sprite")]
+        [Range(0f, 0.5f)] public float SprintDrop = 0.08f;
+
+        [Tooltip("Giro correndo (graus, anti-horário: o cano desce e vira para dentro), em volta da mão")]
+        [Range(-30f, 30f)] public float SprintRoll = 7f;
+
+        [Tooltip("Balanço ao correr, multiplicando o de andar")]
+        [Range(1f, 5f)] public float SprintBobMultiplier = 2.8f;
+
+        [Tooltip("Velocidade da transição entre a pose normal e a de correr")]
+        [Range(1f, 30f)] public float SprintBlendSpeed = 8f;
+
+        [Header("Guarda baixa (perto de NPCs: a arma desce um pouco e tomba, sem sair da tela)")]
+        [Tooltip("Tamanho com a guarda baixa (cresce a partir do canto de baixo à direita)")]
+        [Range(1f, 1.5f)] public float GuardScale = 1.06f;
+
+        [Tooltip("Quanto desce, em fração da altura do sprite")]
+        [Range(0f, 0.5f)] public float GuardDrop = 0.12f;
+
+        [Tooltip("Giro (graus, anti-horário: o cano desce e vira para dentro), em volta da mão")]
+        [Range(-45f, 45f)] public float GuardRoll = 14f;
+
+        [Tooltip("Segundos para baixar a guarda e para levantar de volta")]
+        [Range(0.05f, 2f)] public float GuardTime = 0.35f;
+
+        [Header("Deslizando (a arma desce, tomba mais e treme com o chão)")]
+        [Tooltip("Tamanho deslizando (cresce a partir do canto de baixo à direita)")]
+        [Range(1f, 1.5f)] public float SlideScale = 1f;
+
+        [Tooltip("Quanto desce deslizando, em fração da altura do sprite")]
+        [Range(0f, 0.5f)] public float SlideDrop = 0f;
+
+        [Tooltip("Giro deslizando (graus, anti-horário: o cano desce e vira para dentro), em volta da mão")]
+        [Range(-30f, 30f)] public float SlideRoll = 0f;
+
+        [Tooltip("Tremor do atrito com o chão (pixels do desenho em código, na velocidade de correr)")]
+        [Range(0f, 6f)] public float SlideShake = 1.2f;
+
+        [Tooltip("Velocidade da transição para a pose de deslizar e de volta")]
+        [Range(1f, 30f)] public float SlideBlendSpeed = 12f;
+
+        [Header("Pulo e pouso (a arma sobe no pulo, fica um pouco alta no ar e afunda ao pousar)")]
+        [Tooltip("Impulso para cima ao pular (fração da altura do sprite por segundo)")]
+        [Range(0f, 3f)] public float JumpKick = 0.7f;
+
+        [Tooltip("Quanto a arma fica mais alta enquanto está no ar (fração da altura do sprite)")]
+        [Range(0f, 0.2f)] public float AirLift = 0.03f;
+
+        [Tooltip("Impulso para baixo ao pousar, por m/s de queda (fração da altura do sprite por segundo)")]
+        [Range(0f, 0.3f)] public float LandDip = 0.06f;
+
+        [Tooltip("Teto do impulso do pouso")]
+        [Range(0f, 3f)] public float LandDipMax = 0.9f;
+
+        [Tooltip("Rigidez da mola que traz a arma de volta (maior = mais rápida)")]
+        [Range(10f, 400f)] public float JumpSpring = 120f;
+
+        [Tooltip("Amortecimento da mola (menor = balança mais antes de parar)")]
+        [Range(1f, 40f)] public float JumpDamping = 14f;
+
+        [Header("Atirando correndo ou deslizando (a arma sobe para a pose parada antes do tiro)")]
+        [Tooltip("Velocidade da subida para a pose parada ao apertar o tiro (o tiro espera ela chegar)")]
+        [Range(2f, 40f)] public float FireRaiseSpeed = 14f;
+
+        [Tooltip("Segundos depois do último tiro, correndo, até a arma voltar à pose de correr")]
+        [Range(0f, 1.5f)] public float FireSprintHold = 0.3f;
 
         static WeaponMotionSettings s_Current;
 

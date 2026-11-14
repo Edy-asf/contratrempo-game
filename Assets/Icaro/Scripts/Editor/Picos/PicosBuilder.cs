@@ -158,6 +158,8 @@ namespace Icaro.EditorTools
         [MenuItem("Ícaro/Picos/Gerar Chegada (teste)", priority = 49)]
         static void Generate()
         {
+            // Antes de tudo: guarda o que o usuário mexeu na cena aberta (nada se perde ao gerar de novo)
+            ManualAdjustmentsTool.AutoSave(k_ScenePath);
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
@@ -193,6 +195,7 @@ namespace Icaro.EditorTools
 
                 EditorSceneManager.MarkSceneDirty(scene);
                 EditorSceneManager.SaveScene(scene);
+                ManualAdjustmentsTool.TakeSnapshot(scene);   // retrato dos objetos gerados, para o próximo salvamento
                 AssetDatabase.SaveAssets();
                 Debug.Log($"[Ícaro] Picos: Chegada pelo portal (teste) gerada em {k_ScenePath}. Dê Play; F11 voa.");
             }
@@ -232,6 +235,7 @@ namespace Icaro.EditorTools
         {
             s_Random = new System.Random(1701);
             ResetSprites();
+            BeginLoose();   // montanhas e rochas do gerador como objetos soltos (PicosLoose)
             s_MountainNear = new MeshData();
             s_Clearings.Clear();
             Clear(Vector3.zero, 60f);
@@ -253,6 +257,7 @@ namespace Icaro.EditorTools
             s_Ruins = new RuinMesh(1702);
             InitIsle();
             BlockMesh.Tile = 4f;
+            BeginPieces();   // da Chegada ao Bairro Voador, cada construção é um objeto solto (PicosPieces)
 
             BuildArrivalPeak();
             BuildPlaza();
@@ -263,18 +268,23 @@ namespace Icaro.EditorTools
             BuildSaddle();
             BuildBastion();
             BuildIsle();
+            s_PiecesOn = false;
             BuildHighlands();
             BuildHeroes();
             BuildDistant();
             BuildClouds();
 
             // Montanhas: as do caminho com colisão, as de longe sem
+            FinishLoose();
             GridSceneKit.CreateObject(k_Prefix + "_Montanhas_Perto", "Montanhas_Perto", s_MountainNear, s_Materials.Mountain,
                 s_World, true);
             GridSceneKit.CreateObject(k_Prefix + "_Montanhas", "Montanhas", s_MountainFar, s_Materials.Mountain, s_World, false);
             GridSceneKit.CreateObject(k_Prefix + "_Neve", "Neve", s_Snow, s_Materials.Snow, s_World, true);
+            GridSceneKit.CreateObject(k_Prefix + "_Neve_Fofa", "Neve_Fofa", s_SoftSnow, s_Materials.Snow, s_World, false);
             CreatePaving();
-            CreateRuin("Calcada", s_PathStones, true, false, s_Materials.Stones);   // pedras soltas da trilha: pedra natural
+            // Pedras soltas da trilha: pedra natural, sem colisão (a passarela invisível lisa é o chão; as lajes tortas
+            // tropeçavam)
+            CreateRuin("Calcada", s_PathStones, false, false, s_Materials.Stones);
             GridSceneKit.CreateObject(k_Prefix + "_Gelo", "Gelo", s_Ice, s_Materials.Ice, s_World, false);
             WorldIceUvs(s_IceFall, 8f);
             WorldIceUvs(s_IceSheet, 4f);
@@ -284,10 +294,14 @@ namespace Icaro.EditorTools
             GridSceneKit.CreateObject(k_Prefix + "_Madeira", "Madeira", s_Wood, s_Materials.Wood, s_World, false);
             GridSceneKit.CreateObject(k_Prefix + "_Liga", "Liga", s_Alloy, s_Materials.Alloy, s_World, false);
             CreateRuin("Ruinas", s_Ruins, true);
+            FinalizePieces();
+            FinishStairSupports();   // pilares e arcos das escadarias, achando o chão por raio (PicosStairs)
             // Ajustes manuais do usuário nas peças do kit (antes das salas, para o NavMesh já ver as peças no lugar)
-            ManualAdjustmentsTool.Apply(s_World, (model, folder, parent) => folder == BlockFolderTag
-                ? BlockFromModel(model, parent)
+            // (as construções em código, "Construcao_*", não podem ser copiadas: não há modelo para recriar)
+            ManualAdjustmentsTool.Apply(s_World, (model, folder, parent) => model.StartsWith("Construcao_") ? null
+                : folder == BlockFolderTag ? BlockFromModel(model, parent)
                 : PicosGothicKit.Place(s_Materials, model, Vector3.zero, 0f, parent, true, folder));
+            FollowAdjustedPieces();
             EndCityBlocks();
             BuildArenaRoom();
             BuildSaddleRoom();
@@ -302,6 +316,7 @@ namespace Icaro.EditorTools
             Snowfall(k_Bastion + Vector3.up * 30f);
             Snowfall(k_Isle + Vector3.up * 30f);
             BuildSprites();
+            ManualAdjustmentsTool.ApplyLate();   // ajustes nos objetos que nasceram depois (salas, sprites)
             BuildFarDetail();
             var hazard = s_World.gameObject.AddComponent<SeaHazard>();
             hazard.SeaLevel = k_CloudY - 25f;   // dentro da nuvem, já fora da vista
@@ -323,7 +338,7 @@ namespace Icaro.EditorTools
         // 'top' é o centro do chão; 'radius' vai até as quinas do topo. Devolve o raio de dentro (meio de cada lado).
         // 'ground' (opcional): o fuste de cantaria desce até essa altura e a rocha do pico em volta fica de fora (a torre
         // em pé sozinha num vão, como o mirante da Vila Pendurada).
-        static float TowerTop(Vector3 top, float radius, int seed, int[] open, int doorSide, float ground = float.NaN)
+        static float TowerTopBody(Vector3 top, float radius, int seed, int[] open, int doorSide, float ground = float.NaN)
         {
             bool standing = !float.IsNaN(ground);
             const int sides = 8;
@@ -434,7 +449,7 @@ namespace Icaro.EditorTools
                 return inner;
 
             // A rocha do pico abraça a base: pilar logo abaixo, mais largo que o fuste, e penhascos em volta
-            PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+            RockPillar(new PicosMountainKit.PillarSpec
             {
                 Top = top + Vector3.down * 13f, TopRadius = shaft * 1.12f, BaseRadius = shaft * 1.8f, Taper = 3f,
                 Cap = PicosMountainKit.Cap.Crag, CapHeight = 3f, Sides = 48, RingStep = 2.5f, Corners = 8, Flutes = 5,
@@ -452,7 +467,7 @@ namespace Icaro.EditorTools
                     continue;
                 Vector3 dir = new Vector3(Mathf.Cos(deg * Mathf.Deg2Rad), 0f, Mathf.Sin(deg * Mathf.Deg2Rad));
                 float r = R(3.5f, 6.5f);
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                RockPillar(new PicosMountainKit.PillarSpec
                 {
                     Top = top + dir * (shaft + r * 0.5f) + Vector3.down * R(6f, 11f), TopRadius = r, BaseRadius = r * 2.2f,
                     Taper = 2.5f, Cap = k % 3 == 0 ? PicosMountainKit.Cap.Tilted : PicosMountainKit.Cap.Crag,
@@ -503,7 +518,10 @@ namespace Icaro.EditorTools
             // A torre da chegada: aberta ao sul (escadaria), a leste (aqueduto) e a oeste (o parapeito despencou); a
             // porta escura fica virada para o norte, atrás do portal
             TowerTop(Vector3.zero, k_PlazaRadius, 11, new[] { 0, 4, 6 }, 2);
+            s_ArrivalTower = s_LastPiece;
         }
+
+        static BuiltPiece s_ArrivalTower;
 
         // ---------- praça ----------
 
@@ -515,27 +533,30 @@ namespace Icaro.EditorTools
             foreach (float s in new[] { -1f, 1f })
             {
                 for (int k = 0; k < 3; k++)
-                    ArquipelagoRuinKit.Column(s_Ruins, new Vector3(s * 14f, 0f, -10f + k * 8f), R(2.5f, 6.5f), 0.8f,
+                    PieceColumn(s_Ruins, new Vector3(s * 14f, 0f, -10f + k * 8f), R(2.5f, 6.5f), 0.8f,
                         s_Random, true);
-                ArquipelagoRuinKit.Column(s_Ruins, new Vector3(s * 11.5f, 0f, 13.5f), 10f, 1f, s_Random, false);
+                PieceColumn(s_Ruins, new Vector3(s * 11.5f, 0f, 13.5f), 10f, 1f, s_Random, false);
             }
 
-            // Montes de neve perto da borda e em volta das colunas
-            for (int k = 0; k < 26; k++)
+            // Montes de neve perto da borda e em volta das colunas (vão com a torre)
+            Into(s_ArrivalTower, () =>
             {
-                float a = R(0f, Mathf.PI * 2f), d = R(8f, k_PlazaRadius - 5f);
-                var p = new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d);
-                if (d < 15f && s_Random.NextDouble() < 0.7)
-                    continue;
-                SnowPile(p, k_PlazaRadius * Mathf.Cos(22.5f * Mathf.Deg2Rad) - 1f - d, R(1.5f, 4f), R(1.5f, 3.5f), R(0.4f, 1.3f));
-            }
+                for (int k = 0; k < 26; k++)
+                {
+                    float a = R(0f, Mathf.PI * 2f), d = R(8f, k_PlazaRadius - 5f);
+                    var p = new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d);
+                    if (d < 15f && s_Random.NextDouble() < 0.7)
+                        continue;
+                    SnowPile(p, k_PlazaRadius * Mathf.Cos(22.5f * Mathf.Deg2Rad) - 1f - d, R(1.5f, 4f), R(1.5f, 3.5f), R(0.4f, 1.3f));
+                }
+            });
         }
 
         // ---------- portal ----------
 
         // Estrado em degraus ao norte, com o anel de pedra parado, dois anéis girando em sentidos opostos e a superfície
         // acesa (também gira, devagar); monólitos com runas dos lados e a luz ciano
-        static void BuildPortal()
+        static void BuildPortalBody()
         {
             for (int k = 0; k < 3; k++)
                 BlockMesh.ChamferBox(s_Ruins.Pick(), new Vector3(0f, 0.3f + k * 0.6f, 15.5f + k * 0.6f),
@@ -592,7 +613,7 @@ namespace Icaro.EditorTools
         // ---------- aqueduto e cachoeira congelada ----------
 
         // Canal de pedra saindo da praça para leste sobre arcos, quebrado na ponta; a água que caía virou gelo pela parede
-        static void BuildAqueduct()
+        static void BuildAqueductBody()
         {
             for (int k = 0; k < 4; k++)
             {
@@ -716,7 +737,7 @@ namespace Icaro.EditorTools
 
         // Torrezinha esculpida de passagem (TowerTop pequena, aberta para quem chega e para onde se vai), com uma coluna
         // partida e neve no topo; devolve o raio de dentro
-        static float SmallTower(Vector3 center, float radius, int seed, Vector3 from, Vector3 to)
+        static float SmallTowerBody(Vector3 center, float radius, int seed, Vector3 from, Vector3 to)
         {
             var open = new List<int>(SidesToward(center, from));
             foreach (int side in SidesToward(center, to))
@@ -732,7 +753,7 @@ namespace Icaro.EditorTools
                     door = side;
             float inner = TowerTop(center, radius, seed, open.ToArray(), door);
             Vector3 dir = Quaternion.Euler(0f, R(0f, 360f), 0f) * Vector3.forward;
-            ArquipelagoRuinKit.Column(s_Ruins, center + dir * inner * 0.45f, R(2f, 4f), 0.7f, s_Random, true);
+            PieceColumn(s_Ruins, center + dir * inner * 0.45f, R(2f, 4f), 0.7f, s_Random, true);
             for (int k = 0; k < 3; k++)
             {
                 float d = inner * R(0.45f, 0.7f);
@@ -745,9 +766,9 @@ namespace Icaro.EditorTools
 
         // Ressalto natural: o topo de um pilar de rocha com um calçamento partido por cima (a rocha aparece em volta),
         // neve, uma ruína pequena e pedras
-        static void RockLedge(Vector3 center, float radius, int seed)
+        static void RockLedgeBody(Vector3 center, float radius, int seed)
         {
-            PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+            RockPillar(new PicosMountainKit.PillarSpec
             {
                 Top = center + Vector3.down * 0.5f, TopRadius = radius, BaseRadius = radius * 2f, Taper = 2.5f,
                 Cap = PicosMountainKit.Cap.Flat, Sides = 30, RingStep = 2.5f, Corners = 6, Flutes = 4, FluteDepth = 0.07f,
@@ -760,9 +781,9 @@ namespace Icaro.EditorTools
 
             Vector3 dir = Quaternion.Euler(0f, R(0f, 360f), 0f) * Vector3.forward;
             if (s_Random.NextDouble() < 0.5)
-                ArquipelagoRuinKit.Column(s_Ruins, center + dir * radius * 0.4f, R(1.5f, 3.5f), 0.7f, s_Random, true);
+                PieceColumn(s_Ruins, center + dir * radius * 0.4f, R(1.5f, 3.5f), 0.7f, s_Random, true);
             else
-                ArquipelagoRuinKit.AshlarWall(s_Ruins, center + dir * radius * 0.45f, Quaternion.LookRotation(dir), R(2.5f, 4f),
+                PieceAshlarWall(s_Ruins, center + dir * radius * 0.45f, Quaternion.LookRotation(dir), R(2.5f, 4f),
                     R(0.8f, 1.6f), 0.8f, s_Random);
             // Pedra e neve em cima do calçamento (a rocha em volta dele fica 0,5 m mais baixa: nada fica no ar)
             float paved = radius * 0.75f * 0.9f;
@@ -771,7 +792,7 @@ namespace Icaro.EditorTools
                 float d = paved * R(0.4f, 0.75f);
                 Vector3 at = center + Quaternion.Euler(0f, R(0f, 360f), 0f) * Vector3.forward * d;
                 if (k == 0)
-                    ArquipelagoRuinKit.IrregularRock(s_Ruins, at + Vector3.up * 0.3f, R(0.6f, 1.1f), s_Random);
+                    PieceIrregularRock(s_Ruins, at + Vector3.up * 0.3f, R(0.6f, 1.1f), s_Random);
                 else
                     SnowPile(at, paved - d, R(1f, 2.4f), R(1f, 2.4f), R(0.3f, 0.8f));
             }
@@ -794,7 +815,7 @@ namespace Icaro.EditorTools
         // descendo até a nuvem) e, por cima, cristas mais baixas e irregulares a cada ~2,6 m formando o caminho (topos
         // logo abaixo das pedras); por cima, a calçada antiga (Path); em cima das cristas (nunca além da beira delas),
         // pedras soltas, montes de neve e, de vez em quando, um marco de pedras empilhadas
-        static void Trail(Vector3[] trail, int extras)
+        static void TrailBody(Vector3[] trail, int extras)
         {
             float walked = 0f, nextCairn = 12f;
             var ridges = new List<(Vector3 top, float radius, Vector3 right)>();
@@ -810,7 +831,7 @@ namespace Icaro.EditorTools
                 {
                     Vector3 p = Vector3.Lerp(a, b, Mathf.Clamp01(d / length));
                     float r = R(4f, 5.5f);
-                    PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                    RockPillar(new PicosMountainKit.PillarSpec
                     {
                         Top = p + Vector3.down * 1.4f + right * R(-0.8f, 0.8f), TopRadius = r, BaseRadius = r * 2.2f, Taper = 2.5f,
                         Cap = PicosMountainKit.Cap.Flat, Sides = 14, RingStep = 0f, Corners = 5, Flutes = 3, FluteDepth = 0.08f,
@@ -821,12 +842,17 @@ namespace Icaro.EditorTools
 
                 // Cristas de 5 ou 6 cantos e pouco desvio para o lado: mesmo no lado mais estreito, a rocha cobre ~2 m para
                 // cada lado do centro (mais que as pedras da calçada)
+                // Na ladeira o topo plano de cada crista furava a passarela lisa pela metade de cima (virava degrau): cada
+                // crista é inclinada junto com a ladeira (cisalhamento vertical: as paredes continuam em pé)
+                Vector3 flatAlong = new Vector3(along.x, 0f, along.z);
+                float slope = (b.y - a.y) / Mathf.Max(0.1f, flatAlong.magnitude);
+                flatAlong.Normalize();
                 for (float d = 0.5f; d < length; d += 2.6f)
                 {
                     Vector3 p = Vector3.Lerp(a, b, d / length);
                     float r = R(3f, 3.8f);
                     Vector3 top = p + Vector3.down * 0.2f + right * R(-0.4f, 0.4f);
-                    PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                    ShearedPillar(s_MountainNear, top, flatAlong, slope, new PicosMountainKit.PillarSpec
                     {
                         Top = top, BottomY = p.y - R(5f, 9f), TopRadius = r,
                         BaseRadius = r * 1.25f, Taper = 1.5f, Cap = PicosMountainKit.Cap.Flat, Sides = 10, RingStep = 0f,
@@ -853,6 +879,7 @@ namespace Icaro.EditorTools
                             y += size * 0.6f;
                         }
                         s_Cairns.Add((at + Vector3.up * y, b - a));
+                        s_CairnFollow.Add(FollowToken());
                     }
                 }
 
@@ -867,7 +894,7 @@ namespace Icaro.EditorTools
                 {
                     float size = R(0.5f, 0.9f);
                     float side = s_Random.NextDouble() < 0.5 ? -1f : 1f;
-                    ArquipelagoRuinKit.IrregularRock(s_Ruins, top + right * side * R(1.3f, Mathf.Max(1.3f, r * 0.62f - size)) + Vector3.up * 0.15f,
+                    PieceIrregularRock(s_Ruins, top + right * side * R(1.3f, Mathf.Max(1.3f, r * 0.62f - size)) + Vector3.up * 0.15f,
                         size, s_Random);
                 }
                 else
@@ -883,7 +910,8 @@ namespace Icaro.EditorTools
             if (reach < 1f)
                 return;
             float side = s_Random.NextDouble() < 0.5 ? -1f : 1f;
-            Mound(s_Snow, top + right * side * R(1f, reach), size, size * R(0.75f, 1f), height, 8);
+            // Sem colisão: em cima das cristas, ao lado da calçada, o monte virava um tropeço no caminho
+            Mound(s_SoftSnow, top + right * side * R(1f, reach), size, size * R(0.75f, 1f), height, 8);
         }
 
         // Monte de neve num piso em 'p' com 'room' metros até a beira: o tamanho é cortado para o monte não passar da
@@ -898,7 +926,7 @@ namespace Icaro.EditorTools
 
         // Ponte de pedra: tabuleiro de blocos, meio-fio partido, dois pilares até as nuvens (sem eles nos vãos curtos) e
         // pingentes embaixo
-        static void Bridge(Vector3 from, Vector3 to, float width, bool pillars = true)
+        static void BridgeBody(Vector3 from, Vector3 to, float width, bool pillars = true)
         {
             Vector3 flat = to - from;
             flat.y = 0f;
@@ -927,6 +955,8 @@ namespace Icaro.EditorTools
                         R(0.6f, 2.4f), R(0.12f, 0.3f), 5, 0f, 3f);
             }
 
+            BridgeRamp(from, to, width, blocks);
+
             foreach (float t in pillars ? new[] { 0.33f, 0.67f } : new float[0])
             {
                 Vector3 c = Vector3.Lerp(from, to, t);
@@ -950,33 +980,37 @@ namespace Icaro.EditorTools
         static void BuildArena()
         {
             float inner = TowerTop(k_NextPeak, k_ArenaRadius, 23, new[] { 2, 6 }, 0);
+            BuiltPiece tower = s_LastPiece;
 
-            // Terraços: setores de anel (topo vira piso de lajes)
-            var slab = new MeshData();
-            Sector(slab, k_NextPeak, 21f, k_TerraceOuter, 140f, 215f, 3f);
-            Sector(slab, k_NextPeak, 21f, k_TerraceOuter, 215f, 255f, 1.5f);
-            Sector(slab, k_NextPeak, 18f, k_TerraceOuter, 285f, 345f, 5.5f);
-            Pave(slab);
+            // Terraços: setores de anel (topo vira piso de lajes), com as escadarias
+            Piece("Terracos", Polar(250f, 26f, 0f), () =>
+            {
+                var slab = new MeshData();
+                Sector(slab, k_NextPeak, 21f, k_TerraceOuter, 140f, 215f, 3f);
+                Sector(slab, k_NextPeak, 21f, k_TerraceOuter, 215f, 255f, 1.5f);
+                Sector(slab, k_NextPeak, 18f, k_TerraceOuter, 285f, 345f, 5.5f);
+                Pave(slab);
 
-            Stairs(Polar(180f, 15f, 0f), Polar(180f, 21f, 3f), 5f);
-            Stairs(Polar(235f, 16f, 0f), Polar(235f, 21f, 1.5f), 5f);
-            Stairs(Polar(315f, 9f, 0f), Polar(315f, 18f, 5.5f), 6f);
+                Stairs(Polar(180f, 15f, 0f), Polar(180f, 21f, 3f), 5f);
+                Stairs(Polar(235f, 16f, 0f), Polar(235f, 21f, 1.5f), 5f);
+                Stairs(Polar(315f, 9f, 0f), Polar(315f, 18f, 5.5f), 6f);
+            }, true);
 
             // Entrada sob um arco, ladeada por duas colunas inteiras
-            ArquipelagoRuinKit.Arch(s_Ruins, A(0f, 0f, inner - 3f), 0f, 0.9f, s_Random);
+            PieceArch(s_Ruins, A(0f, 0f, inner - 3f), 0f, 0.9f, s_Random);
             foreach (float x in new[] { -6f, 6f })
-                ArquipelagoRuinKit.Column(s_Ruins, A(x, 0f, inner - 6f), 9f, 0.9f, s_Random, false);
+                PieceColumn(s_Ruins, A(x, 0f, inner - 6f), 9f, 0.9f, s_Random, false);
 
             // Templo no terraço sudeste: colunata em volta de um altar, com o muro do fundo
             foreach (float deg in new[] { 295f, 315f, 335f })
             {
-                ArquipelagoRuinKit.Column(s_Ruins, Polar(deg, 21.5f, 5.5f), deg == 315f ? 7f : R(3f, 6f), 0.8f, s_Random, deg != 315f);
-                ArquipelagoRuinKit.Column(s_Ruins, Polar(deg, 30f, 5.5f), deg == 315f ? R(3f, 6f) : 7f, 0.8f, s_Random, deg == 315f);
+                PieceColumn(s_Ruins, Polar(deg, 21.5f, 5.5f), deg == 315f ? 7f : R(3f, 6f), 0.8f, s_Random, deg != 315f);
+                PieceColumn(s_Ruins, Polar(deg, 30f, 5.5f), deg == 315f ? R(3f, 6f) : 7f, 0.8f, s_Random, deg == 315f);
             }
-            ArquipelagoRuinKit.AshlarWall(s_Ruins, Polar(315f, 32f, 5.5f), Quaternion.Euler(0f, -(315f + 90f), 0f), 14f, 4.5f, 1f,
+            PieceAshlarWall(s_Ruins, Polar(315f, 32f, 5.5f), Quaternion.Euler(0f, -(315f + 90f), 0f), 14f, 4.5f, 1f,
                 s_Random);
-            BlockMesh.ChamferBox(s_Ruins.Pick(), Polar(315f, 26f, 6.1f), new Vector3(3f, 1.2f, 2f),
-                Quaternion.Euler(0f, -(315f + 90f), 0f), 0.08f);
+            Piece("Altar", Polar(315f, 26f, 5.5f), () => BlockMesh.ChamferBox(s_Ruins.Pick(), Polar(315f, 26f, 6.1f),
+                new Vector3(3f, 1.2f, 2f), Quaternion.Euler(0f, -(315f + 90f), 0f), 0.08f));
 
             // Cobertura na praça central e nos terraços: muros partidos, colunas partidas e pedras
             (Vector3 at, float yaw, float length, float height)[] walls =
@@ -985,27 +1019,30 @@ namespace Icaro.EditorTools
                 (A(12f, 0f, 18f), 0f, 4f, 1.2f), (A(-24f, 3f, 6f), 90f, 5f, 1.6f), (A(-17f, 1.5f, -22f), 40f, 5f, 1.3f),
             };
             foreach (var wall in walls)
-                ArquipelagoRuinKit.AshlarWall(s_Ruins, wall.at, Quaternion.Euler(0f, wall.yaw, 0f), wall.length, wall.height,
+                PieceAshlarWall(s_Ruins, wall.at, Quaternion.Euler(0f, wall.yaw, 0f), wall.length, wall.height,
                     0.9f, s_Random);
             foreach (Vector3 at in new[] { A(4f, 0f, 14f), A(-8f, 0f, 21f), A(10f, 0f, 8f), A(-2f, 0f, -16f), A(8f, 0f, -14f),
                          A(-27f, 3f, -10f) })
-                ArquipelagoRuinKit.Column(s_Ruins, at, R(2f, 5f), 0.8f, s_Random, true);
+                PieceColumn(s_Ruins, at, R(2f, 5f), 0.8f, s_Random, true);
             for (int k = 0; k < 6; k++)
             {
                 float a = R(0f, 360f), d = R(4f, 16f);
-                ArquipelagoRuinKit.IrregularRock(s_Ruins, Polar(a, d, 0.4f), R(0.8f, 1.5f), s_Random);
+                PieceIrregularRock(s_Ruins, Polar(a, d, 0.4f), R(0.8f, 1.5f), s_Random);
             }
 
-            // Montes de neve perto da borda e encostados nos muros
-            for (int k = 0; k < 40; k++)
+            // Montes de neve perto da borda e encostados nos muros (vão com a torre)
+            Into(tower, () =>
             {
-                float a = R(0f, 360f), d = R(10f, inner - 3f);
-                Vector3 p = Polar(a, d, 0f) - k_NextPeak;
-                if (d < 25f && s_Random.NextDouble() < 0.8)
-                    continue;
-                p.y = FloorHeight(p.x, p.z);
-                SnowPile(k_NextPeak + p, inner - d, R(1.5f, 3.5f), R(1.5f, 3.5f), R(0.3f, 1f));
-            }
+                for (int k = 0; k < 40; k++)
+                {
+                    float a = R(0f, 360f), d = R(10f, inner - 3f);
+                    Vector3 p = Polar(a, d, 0f) - k_NextPeak;
+                    if (d < 25f && s_Random.NextDouble() < 0.8)
+                        continue;
+                    p.y = FloorHeight(p.x, p.z);
+                    SnowPile(k_NextPeak + p, inner - d, R(1.5f, 3.5f), R(1.5f, 3.5f), R(0.3f, 1f));
+                }
+            });
         }
 
         const float k_TerraceOuter = 32.5f;     // os terraços vão até perto do parapeito
@@ -1185,23 +1222,26 @@ namespace Icaro.EditorTools
             ClearLine(tower, saddleNorth);
             Clear(k_Saddle, 80f);
 
-            // Rocha embaixo da sela
-            for (int k = 0; k < 4; k++)
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
-                {
-                    Top = new Vector3(k_Saddle.x - 27f + k * 18f, k_Saddle.y - 8f, k_Saddle.z + R(-3f, 3f)), TopRadius = 14f,
-                    BaseRadius = 24f, Taper = 2.5f, Cap = PicosMountainKit.Cap.Crag, CapHeight = 2f, Sides = 36,
-                    RingStep = 2.5f, Corners = 6, Flutes = 4, FluteDepth = 0.08f, BedHeight = R(10f, 14f), BedShift = 0.08f,
-                    Waist = 0.1f, Roughness = 0.07f, Seed = 300 + k * 13, Bundle = false,
-                });
+            // Rocha embaixo da sela e a laje (uma construção: a sela)
+            Piece("Sela", k_Saddle, () =>
+            {
+                for (int k = 0; k < 4; k++)
+                    RockPillar(new PicosMountainKit.PillarSpec
+                    {
+                        Top = new Vector3(k_Saddle.x - 27f + k * 18f, k_Saddle.y - 8f, k_Saddle.z + R(-3f, 3f)), TopRadius = 14f,
+                        BaseRadius = 24f, Taper = 2.5f, Cap = PicosMountainKit.Cap.Crag, CapHeight = 2f, Sides = 36,
+                        RingStep = 2.5f, Corners = 6, Flutes = 4, FluteDepth = 0.08f, BedHeight = R(10f, 14f), BedShift = 0.08f,
+                        Waist = 0.1f, Roughness = 0.07f, Seed = 300 + k * 13, Bundle = false,
+                    });
 
-            // Laje da sela
-            s_Platforms.Add((k_Saddle + Vector3.left * k_SaddleHalf * 0.5f, k_SaddleRadius + k_SaddleHalf * 0.5f));
-            s_Platforms.Add((k_Saddle + Vector3.right * k_SaddleHalf * 0.5f, k_SaddleRadius + k_SaddleHalf * 0.5f));
-            var slab = new MeshData();
-            Stadium(slab, k_Saddle, k_SaddleHalf, k_SaddleRadius, k_Saddle.y, k_Saddle.y - 2.2f);
-            Pave(slab);
-            Stadium(s_Ruins.Pick(), k_Saddle, k_SaddleHalf, k_SaddleRadius - 1.5f, k_Saddle.y - 2.2f, k_Saddle.y - 6f);
+                s_Platforms.Add((k_Saddle + Vector3.left * k_SaddleHalf * 0.5f, k_SaddleRadius + k_SaddleHalf * 0.5f));
+                s_Platforms.Add((k_Saddle + Vector3.right * k_SaddleHalf * 0.5f, k_SaddleRadius + k_SaddleHalf * 0.5f));
+                var slab = new MeshData();
+                Stadium(slab, k_Saddle, k_SaddleHalf, k_SaddleRadius, k_Saddle.y, k_Saddle.y - 2.2f);
+                Pave(slab);
+                Stadium(s_Ruins.Pick(), k_Saddle, k_SaddleHalf, k_SaddleRadius - 1.5f, k_Saddle.y - 2.2f, k_Saddle.y - 6f);
+            }, true);
+            BuiltPiece saddle = s_LastPiece;
 
             // Torres das pontas e as escadarias que sobem da sela
             float west = TowerTop(k_TowerWest, k_TowerWestRadius, 41, new[] { 0 }, 4);
@@ -1209,17 +1249,20 @@ namespace Icaro.EditorTools
             Stairs(new Vector3(k_Saddle.x - 11f, k_Saddle.y, k_TowerWest.z), new Vector3(k_TowerWest.x + west, k_TowerWest.y, k_TowerWest.z), 5f);
             Stairs(new Vector3(k_Saddle.x + 12f, k_Saddle.y, k_TowerEast.z), new Vector3(k_TowerEast.x - east, k_TowerEast.y, k_TowerEast.z), 5f);
 
-            // Santuário do anel no meio
-            BlockMesh.ChamferBox(s_Ruins.Pick(), k_Saddle + Vector3.up * 0.3f, new Vector3(5f, 0.6f, 5f), Quaternion.identity, 0.08f);
-            BlockMesh.ChamferBox(s_Ruins.Pick(), k_Saddle + Vector3.up * 0.85f, new Vector3(3.6f, 0.5f, 3.6f), Quaternion.identity, 0.08f);
-            ArquipelagoRuinKit.RichRing(s_Ruins, k_Saddle + Vector3.up * 4.2f, Vector3.forward, Vector3.up, 3f, 0.55f, 0.7f, 28f, 332f,
-                s_Random, true, true, k_Saddle.y, 3);
-            for (int k = 0; k < 8; k++)
+            // Santuário do anel no meio (pedestal, anel e a colunata)
+            Piece("Santuario", k_Saddle, () =>
             {
-                float a = (k * 45f + 22.5f) * Mathf.Deg2Rad;
-                ArquipelagoRuinKit.Column(s_Ruins, k_Saddle + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 7f,
-                    k % 3 == 0 ? 6.5f : R(2f, 4.5f), 0.7f, s_Random, k % 3 != 0);
-            }
+                BlockMesh.ChamferBox(s_Ruins.Pick(), k_Saddle + Vector3.up * 0.3f, new Vector3(5f, 0.6f, 5f), Quaternion.identity, 0.08f);
+                BlockMesh.ChamferBox(s_Ruins.Pick(), k_Saddle + Vector3.up * 0.85f, new Vector3(3.6f, 0.5f, 3.6f), Quaternion.identity, 0.08f);
+                ArquipelagoRuinKit.RichRing(s_Ruins, k_Saddle + Vector3.up * 4.2f, Vector3.forward, Vector3.up, 3f, 0.55f, 0.7f, 28f, 332f,
+                    s_Random, true, true, k_Saddle.y, 3);
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = (k * 45f + 22.5f) * Mathf.Deg2Rad;
+                    PieceColumn(s_Ruins, k_Saddle + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 7f,
+                        k % 3 == 0 ? 6.5f : R(2f, 4.5f), 0.7f, s_Random, k % 3 != 0);
+                }
+            }, true);
 
             // Parapeito partido nas beiras compridas (aberto no meio: chegada ao norte, ponte ao sul)
             foreach (float side in new[] { -1f, 1f })
@@ -1228,7 +1271,7 @@ namespace Icaro.EditorTools
                 {
                     if (Mathf.Abs(x - k_Saddle.x) < 5f || s_Random.NextDouble() < 0.25)
                         continue;
-                    ArquipelagoRuinKit.AshlarWall(s_Ruins, new Vector3(x, k_Saddle.y, k_Saddle.z + side * (k_SaddleRadius - 0.8f)),
+                    PieceAshlarWall(s_Ruins, new Vector3(x, k_Saddle.y, k_Saddle.z + side * (k_SaddleRadius - 0.8f)),
                         Quaternion.identity, R(3.5f, 5.5f), R(0.8f, 1.5f), 0.9f, s_Random);
                 }
             }
@@ -1240,17 +1283,19 @@ namespace Icaro.EditorTools
                 (new Vector3(-31f, 0f, -290f), 70f, 4f, 2f), (new Vector3(-9f, 0f, -272f), 0f, 5f, 1.2f),
             };
             foreach (var wall in walls)
-                ArquipelagoRuinKit.AshlarWall(s_Ruins, new Vector3(wall.at.x, k_Saddle.y, wall.at.z), Quaternion.Euler(0f, wall.yaw, 0f),
+                PieceAshlarWall(s_Ruins, new Vector3(wall.at.x, k_Saddle.y, wall.at.z), Quaternion.Euler(0f, wall.yaw, 0f),
                     wall.length, wall.height, 0.9f, s_Random);
             for (int k = 0; k < 5; k++)
             {
                 var p = new Vector3(k_Saddle.x + R(-20f, 20f), k_Saddle.y + 0.4f, k_Saddle.z + R(-11f, 11f));
                 if (Vector2.Distance(new Vector2(p.x, p.z), new Vector2(k_Saddle.x, k_Saddle.z)) < 9f)
                     continue;
-                ArquipelagoRuinKit.IrregularRock(s_Ruins, p, R(0.8f, 1.5f), s_Random);
+                PieceIrregularRock(s_Ruins, p, R(0.8f, 1.5f), s_Random);
             }
 
-            // Neve encostada nas beiras e pingentes de gelo na borda da laje
+            // Neve encostada nas beiras e pingentes de gelo na borda da laje (vão com a sela)
+            Into(saddle, () =>
+            {
             for (int k = 0; k < 30; k++)
             {
                 var p = new Vector3(k_Saddle.x + R(-k_SaddleHalf - 6f, k_SaddleHalf + 6f), k_Saddle.y, k_Saddle.z + R(-k_SaddleRadius + 1.5f, k_SaddleRadius - 1.5f));
@@ -1268,6 +1313,7 @@ namespace Icaro.EditorTools
                 Spike(s_Ice, new Vector3(k_Saddle.x + edge.x, k_Saddle.y - 2.3f, k_Saddle.z + edge.y), Vector3.down, R(0.5f, 2.6f),
                     R(0.1f, 0.3f), 5, R(0f, 60f), 3f);
             }
+            });
 
             // Patamar ao sul (entrada da sala 19) e a ponte de corrente, longa, até ele
             float landing = TowerTop(k_Landing, k_LandingRadius, 47, new[] { 2, 6 }, 0);
@@ -1328,7 +1374,7 @@ namespace Icaro.EditorTools
         // meio: pilares de ancoragem de pedra com capitel e argola em cada canto, duas correntes de elos alternados (o
         // corrimão: 4,2 m nas pontas, 1,1 m no meio), pendurais de ferro a cada 2,5 m, tábuas de pedra sobre duas
         // longarinas de ferro (três faltando, vãos pequenos) e pingentes de gelo embaixo. Colisão invisível: passarela em trechos e muretas dos lados (não dá para cair pelas correntes).
-        static void ChainBridge(Vector3 from, Vector3 to, float width, float sag)
+        static void ChainBridgeBody(Vector3 from, Vector3 to, float width, float sag)
         {
             Vector3 flat = to - from;
             flat.y = 0f;
@@ -1346,6 +1392,7 @@ namespace Icaro.EditorTools
                 for (int i = 0; i < rail.Length; i++)
                     rail[i] = Chain(i / 32f, side);
                 s_ChainRails.Add(rail);
+                s_ChainRailFollow.Add(FollowToken());
             }
 
             // Pilares de ancoragem
@@ -1547,10 +1594,13 @@ namespace Icaro.EditorTools
             BuildBastionApproach();
             BuildBastionShelf();
             BuildBastionTerraces();
+            s_BastionTerraces = s_LastPiece;
             BuildBastionWalls();
             BuildBastionInterior();
             Clear(k_Bastion + Vector3.back * 10f, 110f);
         }
+
+        static BuiltPiece s_BastionTerraces;
 
         static void BuildBastionApproach()
         {
@@ -1605,7 +1655,7 @@ namespace Icaro.EditorTools
             // 7. Escadaria até o portão do forte
             Stairs(Edge(ledgeF, 7f, gate), gate + Vector3.back * 0.5f, 6f);
             if (!s_BastionMountain)
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                RockPillar(new PicosMountainKit.PillarSpec
             {
                 Top = (Edge(ledgeF, 7f, gate) + gate) * 0.5f + Vector3.down * 5f, TopRadius = 6f, BaseRadius = 14f, Taper = 2.5f,
                 Cap = PicosMountainKit.Cap.Flat, Sides = 20, RingStep = 2.5f, Corners = 5, Flutes = 3, FluteDepth = 0.07f,
@@ -1615,7 +1665,7 @@ namespace Icaro.EditorTools
 
         // Trilha estreita escavada na lateral de um paredão: o paredão (pilares altos) de um lado, a trilha de neve no
         // meio e uma mureta de blocos do lado do vazio, interrompida aqui e ali
-        static void CliffPath(Vector3 a, Vector3 b, Vector3 cliffSide, int seed)
+        static void CliffPathBody(Vector3 a, Vector3 b, Vector3 cliffSide, int seed)
         {
             Trail(new[] { a, b }, 0);
             Vector3 along = b - a;
@@ -1626,7 +1676,7 @@ namespace Icaro.EditorTools
                 float t = (k + 0.5f) / 3f;
                 float r = R(13f, 17f);
                 Vector3 c = Vector3.Lerp(a, b, t) + cliffSide * (r + 5f);
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                RockPillar(new PicosMountainKit.PillarSpec
                 {
                     Top = new Vector3(c.x, mid.y + R(26f, 42f), c.z), TopRadius = r, BaseRadius = r * 1.6f, Taper = 3f,
                     Cap = PicosMountainKit.Cap.Crag, CapHeight = r * 0.3f, Sides = 34, RingStep = 2.5f, Corners = 6,
@@ -1638,11 +1688,15 @@ namespace Icaro.EditorTools
             // Mureta do lado do vazio, cada bloco assentado num beiral de rocha próprio (o espinhaço da trilha não chega
             // tão longe do centro); a rocha segue o caminho mesmo onde falta um bloco
             Quaternion rotation = Quaternion.LookRotation(new Vector3(along.x, 0f, along.z));
+            Vector3 flatAlong = new Vector3(along.x, 0f, along.z);
+            float slope = (b.y - a.y) / Mathf.Max(0.1f, flatAlong.magnitude);
+            flatAlong.Normalize();
             for (float d = 1.5f; d < length - 1.5f; d += 2.6f)
             {
                 Vector3 p = Vector3.Lerp(a, b, d / length) - cliffSide * 2.1f;
                 float r = R(1.7f, 2.1f);
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                // Inclinado com a trilha (o topo plano virava degrau na ladeira)
+                ShearedPillar(s_MountainNear, p + Vector3.down * 0.2f, flatAlong, slope, new PicosMountainKit.PillarSpec
                 {
                     Top = p + Vector3.down * 0.2f, BottomY = p.y - R(5f, 8f), TopRadius = r, BaseRadius = r * 1.3f, Taper = 1.5f,
                     Cap = PicosMountainKit.Cap.Flat, Sides = 10, RingStep = 0f, Corners = 5 + s_Random.Next(2), Flutes = 2,
@@ -1657,13 +1711,13 @@ namespace Icaro.EditorTools
 
             // Pedras caídas do paredão encostadas na base dele
             for (int k = 0; k < 6; k++)
-                ArquipelagoRuinKit.IrregularRock(s_Ruins, Vector3.Lerp(a, b, R(0.1f, 0.9f)) + cliffSide * 1.6f + Vector3.up * 0.3f,
+                PieceIrregularRock(s_Ruins, Vector3.Lerp(a, b, R(0.1f, 0.9f)) + cliffSide * 1.6f + Vector3.up * 0.3f,
                     R(0.5f, 1.1f), s_Random);
         }
 
         // Arco natural de rocha entre dois ressaltos: um tabuleiro de rocha que afina no meio (3 m) e engrossa nas pontas
         // (até 18 m), em fatias de rocha com ruído, e a trilha de neve por cima
-        static void NaturalArch(Vector3 a, Vector3 b, float width)
+        static void NaturalArchBody(Vector3 a, Vector3 b, float width)
         {
             Vector3 along = b - a;
             float length = along.magnitude;
@@ -1688,7 +1742,7 @@ namespace Icaro.EditorTools
 
         // Fenda: a trilha passa entre dois paredões altos. Com a montanha do Blender (Montanha_Bastiao) os paredões são
         // dela; sem ela, pilares de rocha dos dois lados. (A rocha entalada no alto saiu: parecia solta no ar.)
-        static void Fissure(Vector3 a, Vector3 b, int seed)
+        static void FissureBody(Vector3 a, Vector3 b, int seed)
         {
             Trail(new[] { a, b }, 4);
             if (s_BastionMountain)
@@ -1702,7 +1756,7 @@ namespace Icaro.EditorTools
                 {
                     float r = R(7f, 10f);
                     Vector3 c = Vector3.Lerp(a, b, t) + side * s * (r + 3.4f);
-                    PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                    RockPillar(new PicosMountainKit.PillarSpec
                     {
                         Top = new Vector3(c.x, a.y + R(18f, 28f), c.z), TopRadius = r, BaseRadius = r * 1.5f, Taper = 3f,
                         Cap = PicosMountainKit.Cap.Crag, CapHeight = r * 0.3f, Sides = 26, RingStep = 2.5f, Corners = 5,
@@ -1716,7 +1770,7 @@ namespace Icaro.EditorTools
 
         // A plataforma: chão de rocha e neve de contorno irregular (com a beira da frente recortada), pilares de rocha
         // embaixo até a nuvem, o maciço atrás e esporões de rocha nas laterais do fundo
-        static void BuildBastionShelf()
+        static void BuildBastionShelfBody()
         {
             // Retângulo arredondado (superelipse) com a beira da frente e dos lados irregular; atrás entra no maciço
             var outline = new List<Vector3>();
@@ -1739,7 +1793,7 @@ namespace Icaro.EditorTools
             {
                 float x = R(-40f, 38f), z = R(50f, 54f);
                 if (!BastionReserved(x, z))
-                    ArquipelagoRuinKit.IrregularRock(s_Ruins, B(x, k_TerraceHigh + 0.3f, z), R(0.8f, 2.2f), s_Random);
+                    PieceIrregularRock(s_Ruins, B(x, k_TerraceHigh + 0.3f, z), R(0.8f, 2.2f), s_Random);
             }
 
             // A rocha em volta (embaixo, atrás e dos lados) é a Montanha_Bastiao, com pingentes próprios; sem ela, os
@@ -1753,7 +1807,7 @@ namespace Icaro.EditorTools
             int seed = 760;
             foreach (float z in zs)
             foreach (float x in xs)
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                RockPillar(new PicosMountainKit.PillarSpec
                 {
                     Top = B(x + R(-6f, 6f), -7f, z + R(-5f, 5f)), TopRadius = R(24f, 30f), BaseRadius = 44f, Taper = 2.2f,
                     Cap = PicosMountainKit.Cap.Flat, Sides = 40, RingStep = 3f, Corners = 7, Flutes = 6, FluteDepth = 0.07f,
@@ -1763,7 +1817,7 @@ namespace Icaro.EditorTools
             // O maciço atrás (a montanha cuja encosta segura o forte) e os esporões das laterais do fundo: uma coluna só
             // cada (um feixe espalha colunas até ~1,45x o raio, e elas atravessavam o forte), longe o bastante para a
             // rocha (até ~1,3x o raio, com as camadas mais largas) ficar fora da plataforma
-            PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+            RockPillar(new PicosMountainKit.PillarSpec
             {
                 Top = B(0f, 115f, 118f), TopRadius = 52f, Bundle = false, BaseRadius = 80f, Taper = 3f, Cap = PicosMountainKit.Cap.Crag,
                 CapHeight = 14f, Sides = 56, RingStep = 3f, Corners = 7, Flutes = 8, FluteDepth = 0.08f, BedHeight = 18f,
@@ -1775,7 +1829,7 @@ namespace Icaro.EditorTools
                 (34f, 48f, 82f, 24f),
             };
             foreach (var spur in spurs)
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                RockPillar(new PicosMountainKit.PillarSpec
                 {
                     Top = B(spur.x, spur.y, spur.z), TopRadius = spur.r, BaseRadius = spur.r * 1.6f, Taper = 3f,
                     Cap = PicosMountainKit.Cap.Crag, CapHeight = spur.r * 0.3f, Sides = 40, RingStep = 3f, Corners = 6,
@@ -1810,7 +1864,7 @@ namespace Icaro.EditorTools
 
         // Os três terraços (pátio, meio e alto) com piso de lajes, os muros de arrimo com fiadas e talude, rampas e
         // escadarias entre eles
-        static void BuildBastionTerraces()
+        static void BuildBastionTerracesBody()
         {
             var slab = new MeshData();
             s_Platforms.Add((B(0f, 0f, -5f), 62f));
@@ -1891,26 +1945,40 @@ namespace Icaro.EditorTools
                     CurtainSegment(x, wallZ, R(0.8f, 1.8f), false);
                 else
                     for (int k = 0; k < 4; k++)
-                        ArquipelagoRuinKit.IrregularRock(s_Ruins, B(x + R(-3f, 3f), 0.4f, wallZ + R(-2.5f, 2.5f)), R(0.7f, 1.5f), s_Random);
+                        PieceIrregularRock(s_Ruins, B(x + R(-3f, 3f), 0.4f, wallZ + R(-2.5f, 2.5f)), R(0.7f, 1.5f), s_Random);
             }
 
             // Portão: duas bases de torre (uma bem mais arruinada) e a soleira, com os blocos do arco caídos na frente
-            foreach ((float x, float h) in new[] { (-17f, 9f), (-3f, 4f) })
+            Piece("Portao", B(-10f, 0f, wallZ), () =>
             {
-                BBox(s_Ruins.Pick(), x, h * 0.5f, wallZ, new Vector3(6f, h, 6.5f), 0f, 0.15f);
-                BBox(s_Ruins.Pick(), x, h + 0.3f, wallZ, new Vector3(6.6f, 0.6f, 7f), 0f, 0.1f);
-                for (int k = 0; k < 3; k++)
-                    BBox(s_Ruins.Pick(), x + R(-2f, 2f), h + 1f, wallZ + R(-2f, 2f), new Vector3(R(1f, 1.8f), R(0.8f, 1.6f), R(1f, 1.8f)), R(0f, 90f));
-            }
-            BBox(s_Ruins.Pick(), -10f, 0.15f, wallZ, new Vector3(8f, 0.3f, 6.5f), 0f, 0.05f);
-            for (int k = 0; k < 5; k++)
-                BBox(s_Ruins.Pick(), -10f + R(-5f, 5f), R(0.4f, 0.8f), wallZ - R(3f, 8f), new Vector3(R(1.2f, 2f), 0.9f, R(0.8f, 1.2f)),
-                    R(0f, 180f), 0.08f);
+                foreach ((float x, float h) in new[] { (-17f, 9f), (-3f, 4f) })
+                {
+                    BBox(s_Ruins.Pick(), x, h * 0.5f, wallZ, new Vector3(6f, h, 6.5f), 0f, 0.15f);
+                    BBox(s_Ruins.Pick(), x, h + 0.3f, wallZ, new Vector3(6.6f, 0.6f, 7f), 0f, 0.1f);
+                    for (int k = 0; k < 3; k++)
+                        BBox(s_Ruins.Pick(), x + R(-2f, 2f), h + 1f, wallZ + R(-2f, 2f), new Vector3(R(1f, 1.8f), R(0.8f, 1.6f), R(1f, 1.8f)), R(0f, 90f));
+                }
+                BBox(s_Ruins.Pick(), -10f, 0.15f, wallZ, new Vector3(8f, 0.3f, 6.5f), 0f, 0.05f);
+                // Os que caíam na passagem (no caminho da escadaria) ficam de fora (pedido do usuário em 2026-11-14); os
+                // sorteios continuam todos gastos na mesma ordem, para o resto do mapa nascer igual
+                for (int k = 0; k < 5; k++)
+                {
+                    GridSceneKit.MeshData tone = s_Ruins.Pick();
+                    float bx = -10f + R(-5f, 5f), by = R(0.4f, 0.8f), bz = wallZ - R(3f, 8f);
+                    var size = new Vector3(R(1.2f, 2f), 0.9f, R(0.8f, 1.2f));
+                    float yaw = R(0f, 180f);
+                    if (Mathf.Abs(bx + 10f) < 4.6f)
+                        continue;
+                    BBox(tone, bx, by, bz, size, yaw, 0.08f);
+                }
+            }, true);
 
             // Baluartes nos cantos da frente: plataforma de 3 m saindo da linha da muralha, parapeito com ameias por fora
             foreach (float side in new[] { -1f, 1f })
             {
                 Vector3 c = B(side * 48f, 0f, k_BastionFront + 6f);
+                Piece("Baluarte", c, () =>
+                {
                 var bastion = new MeshData();
                 Prism(bastion, c + Vector3.up * 3f, 10f, 10.6f, 5, c.y + 3f, c.y - 7f, true);
                 Pave(bastion);
@@ -1930,15 +1998,17 @@ namespace Icaro.EditorTools
                         BlockMesh.ChamferBox(s_Ruins.Pick(), edge + facing * Vector3.right * m * 3.2f + Vector3.up * 1.6f,
                             new Vector3(1.4f, 1f, 0.9f), facing, 0.08f);
                 }
+                }, true);
             }
             // Oeste: escada do pátio para o baluarte; leste: um pedaço de muralha tombado serve de rampa
             Stairs(B(36f, 0f, k_BastionFront + 10f), B(42f, 3f, k_BastionFront + 7f), 4f);
             Vector3 low = B(-34f, 0f, -36f), high = B(-43f, 3f, k_BastionFront + 9f);
             Quaternion lean = Quaternion.LookRotation(high - low);
-            BlockMesh.ChamferBox(s_Ruins.Pick(), (low + high) * 0.5f + lean * Vector3.down * 1.1f, new Vector3(5.5f, 2.2f, (high - low).magnitude + 1f),
-                lean * Quaternion.Euler(0f, 0f, R(-4f, 4f)), 0.15f);
+            Piece("Muralha_Tombada", (low + high) * 0.5f, () => BlockMesh.ChamferBox(s_Ruins.Pick(),
+                (low + high) * 0.5f + lean * Vector3.down * 1.1f, new Vector3(5.5f, 2.2f, (high - low).magnitude + 1f),
+                lean * Quaternion.Euler(0f, 0f, R(-4f, 4f)), 0.15f));
             for (int k = 0; k < 4; k++)
-                ArquipelagoRuinKit.IrregularRock(s_Ruins, Vector3.Lerp(low, high, R(0f, 1f)) + BRot() * Vector3.right * R(-3.5f, 3.5f),
+                PieceIrregularRock(s_Ruins, Vector3.Lerp(low, high, R(0f, 1f)) + BRot() * Vector3.right * R(-3.5f, 3.5f),
                     R(0.6f, 1.2f), s_Random);
 
             // Parapeitos com ameias na beira dos terraços de cima (abertos nas rampas e na escadaria)
@@ -1954,21 +2024,25 @@ namespace Icaro.EditorTools
                     if (gap || s_Random.NextDouble() < 0.28 || edge.z < 0f && (InCloister(x, -14f) || Mathf.Abs(x + 46f) < 5.5f))
                         continue;
                     float h = s_Random.NextDouble() < 0.3 ? R(0.4f, 0.7f) : 1f;
-                    BBox(s_Ruins.Pick(), x, edge.top + h * 0.5f, edge.z + 0.5f, new Vector3(4.6f, h, 0.8f), 0f, 0.06f);
-                    if (h > 0.9f && s_Random.NextDouble() < 0.6)
-                        BBox(s_Ruins.Pick(), x + R(-1f, 1f), edge.top + 1.5f, edge.z + 0.5f, new Vector3(1.3f, 1f, 0.8f), 0f, 0.06f);
+                    float px = x, top = edge.top, pz = edge.z;
+                    Piece("Parapeito", B(px, top, pz + 0.5f), () =>
+                    {
+                        BBox(s_Ruins.Pick(), px, top + h * 0.5f, pz + 0.5f, new Vector3(4.6f, h, 0.8f), 0f, 0.06f);
+                        if (h > 0.9f && s_Random.NextDouble() < 0.6)
+                            BBox(s_Ruins.Pick(), px + R(-1f, 1f), top + 1.5f, pz + 0.5f, new Vector3(1.3f, 1f, 0.8f), 0f, 0.06f);
+                    });
                 }
             }
         }
 
         // Trecho de 6 m da cortina: inteiro (com caminho de ronda e ameias) ou só um toco
-        static void CurtainSegment(float x, float z, float height, bool merlons)
+        static void CurtainSegmentBody(float x, float z, float height, bool merlons)
         {
             BBox(s_Ruins.Pick(), x, 0.5f, z - 0.4f, new Vector3(6.02f, 1f, 3f), 0f, 0.1f);    // base em talude
             BBox(s_Ruins.Pick(), x, height * 0.5f, z, new Vector3(6.02f, height, 2.2f), 0f, 0.1f);
             if (!merlons)
             {
-                ArquipelagoRuinKit.IrregularRock(s_Ruins, B(x + R(-2f, 2f), 0.4f, z + R(1.8f, 3f)), R(0.6f, 1.2f), s_Random);
+                PieceIrregularRock(s_Ruins, B(x + R(-2f, 2f), 0.4f, z + R(1.8f, 3f)), R(0.6f, 1.2f), s_Random);
                 return;
             }
             BBox(s_Ruins.Pick(), x, height + 0.25f, z, new Vector3(6.3f, 0.5f, 2.6f), 0f, 0.06f);
@@ -1991,6 +2065,8 @@ namespace Icaro.EditorTools
 
             // Cisterna congelada
             Vector3 cistern = B(16f, 0f, -32f);
+            Piece("Cisterna", cistern, () =>
+            {
             for (int k = 0; k < 16; k++)
             {
                 if (k == 5 || k == 6)
@@ -2007,32 +2083,39 @@ namespace Icaro.EditorTools
                 ice.Add(cistern + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 4.2f);
             }
             ExtrudePolygon(s_Ice, ice, cistern.y + 0.2f, cistern.y + 0.1f);
+            });
 
             // Anel de pedra caído (uma peça das máquinas de anéis), partido em três pedaços
             Vector3 ringCenter = B(-26f, 0f, -34f);
             foreach ((float from, float to) in new[] { (10f, 120f), (150f, 230f), (260f, 330f) })
-                ArquipelagoRuinKit.RichRing(s_Ruins, ringCenter + Vector3.up * 1.3f, Vector3.up, Vector3.forward, 6f, 1.2f, 2.6f, from, to,
-                    s_Random, true, true, ringCenter.y, 3);
+            {
+                Vector3 mid = ringCenter + Quaternion.AngleAxis((from + to) * 0.5f, Vector3.up) * Vector3.forward * 6f;
+                Piece("Anel_Caido", mid, () => ArquipelagoRuinKit.RichRing(s_Ruins, ringCenter + Vector3.up * 1.3f, Vector3.up,
+                    Vector3.forward, 6f, 1.2f, 2.6f, from, to, s_Random, true, true, ringCenter.y, 3));
+            }
 
             // Escombros e colunas partidas espalhados pelo pátio
             (float x, float z)[] columns = { (-2f, -33f), (-20f, -22f), (-41f, -19f), (26f, -42f), (-20f, -46f) };
             foreach (var c in columns)
-                ArquipelagoRuinKit.Column(s_Ruins, B(c.x, 0f, c.z), R(2f, 4.5f), 0.8f, s_Random, true);
+                PieceColumn(s_Ruins, B(c.x, 0f, c.z), R(2f, 4.5f), 0.8f, s_Random, true);
             for (int k = 0; k < 14; k++)
             {
                 float x = R(-50f, 50f), z = R(-48f, -16f);
                 if (Mathf.Abs(x + 10f) < 6f && z < -40f || BastionReserved(x, z))
                     continue;   // a entrada do portão e o claustro ficam livres
-                ArquipelagoRuinKit.IrregularRock(s_Ruins, B(x, 0.4f, z), R(0.7f, 1.6f), s_Random);
+                PieceIrregularRock(s_Ruins, B(x, 0.4f, z), R(0.7f, 1.6f), s_Random);
             }
             for (int k = 0; k < 4; k++)
             {
                 float x = R(-46f, 46f), z = R(-44f, -18f);
                 if (!BastionReserved(x, z))
-                    BBox(s_Ruins.Pick(), x, 0.5f, z, new Vector3(R(2.5f, 4f), 1f, R(1f, 1.6f)), R(0f, 180f), 0.08f);
+                    Piece("Bloco", B(x, 0f, z), () =>
+                        BBox(s_Ruins.Pick(), x, 0.5f, z, new Vector3(R(2.5f, 4f), 1f, R(1f, 1.6f)), R(0f, 180f), 0.08f));
             }
 
             // Alojamentos: fundações em grade no oeste do terraço do meio (muros baixos com portas)
+            Piece("Alojamentos", B(-30f, k_TerraceMid, 2f), () =>
+            {
             for (int i = 0; i < 5; i++)
             for (int j = 0; j < 3; j++)
             {
@@ -2062,8 +2145,12 @@ namespace Icaro.EditorTools
                 }
             }
 
+            }, true);
+
             // Torre de menagem partida no terraço de cima (paredes de alturas diferentes, porta ao norte, canto caído)
             const float keepX = -14f, keepZ = 30f, half = 7f;
+            Piece("Torre_Menagem", B(keepX, k_TerraceHigh, keepZ), () =>
+            {
             for (int side = 0; side < 4; side++)
             {
                 for (float t = -half + 1f; t <= half - 1f; t += 2f)
@@ -2081,13 +2168,17 @@ namespace Icaro.EditorTools
                 }
             }
             for (int k = 0; k < 6; k++)
-                ArquipelagoRuinKit.IrregularRock(s_Ruins, B(keepX + R(-5f, 5f), k_TerraceHigh + 0.4f, keepZ + R(-5f, 5f)), R(0.8f, 1.6f), s_Random);
+                PieceIrregularRock(s_Ruins, B(keepX + R(-5f, 5f), k_TerraceHigh + 0.4f, keepZ + R(-5f, 5f)), R(0.8f, 1.6f), s_Random);
             for (int k = 0; k < 5; k++)
                 BBox(s_Ruins.Pick(), keepX + half + R(1f, 5f), k_TerraceHigh + 0.5f, keepZ + R(-1f, 6f), new Vector3(R(1.2f, 2.2f), 1f, R(1.2f, 2.2f)),
                     R(0f, 90f));
 
+            }, true);
+
             // Torre redonda quebrada encostada na rocha, com o topo tombado sobre o terraço
             Vector3 tower = B(28f, k_TerraceHigh, 36f);
+            Piece("Torre_Redonda", tower, () =>
+            {
             Prism(s_Ruins.Pick(), tower, 5.2f, 5.6f, 14, tower.y + 13f, tower.y - 4f, true);
             for (float y = tower.y + 3f; y < tower.y + 13f; y += 3.4f)
                 Prism(s_Ruins.Pick(), tower, 5.5f, 5.5f, 14, y + 0.25f, y - 0.25f, false);
@@ -2104,8 +2195,12 @@ namespace Icaro.EditorTools
                 BlockMesh.ChamferBox(s_Ruins.Pick(), fallen + BRot(-50f) * Vector3.forward * (k * 3.6f - 3.6f) + Vector3.up * 2.4f,
                     new Vector3(4.8f, 4.8f, 3.3f), fall * Quaternion.Euler(R(-6f, 6f), 0f, R(0f, 40f)), 0.3f);
 
+            }, true);
+
             // Monólito de runas no terraço de cima (as runas ainda acesas, fracas)
             Vector3 monolith = B(-34f, k_TerraceHigh, 34f);
+            Piece("Monolito", monolith, () =>
+            {
             BlockMesh.ChamferBox(s_Ruins.Pick(), monolith + Vector3.up * 0.5f, new Vector3(4f, 1f, 3f), BRot(15f), 0.1f);
             BlockMesh.ChamferBox(s_Ruins.Pick(), monolith + Vector3.up * 4.5f, new Vector3(2.4f, 7f, 1.4f), BRot(15f), 0.1f);
             var runes = new MeshData();
@@ -2115,8 +2210,11 @@ namespace Icaro.EditorTools
                 face + across * 0.8f + Vector3.up * 2.6f, face - across * 0.8f + Vector3.up * 2.6f, BRot(15f) * Vector3.back, 4f);
             GridSceneKit.CreateObject(k_Prefix + "_Runas_Bastiao", "Runas_Bastiao", runes, s_Materials.Rune, s_World, false, false);
             Light(monolith + Vector3.up * 4f + BRot(15f) * Vector3.back * 2f, new Color(0.3f, 1f, 0.95f), 1.6f, 12f);
+            }, true);
 
-            // Neve encostada nos muros e nos cantos dos três terraços
+            // Neve encostada nos muros e nos cantos dos três terraços (vai com os terraços)
+            Into(s_BastionTerraces, () =>
+            {
             for (int k = 0; k < 70; k++)
             {
                 float x = R(-54f, 54f), z = R(-50f, 42f);
@@ -2126,6 +2224,7 @@ namespace Icaro.EditorTools
                     continue;
                 Mound(s_Snow, B(x, floor, z), R(1.4f, 3.4f), R(1.4f, 3.4f), R(0.3f, 1.1f), 10);
             }
+            });
         }
 
         // ---------- claustro ----------
@@ -2148,7 +2247,7 @@ namespace Icaro.EditorTools
             x > CloisterSupport(0) - 2.5f && x < CloisterSupport(k_CloisterBays) + 2.5f && z > k_CloisterFront - 4.5f &&
             z < k_CloisterBack + 0.5f;
 
-        static void BuildCloister()
+        static void BuildCloisterBody()
         {
             const float z0 = k_CloisterFront, ys = k_CloisterSpring, roof = k_CloisterRoof;
             const float inner = k_CloisterPitch * 0.5f - 0.38f, ring = 0.42f, outer = inner + ring;
@@ -2296,7 +2395,7 @@ namespace Icaro.EditorTools
             float pileX = (collapseFrom + collapseTo) * 0.5f, pileHalf = (collapseTo - collapseFrom) * 0.5f + 0.8f;
             // Núcleo do monte (os blocos de cima se apoiam nele)
             for (int k = 0; k < 3; k++)
-                ArquipelagoRuinKit.IrregularRock(s_Ruins, B(pileX + (k - 1) * pileHalf * 0.45f, 0.25f, z0 - 0.5f + R(-0.6f, 0.6f)),
+                PieceIrregularRock(s_Ruins, B(pileX + (k - 1) * pileHalf * 0.45f, 0.25f, z0 - 0.5f + R(-0.6f, 0.6f)),
                     R(1.1f, 1.5f), s_Random);
             for (int k = 0; k < 46; k++)
             {
@@ -2402,7 +2501,7 @@ namespace Icaro.EditorTools
         // bancada de pedra na boca, bigorna de ferro num toco, foles de madeira com o bico entrando no forno, pórtico de
         // madeira com correntes e ganchos, tina de têmpera com a água congelada, lingotes num estrado e bancada de
         // ferramentas
-        static void BuildForge()
+        static void BuildForgeBody()
         {
             const float fx = 47f, fz = -30f;
             BBox(s_Ruins.Pick(), fx, 1.3f, fz, new Vector3(3.2f, 2.6f, 3.6f), 0f, 0.12f);
@@ -2473,7 +2572,7 @@ namespace Icaro.EditorTools
         // Barril em pé (dois troncos de cone de madeira e dois aros de ferro) ou deitado
         static void Barrel(float x, float y, float z) => BarrelAt(B(x, y, z));
 
-        static void BarrelAt(Vector3 c)
+        static void BarrelAtBody(Vector3 c)
         {
             Prism(s_Wood, c, 0.42f, 0.36f, 10, c.y + 0.5f, c.y, true);
             Prism(s_Wood, c, 0.36f, 0.42f, 10, c.y + 1f, c.y + 0.5f, true);
@@ -2482,7 +2581,7 @@ namespace Icaro.EditorTools
             Mound(s_Snow, c + Vector3.up * 1f, 0.3f, 0.28f, 0.1f, 8);
         }
 
-        static void LyingBarrel(float x, float y, float z, float yaw)
+        static void LyingBarrelBody(float x, float y, float z, float yaw)
         {
             Vector3 dir = BDir(1f, 0f, 0f);
             dir = Quaternion.Euler(0f, yaw, 0f) * dir;
@@ -2495,7 +2594,7 @@ namespace Icaro.EditorTools
         // Caixote de madeira com faixas de reforço em dois lados e neve em cima
         static void Crate(float x, float y, float z, float size, float yaw) => CrateAt(B(x, y, z), size, BRot(yaw));
 
-        static void CrateAt(Vector3 bottom, float size, Quaternion rotation)
+        static void CrateAtBody(Vector3 bottom, float size, Quaternion rotation)
         {
             Vector3 c = bottom + Vector3.up * size * 0.5f;
             BlockMesh.ChamferBox(s_Wood, c, Vector3.one * size, rotation, 0.03f);
@@ -2536,14 +2635,22 @@ namespace Icaro.EditorTools
             Barrel(25.8f, mid, 4.2f);
             Barrel(26.4f, mid, 5.4f);
             // Caixote quebrado: tábuas soltas no chão
-            for (int k = 0; k < 5; k++)
-                WBox(22.4f + R(-0.8f, 0.8f), mid + 0.05f + k * 0.07f, 7.8f + R(-0.6f, 0.6f), new Vector3(1.1f, 0.06f, 0.22f), R(0f, 180f));
+            Piece("Tabuas", B(22.4f, mid, 7.8f), () =>
+            {
+                for (int k = 0; k < 5; k++)
+                    WBox(22.4f + R(-0.8f, 0.8f), mid + 0.05f + k * 0.07f, 7.8f + R(-0.6f, 0.6f), new Vector3(1.1f, 0.06f, 0.22f), R(0f, 180f));
+            });
             // Tábuas empilhadas ao pé do andaime
-            for (int k = 0; k < 6; k++)
-                WBox(-16f + R(-0.2f, 0.2f), 0.06f + k * 0.1f, -20f, new Vector3(0.28f, 0.08f, 3.4f), R(-6f, 6f));
+            Piece("Tabuas", B(-16f, 0f, -20f), () =>
+            {
+                for (int k = 0; k < 6; k++)
+                    WBox(-16f + R(-0.2f, 0.2f), 0.06f + k * 0.1f, -20f, new Vector3(0.28f, 0.08f, 3.4f), R(-6f, 6f));
+            });
 
             // Carroça: uma roda partida, o canto dela apoiado no eixo; dois barris deitados na caçamba e o varal no chão
             const float cx = -39f, cz = -27f;
+            Piece("Carroca", B(cx, 0f, cz), () =>
+            {
             Vector3 hubUp = B(cx + 0.85f, 0.62f, cz), hubDown = B(cx - 0.85f, 0.2f, cz);
             float roll = Mathf.Atan2(0.42f, 1.7f) * Mathf.Rad2Deg;
             Quaternion bed = BRot() * Quaternion.Euler(0f, 0f, roll);
@@ -2560,13 +2667,14 @@ namespace Icaro.EditorTools
             foreach (float s in new[] { -0.6f, 0.6f })
                 Spike(s_Wood, bedCenter + bed * new Vector3(-0.6f, 0.45f, s), bed * Vector3.right, 1.2f, 0.36f, 10, 0f, 0f, true);
             Mound(s_Snow, bedCenter + Vector3.up * 0.3f, 0.7f, 1f, 0.2f, 8);
+            }, true);
         }
 
         // Andaime de madeira encostado no muro do terraço do meio, perto da escadaria: escada do pátio até o primeiro
         // piso (na altura do terraço, que se alcança pelo vão do parapeito), uma escada encostada no muro até o
         // segundo piso (3 m acima do terraço, ponto alto sobre o pátio), postes, travessas em X, guarda-corpo e
         // tábuas faltando; colisão invisível nos pisos, nas escadas e no guarda-corpo
-        static void BuildScaffold()
+        static void BuildScaffoldBody()
         {
             var colliders = new GameObject("Andaime_Colisao").transform;
             colliders.SetParent(s_World, false);
@@ -2620,7 +2728,7 @@ namespace Icaro.EditorTools
         // Passarela de madeira do baluarte leste ao terraço do meio, por cima do pátio: tabuado sobre longarinas,
         // cavaletes a cada 4 m com travessas em X, guarda-corpo com falhas e um trecho de ~2,2 m quebrado no meio
         // (pula-se ou usa-se o dash), com as tábuas das pontas penduradas e o cavalete de lá caído no chão
-        static void BuildWalkway()
+        static void BuildWalkwayBody()
         {
             var colliders = new GameObject("Passarela_Colisao").transform;
             colliders.SetParent(s_World, false);
@@ -2685,7 +2793,7 @@ namespace Icaro.EditorTools
         // o anel de pedra de 7 m em pé num berço com um trecho faltando (caído deitado mais à frente), engrenagens,
         // correntes e degraus até a boca do anel. Os pedaços que voltam ao lugar, o anel, as engrenagens, as runas e a
         // superfície de luz são objetos próprios ligados ao BrokenPortal, que reconstrói tudo quando a sala é concluída
-        static void BuildRingMachine()
+        static void BuildRingMachineBody()
         {
             const float mx = 4f, mz = 46f;
             float y = k_TerraceHigh;
@@ -2704,45 +2812,74 @@ namespace Icaro.EditorTools
             s_BastionPortal = portal;
 
             BBox(s_Ruins.Pick(), mx, y + 0.5f, mz, new Vector3(26f, 1f, 5f), 0f, 0.15f);
+            // Plinto moldurado: soco largo embaixo e cornija saliente em cima
+            BBox(s_Ruins.Pick(), mx, y + 0.18f, mz, new Vector3(27f, 0.36f, 5.8f), 0f, 0.06f);
+            BBox(s_Ruins.Pick(), mx, y + 1f, mz, new Vector3(26.6f, 0.25f, 5.6f), 0f, 0.06f);
             // Degraus até a boca do anel (2,2 m acima do terraço)
             for (int k = 0; k < 4; k++)
             {
                 float front = 40f + k * 1.1f, h = 0.55f * (k + 1);
                 BBox(s_Ruins.Pick(), mx, y + h * 0.5f, (front + 44.6f) * 0.5f, new Vector3(6f - k * 0.3f, h, 44.6f - front), 0f, 0.06f);
             }
+            // Rampa invisível rente às quinas (z 38,9 no chão até z 43,3 a 2,2 m) e o topo plano até o anel
+            SolidRamp(s_World, B(mx, y - 0.01f, 38.9f), B(mx, y + 2.19f, 43.3f), 4.8f);
+            SolidRamp(s_World, B(mx, y + 2.19f, 43.3f), B(mx, y + 2.19f, 44.6f), 4.8f);
 
-            // Montantes: o da esquerda inteiro (18 m); o da direita partido em 10 m, com os quatro blocos de cima caídos
+            // Montantes em pilastra (pedido do usuário em 2026-11-14: o portal de blocos lisos era feio): base moldurada,
+            // fuste de 7 fiadas com faixa e colunelos nas quinas, capitel; o da esquerda inteiro, o da direita partido em
+            // 9 m, com as três fiadas de cima e o capitel caídos em volta. Os sorteios das 9 + 5 fiadas antigas continuam
+            // gastos (o resto do mapa nasce igual)
+            foreach (float s in new[] { -1f, 1f })
+                PortalPilasterBase(s_Ruins, B(mx + s * 10.5f, y + 1.1f, mz));
             for (int c = 0; c < 9; c++)
-                BBox(s_Ruins.Pick(), mx - 10.5f + R(-0.05f, 0.05f), y + 1f + c * 2f + 1f, mz, CourseSize(c), 0f, 0.1f);
+            {
+                float jitter = R(-0.05f, 0.05f);
+                if (c < k_PortalCourses)
+                    PortalCourse(s_Ruins, B(mx - 10.5f + jitter, y + 1f + c * 2f + 1f, mz), c);
+            }
             for (int c = 0; c < 5; c++)
-                BBox(s_Ruins.Pick(), mx + 10.5f + R(-0.05f, 0.05f), y + 1f + c * 2f + 1f, mz, CourseSize(c), 0f, 0.1f);
+            {
+                float jitter = R(-0.05f, 0.05f);
+                if (c < k_PortalCourses - 3)
+                    PortalCourse(s_Ruins, B(mx + 10.5f + jitter, y + 1f + c * 2f + 1f, mz), c);
+            }
+            float capitalY = y + 1f + k_PortalCourses * 2f, springY = capitalY + k_PortalCapital;
+            PortalCapital(s_Ruins, B(mx - 10.5f, capitalY, mz));
             (float x, float h, float z, float yaw, Vector3 tilt)[] fallen =
             {
-                (mx + 11.7f, 12.1f, mz + 0.4f, 25f, new Vector3(0f, 0f, -18f)),   // tombado em cima do toco
+                (mx + 11.7f, 10.1f, mz + 0.4f, 25f, new Vector3(0f, 0f, -18f)),   // tombado em cima do toco
                 (mx + 13.6f, 1f, mz - 2.6f, 40f, new Vector3(8f, 0f, 0f)),
                 (mx + 17.5f, 1f, mz + 1.5f, 70f, new Vector3(0f, 0f, 12f)),
-                (mx + 11.5f, 1f, mz - 5f, -20f, new Vector3(-10f, 0f, 0f)),
+                (mx + 11.5f, 0.55f, mz - 5f, -20f, new Vector3(-6f, 0f, 0f)),     // o capitel
             };
             for (int i = 0; i < fallen.Length; i++)
             {
-                int c = 5 + i;
+                bool capital = i == fallen.Length - 1;
+                int c = k_PortalCourses - 3 + i;
                 var block = new RuinMesh(s_Random.Next());
-                BlockMesh.ChamferBox(block.Pick(), Vector3.zero, CourseSize(c), Quaternion.identity, 0.1f);
+                if (capital)
+                    PortalCapital(block, Vector3.down * (k_PortalCapital * 0.5f));
+                else
+                    PortalCourse(block, Vector3.zero, c);
                 Transform t = MovingPiece($"Portal_Bloco{i + 1}", block, true, root.transform);
                 t.SetPositionAndRotation(B(fallen[i].x, y + fallen[i].h, fallen[i].z), BRot(fallen[i].yaw) * Quaternion.Euler(fallen[i].tilt));
                 pieces.Add(new BrokenPortal.Piece
                 {
-                    Target = t, FixedPosition = B(mx + 10.5f, y + 1f + c * 2f + 1f, mz), FixedRotation = BRot(), Delay = i * 0.3f,
+                    Target = t, FixedRotation = BRot(), Delay = i * 0.3f,
+                    FixedPosition = capital ? B(mx + 10.5f, capitalY + k_PortalCapital * 0.5f, mz) : B(mx + 10.5f, y + 1f + c * 2f + 1f, mz),
                 });
             }
 
-            // Viga do alto: o toco preso no montante inteiro e a outra metade caída na frente
-            BBox(s_Ruins.Pick(), mx - 10.5f + 4.5f, y + 19f + 0.9f, mz, new Vector3(12f, 1.8f, 3.4f), 0f, 0.1f);
+            // Arco ogival de aduelas no alto (no lugar da viga reta): a metade da esquerda presa no montante inteiro, a da
+            // direita, com a pedra-chave, caída deitada na frente (volta inteira ao lugar)
+            Vector3 springCenter = B(mx, springY, mz), lateral = BDir(1f, 0f, 0f), depth = BDir(0f, 0f, 1f);
+            PortalArchHalf(s_Ruins, springCenter, -lateral, depth, false, Vector3.zero);
             var beam = new RuinMesh(s_Random.Next());
-            BlockMesh.ChamferBox(beam.Pick(), Vector3.zero, new Vector3(12f, 1.8f, 3.4f), Quaternion.identity, 0.1f);
-            Transform half = MovingPiece("Portal_Viga", beam, true, root.transform);
-            half.SetPositionAndRotation(B(mx + 9f, y + 0.9f, mz - 8f), BRot(12f) * Quaternion.Euler(0f, 0f, 4f));
-            pieces.Add(new BrokenPortal.Piece { Target = half, FixedPosition = B(mx + 6f, y + 19.9f, mz), FixedRotation = BRot(), Delay = 1.3f });
+            PortalArchHalf(beam, springCenter, lateral, depth, true, springCenter);
+            Transform half = MovingPiece("Portal_Arco", beam, true, root.transform);
+            half.SetPositionAndRotation(B(mx + 3f, y + 1.65f, 37.5f),
+                Quaternion.AngleAxis(8f, Vector3.up) * Quaternion.FromToRotation(Vector3.up, -depth));
+            pieces.Add(new BrokenPortal.Piece { Target = half, FixedPosition = springCenter, FixedRotation = Quaternion.identity, Delay = 1.3f });
 
             // O anel em pé (raio 7) no berço, sem o trecho de 100° a 170° (de 'zero' para cima); gira quando o portal abre
             var ringMesh = new RuinMesh(s_Random.Next());
@@ -2806,10 +2943,11 @@ namespace Icaro.EditorTools
                 Bar(hub, B(mx - 10.5f + 1.4f, y + gy, mz), 0.35f, 0.35f);
             }
 
-            // Correntes penduradas do toco da viga, na frente do anel
+            // Correntes penduradas da metade do arco que ficou, na frente do anel
             foreach ((float x, float bottom) in new[] { (mx - 6f, 11f), (mx - 2.5f, 13.5f) })
             {
-                ChainLinks(t => Vector3.Lerp(B(x, y + 19f, mz - 1.5f), B(x, y + bottom, mz - 1.5f), t), 0.5f);
+                float topY = springY + PortalIntrados(Mathf.Abs(x - mx)) - 0.1f;
+                ChainLinks(t => Vector3.Lerp(B(x, topY, mz - 1.5f), B(x, y + bottom, mz - 1.5f), t), 0.5f);
                 Bar(B(x, y + bottom, mz - 1.5f), B(x, y + bottom - 0.6f, mz - 1.5f), 0.1f, 0.1f);
             }
 
@@ -2846,6 +2984,83 @@ namespace Icaro.EditorTools
         }
 
         static Vector3 CourseSize(int course) => new Vector3(3f - course * 0.05f, 2f, 3f - course * 0.05f);
+
+        // ---------- moldura do portal quebrado ----------
+
+        const int k_PortalCourses = 7;            // fiadas do fuste de cada montante (2 m cada, sobre o plinto)
+        const float k_PortalCapital = 1.05f;      // altura do capitel
+        const float k_ArchHalfSpan = 10.5f, k_ArchRadius = 11.5f, k_ArchBand = 1.6f, k_ArchDepth = 2.9f;
+
+        // Fiada do fuste centrada em 'center': bloco, faixa saliente no pé e um colunelo em cada quina (o forte é
+        // girado 180°, então os eixos locais coincidem com os do mundo e a fiada caída usa a mesma malha)
+        static void PortalCourse(RuinMesh mesh, Vector3 center, int course)
+        {
+            Vector3 size = CourseSize(course);
+            BlockMesh.ChamferBox(mesh.Pick(), center, size, Quaternion.identity, 0.1f);
+            BlockMesh.ChamferBox(mesh.Pick(), center + Vector3.down * 0.89f, new Vector3(size.x + 0.18f, 0.22f, size.z + 0.18f),
+                Quaternion.identity, 0.05f);
+            foreach (float sx in new[] { -1f, 1f })
+                foreach (float sz in new[] { -1f, 1f })
+                {
+                    Vector3 corner = center + new Vector3(sx * (size.x * 0.5f - 0.02f), 0f, sz * (size.z * 0.5f - 0.02f));
+                    Prism(mesh.Pick(), corner, 0.2f, 0.2f, 8, center.y + 0.98f, center.y - 0.78f, true);
+                }
+        }
+
+        // Base moldurada de um montante: soco, toro e escócia (de baixo para cima, a partir de 'bottom')
+        static void PortalPilasterBase(RuinMesh mesh, Vector3 bottom)
+        {
+            BlockMesh.ChamferBox(mesh.Pick(), bottom + Vector3.up * 0.35f, new Vector3(3.9f, 0.7f, 3.9f), Quaternion.identity, 0.08f);
+            BlockMesh.ChamferBox(mesh.Pick(), bottom + Vector3.up * 0.85f, new Vector3(3.6f, 0.3f, 3.6f), Quaternion.identity, 0.12f);
+            BlockMesh.ChamferBox(mesh.Pick(), bottom + Vector3.up * 1.1f, new Vector3(3.35f, 0.2f, 3.35f), Quaternion.identity, 0.05f);
+        }
+
+        // Capitel a partir de 'bottom': colarinho, equino e ábaco
+        static void PortalCapital(RuinMesh mesh, Vector3 bottom)
+        {
+            BlockMesh.ChamferBox(mesh.Pick(), bottom + Vector3.up * 0.15f, new Vector3(3.15f, 0.3f, 3.15f), Quaternion.identity, 0.05f);
+            BlockMesh.ChamferBox(mesh.Pick(), bottom + Vector3.up * 0.5f, new Vector3(3.55f, 0.4f, 3.55f), Quaternion.identity, 0.1f);
+            BlockMesh.ChamferBox(mesh.Pick(), bottom + Vector3.up * 0.875f, new Vector3(3.95f, 0.35f, 3.95f), Quaternion.identity, 0.06f);
+        }
+
+        // Altura do intradorso do arco acima do arranque, a 'd' metros do meio
+        static float PortalIntrados(float d)
+        {
+            float r = k_ArchRadius - k_ArchBand * 0.5f, h = d + (k_ArchRadius - k_ArchHalfSpan);
+            return Mathf.Sqrt(Mathf.Max(0f, r * r - h * h));
+        }
+
+        // Metade de um arco ogival (o centro do arco de cada lado fica do outro lado do meio): aduelas, moldura por cima
+        // e, na metade com 'keystone', a pedra-chave com um remate. 'side' aponta do meio para o montante; os vértices
+        // ficam relativos a 'origin' (a metade que se move é montada na pose fixa, na origem dela)
+        static void PortalArchHalf(RuinMesh mesh, Vector3 springCenter, Vector3 side, Vector3 depth, bool keystone, Vector3 origin)
+        {
+            const float r = k_ArchRadius, offset = k_ArchHalfSpan - k_ArchRadius, keyHalf = 0.75f;
+            float end = Mathf.Acos((keyHalf - offset) / r);
+            Vector3 arcCenter = springCenter + side * offset;
+            const int count = 7;
+            for (int k = 0; k < count; k++)
+            {
+                float a0 = end * k / count, a1 = end * (k + 1) / count, a = (a0 + a1) * 0.5f;
+                Vector3 radial = side * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a);
+                Quaternion rotation = Quaternion.LookRotation(depth, radial);
+                float length = r * (a1 - a0);
+                BlockMesh.ChamferBox(mesh.Pick(), arcCenter + radial * r - origin, new Vector3(length - 0.05f, k_ArchBand, k_ArchDepth),
+                    rotation, 0.08f);
+                BlockMesh.ChamferBox(mesh.Pick(), arcCenter + radial * (r + k_ArchBand * 0.5f + 0.15f) - origin,
+                    new Vector3(length * (r + 0.95f) / r, 0.3f, k_ArchDepth + 0.3f), rotation, 0.05f);
+            }
+
+            if (!keystone)
+                return;
+            float apex = Mathf.Sqrt(r * r - offset * offset);
+            Vector3 key = springCenter + Vector3.up * (apex + 0.1f) - origin;
+            Quaternion upright = Quaternion.LookRotation(depth, Vector3.up);
+            BlockMesh.ChamferBox(mesh.Pick(), key, new Vector3(keyHalf * 2f, 2.5f, k_ArchDepth + 0.3f), upright, 0.08f);
+            BlockMesh.ChamferBox(mesh.Pick(), key + Vector3.up * 1.35f, new Vector3(1.9f, 0.25f, k_ArchDepth + 0.5f), upright, 0.05f);
+            Vector3 foot = key + Vector3.up * 1.48f;
+            Prism(mesh.Pick(), foot, 0.08f, 0.5f, 8, foot.y + 1.6f, foot.y, true);
+        }
 
         // Peça de pedra que se move (o portal reconstrói): objeto próprio, fora da junção estática
         static Transform MovingPiece(string name, RuinMesh mesh, bool snow, Transform parent)
@@ -3059,7 +3274,7 @@ namespace Icaro.EditorTools
                 float top = giant ? R(60f, 200f) : R(-60f, 70f) + near * 0.05f;
                 PicosMountainKit.Kind kind = kinds[s_Random.Next(kinds.Length)];
                 int detail = near < 200f ? 0 : near < 500f ? 1 : 2;
-                PicosMountainKit.Mountain(s_MountainFar, kind, new Vector3(p.x, top, p.z), size, s_Random, detail);
+                LooseMountain(kind, new Vector3(p.x, top, p.z), size, s_Random, detail);
                 placed++;
             }
         }
@@ -3352,42 +3567,6 @@ namespace Icaro.EditorTools
         }
 
         // ---------- utilidades ----------
-
-        // Escada reta de 'bottom' até 'top', com degraus maciços, blocos laterais e a rampa invisível rente às quinas
-        static void Stairs(Vector3 bottom, Vector3 top, float width)
-        {
-            Vector3 flat = top - bottom;
-            flat.y = 0f;
-            Vector3 dir = flat.normalized;
-            Quaternion rotation = Quaternion.LookRotation(dir);
-            float rise = top.y - bottom.y, run = flat.magnitude;
-            int steps = Mathf.Max(2, Mathf.RoundToInt(Mathf.Abs(rise) / 0.3f));
-            float stepRise = rise / steps, stepRun = run / steps;
-            for (int k = 0; k < steps; k++)
-            {
-                float y = bottom.y + (k + 1) * stepRise;
-                Vector3 c = bottom + dir * (stepRun * (k + 0.5f));
-                float height = Mathf.Max(0.4f, y - (Mathf.Min(bottom.y, top.y) - 1.5f));
-                BlockMesh.ChamferBox(s_Ruins.Pick(), new Vector3(c.x, y - height * 0.5f, c.z), new Vector3(width, height, stepRun + 0.02f),
-                    rotation, 0.03f);
-            }
-
-            Vector3 right = rotation * Vector3.right;
-            foreach (float s in new[] { -1f, 1f })
-            {
-                Vector3 a = bottom + right * s * (width * 0.5f + 0.6f), b = top + right * s * (width * 0.5f + 0.6f);
-                float high = Mathf.Max(bottom.y, top.y) + 0.8f, low = Mathf.Min(bottom.y, top.y) - 2f;
-                BlockMesh.ChamferBox(s_Ruins.Pick(), new Vector3((a.x + b.x) * 0.5f, (high + low) * 0.5f, (a.z + b.z) * 0.5f),
-                    new Vector3(1.2f, high - low, run), rotation, 0.06f);
-            }
-
-            var ramp = new GameObject("Rampa_Escada");
-            ramp.transform.SetParent(s_World, false);
-            Vector3 along = top - bottom;
-            ramp.transform.SetPositionAndRotation((top + bottom) * 0.5f + Quaternion.LookRotation(along) * Vector3.up * -0.12f,
-                Quaternion.LookRotation(along));
-            ramp.AddComponent<BoxCollider>().size = new Vector3(width, 0.2f, along.magnitude);
-        }
 
         // Calçada antiga de 'a' até 'b': lajes chatas de pedra em duas fileiras desencontradas, tortas, só em trechos
         // (manchas de ruído no mundo: a calçada sobrou aqui e ali, com uma pedra solta ou outra entre os trechos); por

@@ -6,7 +6,8 @@ namespace Icaro
     // Morteiro de esporos do Explorador Tomado: uma bola âmbar lançada em arco por cima da cobertura até onde o
     // jogador estava. No chão do alvo, uma marca em pixel art (aro vermelho tracejado e um aro âmbar fechando até o
     // centro) avisa durante todo o voo e pisca no fim; ao cair, explosão de esporos e dano em área. Tempo de voo
-    // pelo aviso (nunca abaixo de 60%), no relógio dos inimigos. Sem colisão no caminho (vem por cima).
+    // pelo aviso (nunca abaixo de 60%), no relógio dos inimigos. Sem colisão no caminho (vem por cima). O ronco do voo
+    // sai da própria bola (o som anda com ela e cresce chegando); a explosão é no chão (GroundExplosion).
     public class EnemyMortar : MonoBehaviour
     {
         const int k_Ghosts = 3;
@@ -27,6 +28,7 @@ namespace Icaro
         EnemyFxStyle m_Style;
         System.Action<Vector3> m_OnLand;
         SpriteRenderer m_Shell;
+        AudioSource m_Hum;
         GroundMarker m_Marker;
         readonly SpriteRenderer[] m_Ghosts = new SpriteRenderer[k_Ghosts];
         readonly Vector3[] m_GhostPositions = new Vector3[k_Ghosts];
@@ -87,8 +89,12 @@ namespace Icaro
             mortar.gameObject.SetActive(true);
             s_Active.Add(mortar);
             ThreatSignals.Report(mortar.m_Marker.transform, mortar.m_Flight);
-            EnemySounds.Play(EnemySounds.MortarWhistle, target, style == EnemyFxStyle.Clod ? 0.45f : 0.6f,
-                (style == EnemyFxStyle.Clod ? 0.7f : 1.2f) / mortar.m_Flight, 0.03f, 6f);
+            // o clipe do voo tem 1,2 s: o tom acompanha o tempo de voo (o torrão, mais grave)
+            mortar.m_Hum.clip = EnemySounds.MortarWhistle;
+            mortar.m_Hum.volume = style == EnemyFxStyle.Clod ? 0.55f : 0.75f;
+            mortar.m_Hum.pitch = 1.2f / mortar.m_Flight * (style == EnemyFxStyle.Clod ? 0.8f : 1f) *
+                                 Mathf.Clamp(CombatTiming.WorldSpeed, 0.45f, 1f);
+            mortar.m_Hum.Play();
         }
 
         static EnemyMortar Create()
@@ -96,6 +102,7 @@ namespace Icaro
             var go = new GameObject("Morteiro_Esporos");
             var mortar = go.AddComponent<EnemyMortar>();
             mortar.m_Shell = EnemyFxSprites.CreateRenderer(go.transform, "Bola");
+            mortar.m_Hum = EnemySounds.CreateSource(mortar.m_Shell.transform, 6f);
             mortar.m_Marker = GroundMarker.Create("Marca");
             mortar.m_Marker.transform.SetParent(go.transform, false);
             for (int i = 0; i < k_Ghosts; i++)
@@ -175,8 +182,7 @@ namespace Icaro
             }
             else
             {
-                EnemyFxBurst.Play(EnemyFxSprites.Blast(m_Radius), center, 14f);
-                EnemyFxBurst.PlayFlat(EnemyFxSprites.Scorch(EnemyFxStyle.Spore), m_Target, m_Normal, 1f, 4f, 1.5f, 4f);
+                GroundExplosion.Play(m_Target, m_Normal, m_Radius);
                 EnemySounds.Play(EnemySounds.MortarBlast, m_Target, 1f, 1f, 0.06f, 8f);
             }
 
@@ -190,6 +196,8 @@ namespace Icaro
 
         void Release()
         {
+            if (m_Hum)
+                m_Hum.Stop();
             s_Active.Remove(this);
             gameObject.SetActive(false);
             s_Pool.Push(this);

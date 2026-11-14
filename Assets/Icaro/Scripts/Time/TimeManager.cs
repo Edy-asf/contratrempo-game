@@ -77,10 +77,30 @@ namespace Icaro
         public float GrowthRate { get; set; } = 1f;
 
         public float MaxMultiplier => Mathf.Max(1f, Ceiling);
-        public float Multiplier => Mathf.Min(1f + m_Elapsed / SecondsPerStep, MaxMultiplier);
+        public float Multiplier => Mathf.Min(1f + m_Elapsed / Step, Cap);
+
+        // Limites próprios de uma luta (chefe: outro ritmo e teto por fase; SetFightLimits). 0 = os de sempre. O teto
+        // geral (MaxMultiplier, cores do HUD, música) não muda.
+        float m_StepOverride, m_CapOverride;
+        float Step => m_StepOverride > 0f ? m_StepOverride : SecondsPerStep;
+        float Cap => m_CapOverride > 0f ? Mathf.Clamp(m_CapOverride, 1f, MaxMultiplier) : MaxMultiplier;
+
+        // Teto em vigor agora (o da fase do chefe, ou o geral)
+        public float CurrentCap => Cap;
 
         // Segundos em que o multiplicador atinge o teto
-        float MaxElapsed => (MaxMultiplier - 1f) * SecondsPerStep;
+        float MaxElapsed => (Cap - 1f) * Step;
+
+        // Muda o ritmo (segundos por +1,0x) e o teto da luta, mantendo o valor atual (0 = os de sempre)
+        public void SetFightLimits(float secondsPerStep, float cap)
+        {
+            float current = Multiplier;
+            m_StepOverride = Mathf.Max(0f, secondsPerStep);
+            m_CapOverride = Mathf.Max(0f, cap);
+            SetMultiplier(current);
+        }
+
+        public void ClearFightLimits() => SetFightLimits(0f, 0f);
 
         void Awake()
         {
@@ -132,6 +152,7 @@ namespace Icaro
         // O mundo congela (depois que o multiplicador voltou a 1,0x, antes das cartas)
         public void FreezeWorld()
         {
+            ClearFightLimits();
             m_Elapsed = 0f;
             Running = false;
             if (!WorldAwake)
@@ -154,6 +175,7 @@ namespace Icaro
         // O último inimigo morreu: o multiplicador para de crescer (fica no valor até DrainToOne)
         public void EndCombat()
         {
+            ClearFightLimits();
             if (!Running)
                 return;
             Running = false;
@@ -218,8 +240,8 @@ namespace Icaro
         // Põe o multiplicador num valor (entre 1,0x e o teto) e ajusta t para a fórmula
         public void SetMultiplier(float multiplier)
         {
-            float target = Mathf.Clamp(multiplier, 1f, MaxMultiplier);
-            m_Elapsed = (target - 1f) * SecondsPerStep;
+            float target = Mathf.Clamp(multiplier, 1f, Cap);
+            m_Elapsed = (target - 1f) * Step;
         }
 
         [ContextMenu("Reduce 0.5x")]

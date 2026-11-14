@@ -32,6 +32,11 @@ namespace Icaro
         [Tooltip("Campo de visão (graus) em que o sprite aparece exatamente como na ficha, sem distorção")]
         [Range(30f, 120f)] public float ReferenceFov = 70f;
 
+        // Proporção em que a ficha foi ajustada. Telas mais estreitas (4:3, 5:4) só cortam as laterais: a arma fica
+        // no mesmo lugar e tamanho em relação ao centro, saindo pela borda da direita, e o cano continua alinhado com
+        // o tiro (pedido do usuário em 2026-11-14). Telas mais largas continuam com a arma presa no canto.
+        const float k_ReferenceAspect = 16f / 9f;
+
         [Tooltip("Quanto a lente estica o sprite com campo de visão acima da referência (e encolhe abaixo): 0 = nunca " +
                  "muda, 1 = como uma lente de verdade")]
         [Range(0f, 1.5f)] public float FovStretch = 1f;
@@ -106,6 +111,7 @@ namespace Icaro
 
         PlayerWeaponsManager m_Weapons;
         PlayerCharacterController m_Controller;
+        PlayerSlide m_Slide;
         Health m_Health;
         Side m_Right;
         Side m_Left;
@@ -115,6 +121,11 @@ namespace Icaro
         int m_Shots;
         float m_BobPhase;
         Vector2 m_Sway;
+        float m_SprintBlend;
+        float m_SlideBlend;
+        float m_GuardBlend;
+        float m_MotionRoll;
+        float m_MotionScale = 1f;
         float m_LastYaw;
         float m_LastPitch;
         float m_FlashTime = -10f;
@@ -145,9 +156,27 @@ namespace Icaro
         static void ResetLowerers()
         {
             s_Lowerers.Clear();
+            s_Guards.Clear();
             s_LowerInstant = false;
             s_TestRaiseAt = -1f;
+            FireHeld = false;
+            PoseAway = 0f;
         }
+
+        // ---------- pronta para atirar (WeaponReadyGate) ----------
+        // O jogador segura o tiro (posto pelo WeaponReadyGate, que roda antes deste HUD)
+        public static bool FireHeld { get; set; }
+        // Quanto a arma ainda está fora da pose parada pela corrida ou pelo deslize (0 = pronta); o tiro espera
+        public static float PoseAway { get; private set; }
+        // O tiro já levantou a arma neste deslize: ela não desce de novo até o deslize acabar
+        bool m_SlideRaised;
+        float m_LastShotTime = -10f;
+
+        // Mola do pulo e do pouso (fração da altura do sprite; positivo = para cima)
+        float m_JumpOffset;
+        float m_JumpVelocity;
+        bool m_WasGrounded = true;
+        float m_FallSpeed;
 
         // Teste pelo Inspector do WeaponMotionSettings: abaixa (e levanta) a arma para conferir o movimento
         static readonly object s_TestOwner = new object();
@@ -181,6 +210,31 @@ namespace Icaro
             s_Lowerers.Add(owner);
             if (instant)
                 s_LowerInstant = true;
+        }
+
+        // Guarda baixa (perto de NPCs, NpcGuard; pedido do usuário em 2026-11-14): a arma desce só um pouco e tomba,
+        // sem sair da tela (Guard* do WeaponMotionSettings). Mesmo esquema de donos do Lower.
+        static readonly HashSet<object> s_Guards = new HashSet<object>();
+
+        public static void Guard(object owner)
+        {
+            if (owner != null)
+                s_Guards.Add(owner);
+        }
+
+        public static void Unguard(object owner)
+        {
+            if (owner != null)
+                s_Guards.Remove(owner);
+        }
+
+        static bool Guarded
+        {
+            get
+            {
+                s_Guards.RemoveWhere(o => o is UnityEngine.Object unity && !unity);
+                return s_Guards.Count > 0;
+            }
         }
 
         // Solta o pedido; sem mais ninguém pedindo, a arma levanta
@@ -449,14 +503,23 @@ namespace Icaro
             m_Distance = Mathf.Max(camera.nearClipPlane + 0.01f, SpriteDistance);
             m_TanRef = Mathf.Tan(ReferenceFov * 0.5f * Mathf.Deg2Rad);
             m_TanCurrent = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            m_EdgeRadius = Mathf.Sqrt(camera.aspect * camera.aspect + 1f);
+            float aspect = Mathf.Max(camera.aspect, k_ReferenceAspect);
+            m_EdgeRadius = Mathf.Sqrt(aspect * aspect + 1f);
             float unit = 2f * m_TanRef;
             float height = definition.SpriteHeight * unit;
-            float width = height * frames.Idle.width / Mathf.Max(1f, frames.Idle.height);
 
-            var corner = new Vector2(m_TanRef * camera.aspect, -m_TanRef);
+            var corner = new Vector2(m_TanRef * aspect, -m_TanRef);
             Vector2 anchor = corner + definition.SpriteOffset * unit;
             Vector2 motion = Motion() * height;
+            // Correndo a arma cresce a partir do canto de baixo à direita (o quad tem o pivô nele): vem para perto e
+            // avança para o meio sem abrir vão na borda
+            height *= m_MotionScale;
+            // Sobra além da borda: a arma fica um pouco maior e empurrada para fora do canto, então o balanço pode ir
+            // para a esquerda e para cima até a sobra sem abrir vão (antes só balançava para a direita e para baixo)
+            float overscan = M.Overscan;
+            height *= 1f + overscan;
+            float width = height * frames.Idle.width / Mathf.Max(1f, frames.Idle.height);
+            anchor += new Vector2(width, -height) * (0.5f * overscan / (1f + overscan));
             Color tint = AmbientColor(camera.transform.position);
             foreach (Side side in akimbo ? new[] { m_Right, m_Left } : new[] { m_Right })
             {
@@ -473,7 +536,7 @@ namespace Icaro
                 var pivot = new Vector3((definition.RecoilPivot.x - 1f) * width, (1f - definition.RecoilPivot.y) * height, 0f);
                 Matrix4x4 layout = Matrix4x4.TRS(new Vector3(position.x, position.y, 1f),
                                        Quaternion.Euler(0f, definition.SpriteTilt, 0f), Vector3.one) *
-                                   Matrix4x4.Translate(pivot) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, m_Pose.z - recoil.x)) *
+                                   Matrix4x4.Translate(pivot) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, m_Pose.z - recoil.x + m_MotionRoll)) *
                                    Matrix4x4.Translate(-pivot) * Matrix4x4.Scale(new Vector3(width, height, 1f));
                 side.Layout = layout;
                 if (side == m_Right)
@@ -761,6 +824,7 @@ namespace Icaro
                 ? definition.RecoilAngle + UnityEngine.Random.Range(-1f, 1f) * definition.RecoilAngleRandom
                 : 0f;
             side.FireTime = Time.time;
+            m_LastShotTime = Time.time;
             side.Alt = m_Shots++ % 2 == 1;
             if (!(icaro && icaro.Definition && icaro.Definition.Suppressed))
                 m_FlashTime = Time.time;
@@ -850,16 +914,61 @@ namespace Icaro
         {
             float dt = Time.deltaTime;
             float speed = 0f;
+            bool sprinting = false;
+            bool sliding = false;
             if (m_Controller && m_Controller.IsGrounded)
             {
                 Vector3 velocity = m_Controller.CharacterVelocity;
                 velocity.y = 0f;
-                speed = Mathf.Clamp(velocity.magnitude / Mathf.Max(1f, m_Controller.MaxSpeedOnGround), 0f, 1.5f);
+                float ratio = velocity.magnitude / Mathf.Max(1f, m_Controller.MaxSpeedOnGround);
+                speed = Mathf.Clamp(ratio, 0f, 1.5f);
+                // Correndo: acima da velocidade de andar, em pé e sem deslizar
+                if (!m_Slide && PlayerStats.Instance)
+                    m_Slide = PlayerStats.Instance.GetComponent<PlayerSlide>();
+                sliding = m_Slide && m_Slide.IsSliding;
+                sprinting = ratio > 1.1f && !m_Controller.IsCrouching && !sliding;
+                // deslizando o corpo não dá passos: sem o balanço de andar
+                if (sliding)
+                    speed = 0f;
+            }
+
+            // Atirando (pedido do usuário em 2026-11-14): correndo, a arma sobe para a pose parada antes do tiro e
+            // volta a correr um pouco depois do último tiro; deslizando, o primeiro tiro a levanta e ela fica em cima
+            // até o deslize acabar. O WeaponReadyGate segura o tiro até PoseAway chegar perto de 0.
+            bool firing = FireHeld || Time.time - m_LastShotTime < M.FireSprintHold;
+            if (!sliding)
+                m_SlideRaised = false;
+            else if (FireHeld)
+                m_SlideRaised = true;
+            bool sprintPose = sprinting && !firing;
+            bool slidePose = sliding && !m_SlideRaised;
+
+            // Pose de correr (pedido do usuário em 2026-11-14: a arma ficava parada e engessada)
+            m_SprintBlend = Mathf.MoveTowards(m_SprintBlend, sprintPose ? 1f : 0f,
+                dt * ((firing || m_SlideRaised) && !sprintPose ? M.FireRaiseSpeed : M.SprintBlendSpeed));
+            float sprint = Mathf.SmoothStep(0f, 1f, m_SprintBlend);
+            // Pose de deslizar (pedido do usuário em 2026-11-14: a arma ficava parada como no ar)
+            m_SlideBlend = Mathf.MoveTowards(m_SlideBlend, slidePose ? 1f : 0f,
+                dt * (m_SlideRaised ? M.FireRaiseSpeed : M.SlideBlendSpeed));
+            float slide = Mathf.SmoothStep(0f, 1f, m_SlideBlend);
+            PoseAway = Mathf.Max(m_SprintBlend, m_SlideBlend);
+            m_MotionScale = Mathf.Lerp(Mathf.Lerp(1f, M.SprintScale, sprint), M.SlideScale, slide);
+            float shake = 0f, shakeY = 0f;
+            if (slide > 0f && m_Slide)
+            {
+                float run = m_Controller.MaxSpeedOnGround * m_Controller.SprintSpeedModifier;
+                float amount = M.SlideShake * slide * Mathf.Clamp01(m_Slide.SlideSpeed / Mathf.Max(1f, run));
+                float tt = Time.time * 38f;
+                shake = (Mathf.PerlinNoise(tt, 0.3f) - 0.5f) * 2f * amount;
+                shakeY = (Mathf.PerlinNoise(0.7f, tt) - 0.5f) * 2f * amount;
             }
 
             m_BobPhase += dt * 9f * speed;
-            float bobX = Mathf.Sin(m_BobPhase) * M.BobAmount * speed;
-            float bobY = -Mathf.Abs(Mathf.Cos(m_BobPhase)) * M.BobAmount * 0.75f * speed;
+            float bob = M.BobAmount * speed * Mathf.Lerp(1f, M.SprintBobMultiplier, sprint);
+            float bobX = Mathf.Sin(m_BobPhase) * bob;
+            float bobY = -Mathf.Abs(Mathf.Cos(m_BobPhase)) * bob * 0.75f;
+            // andando volta ao balanço de antes (pedido do usuário em 2026-11-14); o giro só correndo
+            float bobRoll = Mathf.Sin(m_BobPhase) * M.BobRoll * speed * sprint;
 
             if (m_Controller && dt > 0f)
             {
@@ -868,16 +977,49 @@ namespace Icaro
                 float dyaw = Mathf.DeltaAngle(m_LastYaw, yaw), dpitch = Mathf.DeltaAngle(m_LastPitch, pitch);
                 m_LastYaw = yaw;
                 m_LastPitch = pitch;
-                var target = new Vector2(Mathf.Clamp(-dyaw * M.SwayPerDegree, -10f, 10f),
-                    Mathf.Clamp(dpitch * M.SwayPerDegree, -8f, 8f));
-                m_Sway = Vector2.Lerp(m_Sway, target, 1f - Mathf.Exp(-dt * 10f));
+                var target = new Vector2(Mathf.Clamp(-dyaw * M.SwayPerDegree, -M.SwayMax.x, M.SwayMax.x),
+                    Mathf.Clamp(dpitch * M.SwayPerDegree, -M.SwayMax.y, M.SwayMax.y));
+                m_Sway = Vector2.Lerp(m_Sway, target, 1f - Mathf.Exp(-dt * M.SwaySmoothing));
             }
 
-            var motion = new Vector2(bobX + m_Sway.x, bobY + m_Sway.y) / WeaponSpritePainter.Height;
+            // virando para a direita a arma fica para trás (à esquerda) e tomba um pouco para o lado da curva
+            m_GuardBlend = Mathf.MoveTowards(m_GuardBlend, Guarded ? 1f : 0f, dt / Mathf.Max(0.01f, M.GuardTime));
+            float guard = Mathf.SmoothStep(0f, 1f, m_GuardBlend);
+            m_MotionScale = Mathf.Lerp(m_MotionScale, M.GuardScale, guard);
+            m_MotionRoll = Mathf.Lerp(Mathf.Lerp(sprint * M.SprintRoll, M.SlideRoll, slide), M.GuardRoll, guard) +
+                           bobRoll - m_Sway.x * M.SwayRoll;
+            var motion = new Vector2(bobX + m_Sway.x + shake, bobY + m_Sway.y + shakeY) / WeaponSpritePainter.Height;
+            motion.y -= Mathf.Lerp(Mathf.Lerp(sprint * M.SprintDrop, M.SlideDrop, slide), M.GuardDrop, guard);
+
+            motion.y += JumpMotion(dt);
 
             float raise = Mathf.Clamp01((Time.time - m_RaiseStart) / Mathf.Max(0.01f, M.RaiseTime));
             motion.y -= (1f - raise) * (1f - raise);
             return motion;
+        }
+
+        // Pulo e pouso (pedido do usuário em 2026-11-14): ao pular a arma leva um impulso para cima, no ar fica um
+        // pouco mais alta (AirLift) e ao pousar leva um impulso para baixo pela velocidade da queda; uma mola amortecida
+        // a traz de volta. Sair de uma beira sem pular só leva ao AirLift.
+        float JumpMotion(float dt)
+        {
+            if (!m_Controller || dt <= 0f)
+                return m_JumpOffset;
+            dt = Mathf.Min(dt, 0.05f);
+
+            bool grounded = m_Controller.IsGrounded;
+            float vy = m_Controller.CharacterVelocity.y;
+            if (m_WasGrounded && !grounded && vy > 1f)
+                m_JumpVelocity += M.JumpKick;
+            else if (!m_WasGrounded && grounded)
+                m_JumpVelocity -= Mathf.Min(M.LandDipMax, m_FallSpeed * M.LandDip);
+            m_FallSpeed = grounded ? 0f : Mathf.Max(m_FallSpeed, -vy);
+            m_WasGrounded = grounded;
+
+            float target = grounded ? 0f : M.AirLift;
+            m_JumpVelocity += (M.JumpSpring * (target - m_JumpOffset) - M.JumpDamping * m_JumpVelocity) * dt;
+            m_JumpOffset += m_JumpVelocity * dt;
+            return m_JumpOffset;
         }
     }
 }

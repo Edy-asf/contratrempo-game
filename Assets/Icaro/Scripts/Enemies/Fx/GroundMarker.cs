@@ -36,6 +36,10 @@ namespace Icaro
         float m_Radius;
         Sprite m_Sprite;
         int m_DiskVertices;
+        float m_Alpha = 1f;
+
+        // Borda de luz vermelha no raio do dano (desligada na explosão no chão, que usa o mesmo disco)
+        public bool ShowRim = true;
 
         public static GroundMarker Create(string name)
         {
@@ -185,15 +189,20 @@ namespace Icaro
         }
 
         // Quadro da pixel art (pelo progresso do aviso), visível ou apagado (para piscar), e a borda subindo
-        public void SetFrame(Sprite sprite, float progress, bool visible)
+        public void SetFrame(Sprite sprite, float progress, bool visible) => SetFrame(sprite, progress, visible, 1f);
+
+        // alpha: transparência do disco inteiro (0 a 1), para sumir em degraus
+        public void SetFrame(Sprite sprite, float progress, bool visible, float alpha)
         {
             m_Renderer.enabled = visible;
             if (!visible)
                 return;
 
-            if (sprite != m_Sprite && sprite)
+            if (sprite && (sprite != m_Sprite || !Mathf.Approximately(alpha, m_Alpha)))
             {
                 m_Sprite = sprite;
+                m_Alpha = alpha;
+                byte diskAlpha = (byte)Mathf.RoundToInt(235f * Mathf.Clamp01(alpha));
                 // textura por marca (várias marcas ao mesmo tempo com quadros diferentes)
                 m_Block ??= new MaterialPropertyBlock();
                 m_Block.SetTexture(k_MainTex, sprite.texture);
@@ -208,7 +217,7 @@ namespace Icaro
                     float u = Mathf.InverseLerp(pivot.x - extents.x, pivot.x + extents.x, m_Vertices[i].x);
                     float v = Mathf.InverseLerp(pivot.y - extents.y, pivot.y + extents.y, m_Vertices[i].z);
                     m_Uvs[i] = new Vector2((rect.x + u * rect.width) / size.x, (rect.y + v * rect.height) / size.y);
-                    m_Colors[i] = m_Grounded[i] ? new Color32(255, 255, 255, 235) : new Color32(255, 255, 255, 0);
+                    m_Colors[i] = m_Grounded[i] ? new Color32(255, 255, 255, diskAlpha) : new Color32(255, 255, 255, 0);
                 }
             }
 
@@ -217,16 +226,16 @@ namespace Icaro
             for (int band = 0; band <= k_RimBands; band++)
             {
                 float k = band / (float)k_RimBands;
-                byte alpha = (byte)(k <= rise * 0.999f + 0.001f ? Mathf.Lerp(200f, 40f, k) : 0f);
-                if (band == k_RimBands)
-                    alpha = 0;
+                byte rimAlpha = (byte)(k <= rise * 0.999f + 0.001f ? Mathf.Lerp(200f, 40f, k) : 0f);
+                if (band == k_RimBands || !ShowRim)
+                    rimAlpha = 0;
                 for (int s = 0; s <= k_Sides; s++)
                 {
                     int i = m_DiskVertices + band * (k_Sides + 1) + s;
                     if (m_Colors[i].r == 0)
                         continue;
                     Color32 c = m_Colors[i];
-                    c.a = alpha;
+                    c.a = rimAlpha;
                     m_Colors[i] = c;
                 }
             }

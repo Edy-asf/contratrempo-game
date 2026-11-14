@@ -336,7 +336,9 @@ namespace Icaro
 
             if (m_WarningTimer >= 0f)
             {
-                m_WarningTimer -= CombatTiming.DeltaTime;
+                // Mira de frente (EnemyFacing): o aviso só corre com ela virada para o jogador
+                if (EnemyFacing.AngleTo(transform, m_Player.position) <= EnemyFacing.AngleOf(m_Stats))
+                    m_WarningTimer -= CombatTiming.DeltaTime;
                 float warning = CombatTiming.Warning(d.MuzzleWarning);
                 SetGlow(true, 1f - Mathf.Clamp01(m_WarningTimer / warning));
                 if (m_WarningTimer < 0f)
@@ -409,7 +411,10 @@ namespace Icaro
             // Olha para o jogador durante o aviso; senão, para onde voa
             Vector3 look = m_WarningTimer >= 0f ? m_Player.position + Vector3.up * k_ChestHeight - transform.position
                 : m_Velocity;
-            if (look.sqrMagnitude > 0.01f)
+            if (m_WarningTimer >= 0f && look.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(look),
+                    EnemyFacing.TurnSpeedOf(m_Stats) * multiplier * CombatTiming.DeltaTime);
+            else if (look.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(look),
                     1f - Mathf.Exp(-10f * multiplier * CombatTiming.DeltaTime));
 

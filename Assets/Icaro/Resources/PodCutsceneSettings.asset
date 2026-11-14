@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9bea396a06515f645a720537bb5d12a8, type: 3}
+  m_Name: PodCutsceneSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Icaro.PodCutsceneSettings
+  BlackStart: 2
+  Orbit: 4.5
+  BlackBetween: 2
+  Reentry: 4.5
+  Fall: 6
+  BlackEnd: 3
+  PixelScale: 2
+  FieldOfView: 52
+  Bloom: 1.3
+  OrbitShake: {x: 0.15, y: 0.12}
+  ReentryShake: {x: 1.1, y: 0.9}
+  FallShake: {x: 1.6, y: 1.3}
+  FallShakeEnd: {x: 4.2, y: 3.4}
+  SirenPeriod: 0.85
+  SirenLight: 1.2
+  Master: 1
+  Hum: 0.55
+  Siren: 0.5
+  Roar: 0.8
+  Riser: 0.9

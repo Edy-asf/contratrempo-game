@@ -71,6 +71,9 @@ namespace Icaro
 
         protected override void Draw(EnemyView view, string clip, float t, int frame)
         {
+            // Avisando e atirando ela está sempre de frente para o jogador (ZangaoAI, EnemyFacing)
+            if (clip == "Windup" || clip == "Attack")
+                view = EnemyView.Front;
             // Batida das asas: -1 embaixo, 1 em cima
             float flap = Sin01(t), glow = 0.55f, sting = 0f, fold = 0f, spin = 0f, curl = k_CurlRest;
             switch (clip)

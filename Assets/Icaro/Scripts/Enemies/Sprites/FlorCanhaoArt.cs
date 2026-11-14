@@ -19,12 +19,47 @@ namespace Icaro
             new EnemyClipSpec("Attack", 3, 8f, false),
             new EnemyClipSpec("Hit", 2, 10f, false),
             new EnemyClipSpec("Death", 5, 8f, false),
+            // Brotando da pedra do poleiro (nos biomas com entrada pela mata): a pedra estufa e racha com luz ciano,
+            // estoura, o botão fechado sobe de dentro dela tremendo, as folhas se abrem e as pétalas bocejam
+            new EnemyClipSpec("Emerge", 12, 8f, false),
         };
 
         protected override void Draw(EnemyView view, string clip, float t, int frame)
         {
-            float sway = 0f, open = 0.06f, bend = 0f, wilt = 0f, core = 0.4f;
+            float sway = 0f, open = 0.06f, bend = 0f, wilt = 0f, core = 0.4f, sink = 0f, spread = 1f;
             bool spike = false;
+            if (clip == "Emerge")
+            {
+                if (t < 0.3f)
+                    sink = 48f;
+                else if (t < 0.72f)
+                {
+                    float u = Ease((t - 0.3f) / 0.42f);
+                    sink = Lerp(30f, 0f, u);
+                    sway = (frame % 2 == 0 ? 1f : -1f) * 0.8f * (1f - u);
+                    open = 0f;
+                    spread = 0f;
+                }
+                else
+                {
+                    float u = (t - 0.72f) / 0.28f;
+                    spread = Ease(Clamp01(u * 1.6f));
+                    open = (float)Math.Sin(u * Math.PI) * 0.75f + 0.08f * u;
+                    core = 0.4f + 0.6f * (float)Math.Sin(u * Math.PI);
+                    sway = Sin01(u) * 0.8f;
+                }
+
+                if (sink < 46f)
+                {
+                    Push(0f, sink);
+                    Plant(sway, open, 0f, 0f, core, false, spread);
+                    Pop();
+                }
+
+                Rock(t, frame);
+                return;
+            }
+
             switch (clip)
             {
                 case "Idle":
@@ -49,10 +84,18 @@ namespace Icaro
                     break;
             }
 
+            Plant(sway, open, bend, wilt, core, spike, 1f);
+        }
+
+        void Plant(float sway, float open, float bend, float wilt, float core, bool spike, float spread)
+        {
             Roots();
             Cap(0f, -1f, sway * 0.3f, -11f, 2.8f, EnemyRamps.Stem, -0.05f);
-            Leaf(-1f, -7f, -1f, wilt);
-            Leaf(1f, -12f, 1f, wilt);
+            if (spread > 0.05f)
+            {
+                Leaf(-1f, -7f, -1f, wilt, spread);
+                Leaf(1f, -12f, 1f, wilt, spread);
+            }
 
             // Parte de cima do caule e a cabeça tombam juntas ao morrer
             Push(-2f * bend, 0f, 55f * bend, sway * 0.3f, -11f);
@@ -73,9 +116,67 @@ namespace Icaro
         }
 
         // Folha larga caindo para um lado (side = -1 esquerda, 1 direita)
-        void Leaf(float x, float y, float side, float wilt)
+        // Pedra do poleiro: estufando e rachando (luz ciano nas rachaduras) até 0,3; depois estoura em duas metades
+        // que se afastam e afundam (cobrem o corte da flor subindo) e lascas que voam e caem
+        void Rock(float t, int frame)
         {
-            float droop = 3f + wilt * 4f;
+            if (t < 0.3f)
+            {
+                float c = t / 0.3f;
+                float jitter = (frame % 2 == 0 ? -0.5f : 0.5f) * c;
+                Ell(jitter, -1.2f, 6f + c, 1.8f + c * 1.6f, EnemyRamps.Stone, 0.1f);
+                Ell(jitter - 1.5f, -2f - c, 2.5f, 1.2f, EnemyRamps.Stone, 0.35f);
+                EmitLine(jitter, -1.5f - c * 1.5f, jitter - 3f - c, -0.6f, EnemyRamps.Bio[2]);
+                if (c > 0.3f)
+                    EmitLine(jitter, -1.5f - c * 1.5f, jitter + 3.5f + c, -0.8f, EnemyRamps.Bio[2]);
+                if (c > 0.6f)
+                {
+                    EmitLine(jitter, -1.8f - c * 1.5f, jitter + 1f, -3.6f, EnemyRamps.Bio[3]);
+                    EmitLine(jitter - 2f, -1f, jitter - 4.5f, -2.4f, EnemyRamps.Bio[2]);
+                }
+
+                EmitDot(jitter, -1.6f - c * 1.5f, EnemyRamps.Bio[4]);
+                Light(jitter, -2f, 4f + c * 2f, EnemyRamps.CyanLight, 0.2f + c * 0.5f);
+                return;
+            }
+
+            float b = (t - 0.3f) / 0.7f;
+            // as duas metades da pedra se abrindo e afundando
+            if (b < 0.8f)
+            {
+                float open = Ease(Clamp01(b * 2.5f)) * 2.5f, down = Clamp01((b - 0.45f) / 0.35f) * 4.5f;
+                Poly(EnemyRamps.Stone, 0.1f, -6.5f - open, 0f, -6f - open, -2.5f + down, -3.5f - open, -4.2f + down,
+                    -1.6f - open, -2.4f + down, -1.8f - open, 0f);
+                Poly(EnemyRamps.Stone, -0.15f, 6.5f + open, 0f, 6f + open, -2.2f + down, 3.8f + open, -3.8f + down,
+                    1.6f + open, -2f + down, 1.8f + open, 0f);
+                if (b < 0.3f)
+                    Light(0f, -3f, 6f, EnemyRamps.CyanLight, 0.7f * (1f - b / 0.3f));
+            }
+
+            // lascas voando em arco e quicando no chão; somem antes do fim
+            if (b > 0.88f)
+                return;
+            float tau = b * 7f;
+            for (int i = 0; i < 7; i++)
+            {
+                float side = i % 2 == 0 ? -1f : 1f;
+                float vx = side * (1.6f + (i * 37 % 10) * 0.25f);
+                float vy = 3.2f + (i * 53 % 10) * 0.35f;
+                float x = side * 2f + vx * tau;
+                float y = -2f - (vy * tau - 1.3f * tau * tau);
+                if (y > -0.5f)
+                    y = -0.5f;
+                if (Math.Abs(x) > 16f)
+                    continue;
+                float s = 0.8f + (i % 3) * 0.4f;
+                Poly(EnemyRamps.Stone, (i % 3 - 1) * 0.2f, x - s, y, x, y - s, x + s, y, x, y + s * 0.7f);
+            }
+        }
+
+        void Leaf(float x, float y, float side, float wilt, float spread = 1f)
+        {
+            side *= spread;
+            float droop = (3f + wilt * 4f) * spread;
             Poly(EnemyRamps.Stem, 0.15f - wilt * 0.3f,
                 x, y, x + side * 4f, y - 2.5f, x + side * 9f, y - 1f + droop * 0.4f, x + side * 10f, y + droop,
                 x + side * 5f, y + 1.5f);

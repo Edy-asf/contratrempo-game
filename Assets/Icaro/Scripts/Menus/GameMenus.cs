@@ -55,12 +55,18 @@ namespace Icaro
             Death,
             Settings,
             Credits,
+            Saves,
+            Slot,
+            Confirm,
+            Bestiary,
+            Arsenal,
         }
 
         const float k_DeathScreenDelay = 1.6f;
         const float k_PageFade = 0.16f;
         const float k_StartFade = 0.5f;
-        const string k_TitleVideo = "bg_title.webm";        // em StreamingAssets
+        // Vídeo do fundo em StreamingAssets: o .mp4 (H.264) tem prioridade; sem ele, o .webm
+        static readonly string[] k_TitleVideos = { "bg_title.mp4", "bg_title.webm" };
         const string k_TitleImage = "bg_titleimg";          // em Resources
 
         Canvas m_Canvas;
@@ -70,6 +76,7 @@ namespace Icaro
         float m_PageAge;
         readonly MenuKit m_Kit = new MenuKit();
         SettingsMenu m_Settings;
+        CodexMenu m_Codex;
         Page m_Page = Page.None;
         Page m_ReturnPage;
         TextMeshProUGUI m_Fps;
@@ -81,15 +88,30 @@ namespace Icaro
         RawImage m_Video;
         VideoPlayer m_VideoPlayer;
         Texture2D m_Still;
+        long m_VideoFrame = -1;
+        float m_VideoStall;
         readonly List<Canvas> m_HiddenCanvases = new List<Canvas>();
 
         // Título esperando a primeira tecla
         TextMeshProUGUI m_PressAnyKey;
         RectTransform m_TitlePanel;
 
-        // Saída do título para o jogo
+        // Saída do título para o jogo (m_StartAction: o que vem depois do escuro; sem ela, a abertura)
         bool m_Starting;
         float m_StartAge;
+        System.Action m_StartAction;
+
+        // Carregando um save: a tela fica parada até a cena trocar
+        bool m_Loading;
+
+        // Jogar: espaços de save
+        int m_Slot;
+        readonly SaveData[] m_SlotData = new SaveData[SaveSystem.SlotCount];
+        readonly List<(MenuKit.Control Control, int Slot)> m_SlotStrips = new List<(MenuKit.Control, int)>();
+        RectTransform m_SlotPanel;
+        int m_SlotShown = -2;
+        string m_ConfirmTitle, m_ConfirmText, m_ConfirmYes;
+        System.Action m_ConfirmAction;
 
         // Pausa: grade de itens e descrição
         readonly List<(RectTransform Rect, ItemDefinition Item, int Count)> m_ItemCells =
@@ -214,6 +236,10 @@ namespace Icaro
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
+            if (m_Loading)
+                return;
+
+            WatchVideo();
             m_PageAge += Time.unscaledDeltaTime;
             if (m_PageGroup)
                 m_PageGroup.alpha = Mathf.Ceil(Mathf.Clamp01(m_PageAge / k_PageFade) * 4f) / 4f;
@@ -227,6 +253,12 @@ namespace Icaro
             if (m_Page == Page.Settings)
             {
                 m_Settings?.Tick();
+                return;
+            }
+
+            if (m_Page == Page.Bestiary || m_Page == Page.Arsenal)
+            {
+                m_Codex?.Tick();
                 return;
             }
 
@@ -251,6 +283,12 @@ namespace Icaro
                     ShowPage(m_ReturnPage);
                     return;
                 }
+                if (m_Page == Page.Saves || m_Page == Page.Slot || m_Page == Page.Confirm)
+                {
+                    UiSounds.Play(UiSounds.Unclick, 0.7f);
+                    ShowPage(m_Page == Page.Saves ? Page.Title : m_Page == Page.Slot ? Page.Saves : Page.Slot);
+                    return;
+                }
             }
 
             if (m_Page == Page.Pause)
@@ -258,6 +296,8 @@ namespace Icaro
             if (m_Page == Page.Death)
                 UpdateStats();
             m_Kit.Tick();
+            if (m_Page == Page.Saves)
+                UpdateSlotFocus();
         }
 
         // Sem tela aberta: Esc abre a pausa e um clique tranca o cursor (o que o menu do Microgame fazia)
@@ -338,8 +378,9 @@ namespace Icaro
             HideHud();
 
             // Fundo: o vídeo nas telas do título; a cena desfocada nas telas abertas durante o jogo
-            bool fromTitle = page == Page.Title || (page == Page.Settings || page == Page.Credits) &&
-                m_ReturnPage == Page.Title;
+            bool fromTitle = page == Page.Title || page == Page.Saves || page == Page.Slot || page == Page.Confirm ||
+                page == Page.Bestiary || page == Page.Arsenal ||
+                (page == Page.Settings || page == Page.Credits) && m_ReturnPage == Page.Title;
             ShowVideo(fromTitle);
             MenuBackdropFx.Target = fromTitle ? 0f : 1f;
 
@@ -357,6 +398,15 @@ namespace Icaro
                 case Page.Pause: BuildPause(); break;
                 case Page.Death: BuildDeath(); break;
                 case Page.Credits: BuildCredits(); break;
+                case Page.Saves: BuildSaves(); break;
+                case Page.Slot: BuildSlot(); break;
+                case Page.Confirm: BuildConfirm(); break;
+                case Page.Bestiary:
+                case Page.Arsenal:
+                    m_Codex = new CodexMenu();
+                    m_Codex.Build(m_PageRoot, page == Page.Bestiary ? CodexMenu.Mode.Bestiary : CodexMenu.Mode.Arsenal,
+                        () => ShowPage(Page.Title));
+                    break;
                 case Page.Settings:
                     m_Settings = new SettingsMenu();
                     m_Settings.Build(m_PageRoot, () => ShowPage(m_ReturnPage));
@@ -375,6 +425,11 @@ namespace Icaro
                 m_Settings.Destroy();
                 m_Settings = null;
             }
+            if (m_Codex != null)
+            {
+                m_Codex.Destroy();
+                m_Codex = null;
+            }
             if (m_PageRoot)
                 Destroy(m_PageRoot.gameObject);
             m_PageRoot = null;
@@ -384,6 +439,9 @@ namespace Icaro
             m_ItemCells.Clear();
             m_ItemTooltip = null;
             m_Stats.Clear();
+            m_SlotStrips.Clear();
+            m_SlotPanel = null;
+            m_SlotShown = -2;
         }
 
         void ShowTitle() => ShowPage(Page.Title);
@@ -498,15 +556,32 @@ namespace Icaro
 
             m_VideoPlayer = go.AddComponent<VideoPlayer>();
             m_VideoPlayer.playOnAwake = false;
-            m_VideoPlayer.isLooping = true;
+            // Loop feito à mão (loopPointReached) e um vigia no Update: com o loop do VideoPlayer, o vídeo parava no
+            // último quadro
+            m_VideoPlayer.isLooping = false;
+            m_VideoPlayer.skipOnDrop = true;
             m_VideoPlayer.audioOutputMode = VideoAudioOutputMode.None;
             m_VideoPlayer.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
             m_VideoPlayer.renderMode = VideoRenderMode.RenderTexture;
             m_VideoPlayer.targetTexture = m_VideoTexture;
             m_VideoPlayer.source = VideoSource.Url;
-            m_VideoPlayer.url = System.IO.Path.Combine(Application.streamingAssetsPath, k_TitleVideo);
+            m_VideoPlayer.url = TitleVideoPath();
+            m_VideoPlayer.loopPointReached += source =>
+            {
+                source.time = 0;
+                source.Play();
+            };
             m_VideoPlayer.prepareCompleted += source =>
             {
+                // A imagem do tamanho do vídeo (sem esticar duas vezes)
+                if (source.width > 0 && source.height > 0 &&
+                    (m_VideoTexture.width != source.width || m_VideoTexture.height != source.height))
+                {
+                    m_VideoTexture.Release();
+                    Object.Destroy(m_VideoTexture);
+                    m_VideoTexture = new RenderTexture((int)source.width, (int)source.height, 0) { name = "Menu_Video" };
+                    source.targetTexture = m_VideoTexture;
+                }
                 if (m_Video)
                 {
                     m_Video.texture = m_VideoTexture;
@@ -517,6 +592,39 @@ namespace Icaro
             };
             m_VideoPlayer.errorReceived += (source, message) => Debug.LogWarning("[Ícaro] Vídeo do menu: " + message);
             m_VideoPlayer.Prepare();
+        }
+
+        static string TitleVideoPath()
+        {
+            foreach (string name in k_TitleVideos)
+            {
+                string path = System.IO.Path.Combine(Application.streamingAssetsPath, name);
+                if (System.IO.File.Exists(path))
+                    return path;
+            }
+            return System.IO.Path.Combine(Application.streamingAssetsPath, k_TitleVideos[k_TitleVideos.Length - 1]);
+        }
+
+        // Com o fundo à vista, o vídeo tem que estar andando: parado ou travado no mesmo quadro por 0,6 s, volta ao
+        // começo e toca de novo
+        void WatchVideo()
+        {
+            if (!m_VideoPlayer || !m_Video || !m_Video.gameObject.activeInHierarchy || !m_VideoPlayer.isPrepared)
+                return;
+            long frame = m_VideoPlayer.frame;
+            if (m_VideoPlayer.isPlaying && frame != m_VideoFrame)
+            {
+                m_VideoFrame = frame;
+                m_VideoStall = 0f;
+                return;
+            }
+            m_VideoStall += Time.unscaledDeltaTime;
+            if (m_VideoStall < 0.6f)
+                return;
+            m_VideoStall = 0f;
+            m_VideoFrame = -1;
+            m_VideoPlayer.time = 0;
+            m_VideoPlayer.Play();
         }
 
         // ---------- peças comuns ----------
@@ -564,7 +672,9 @@ namespace Icaro
         void BuildTitleButtons(float delay)
         {
             Buttons(m_PageRoot, -390f, delay,
-                ("Jogar", StartGame),
+                ("Jogar", () => ShowPage(Page.Saves)),
+                ("Bestiário", () => ShowPage(Page.Bestiary)),
+                ("Arsenal", () => ShowPage(Page.Arsenal)),
                 ("Configurações", () => OpenSettings(Page.Title)),
                 ("Créditos", () =>
                 {
@@ -602,9 +712,12 @@ namespace Icaro
             BuildTitleButtons(0f);
         }
 
-        // Jogar: as faixas voltam para a esquerda e a tela some; então o jogo começa
-        void StartGame()
+        // Jogar: as faixas voltam para a esquerda e a tela some; então o jogo começa (a abertura, ou 'then')
+        void StartGame() => StartGame(null);
+
+        void StartGame(System.Action then)
         {
+            m_StartAction = then;
             m_Starting = true;
             m_StartAge = 0f;
             foreach (MenuKit.StripButton strip in m_Kit.Strips)
@@ -626,8 +739,201 @@ namespace Icaro
                 m_Video.color = Color.Lerp(m_Video.texture ? Color.white : MenuKit.Dark, Color.black, fade);
             if (fade >= 1f)
             {
+                if (m_StartAction != null)
+                {
+                    // Carregar um save: a tela fica preta até a cena trocar
+                    System.Action action = m_StartAction;
+                    m_StartAction = null;
+                    m_Starting = false;
+                    m_Loading = true;
+                    action();
+                    return;
+                }
                 Resume();
                 IntroSequence.Play(true);
+            }
+        }
+
+        // ---------- jogar: espaços de save ----------
+
+        // Os três espaços à esquerda; à direita, o resumo do espaço em foco (checkpoint, bioma, tempo, itens, data).
+        // Espaço vazio: novo jogo direto. Espaço com save: Continuar, Novo jogo (com confirmação) e Apagar.
+        void BuildSaves()
+        {
+            MenuKit.LeftShade(m_PageRoot, 1150f, 0.86f);
+            MenuTitle.Create(m_PageRoot, "JOGAR", new Vector2(96f, -70f), 112f, TitleBlue, false);
+            for (int i = 0; i < SaveSystem.SlotCount; i++)
+            {
+                m_SlotData[i] = SaveSystem.Read(i);
+                int slot = i;
+                string label = m_SlotData[i] != null ? $"Espaço {i + 1}" : $"Espaço {i + 1} · Vazio";
+                MenuKit.StripButton strip = m_Kit.Strip(m_PageRoot, label, -330f - i * 75f, () => ChooseSlot(slot),
+                    i * 0.055f);
+                m_SlotStrips.Add((strip, slot));
+            }
+            m_Kit.Strip(m_PageRoot, "Voltar", -330f - SaveSystem.SlotCount * 75f - 30f, () => ShowPage(Page.Title),
+                SaveSystem.SlotCount * 0.055f);
+
+            m_SlotPanel = MenuKit.Glass(m_PageRoot, "Espaco", new Vector2(780f, -300f), new Vector2(1050f, 520f));
+            Footer(("ENTER", "SELECIONAR"), ("W/S", "NAVEGAR"), ("ESC", "VOLTAR"));
+            m_Kit.FocusFirst();
+            if (m_Slot >= 0 && m_Slot < m_SlotStrips.Count)
+                m_Kit.FocusOn(m_SlotStrips[m_Slot].Control);
+            UpdateSlotFocus();
+        }
+
+        // O painel da direita acompanha o espaço em foco (no "Voltar", fica o último mostrado)
+        void UpdateSlotFocus()
+        {
+            int shown = -1;
+            foreach ((MenuKit.Control control, int slot) in m_SlotStrips)
+            {
+                if (m_Kit.Focused == control)
+                    shown = slot;
+            }
+            if (shown < 0)
+            {
+                if (m_SlotShown >= 0)
+                    return;
+                shown = 0;
+            }
+            if (shown == m_SlotShown || !m_SlotPanel)
+                return;
+            m_SlotShown = shown;
+            SlotDetail(m_SlotPanel, shown);
+        }
+
+        void SlotDetail(RectTransform panel, int slot)
+        {
+            for (int i = panel.childCount - 1; i >= 0; i--)
+            {
+                Transform child = panel.GetChild(i);
+                if (child.name == "Detalhe")
+                    Destroy(child.gameObject);
+            }
+            RectTransform root = ItemUI.Rect("Detalhe", panel, new Vector2(0f, 1f), Vector2.zero, panel.sizeDelta);
+            root.pivot = new Vector2(0f, 1f);
+
+            SaveData data = m_SlotData[slot];
+            Header(root, $"ESPAÇO {slot + 1}", new Vector2(40f, -30f));
+            if (data == null)
+            {
+                TextMeshProUGUI empty = MenuKit.Label("Vazio", root, new Vector2(0f, 1f), new Vector2(40f, -96f),
+                    new Vector2(970f, 80f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Muted, ItemFonts.Visor);
+                empty.rectTransform.pivot = new Vector2(0f, 1f);
+                empty.text = "Vazio. Escolha para começar um novo jogo aqui.";
+                return;
+            }
+
+            string date = data.SavedAt > System.DateTime.MinValue ? data.SavedAt.ToString("dd/MM/yyyy  HH:mm") : "-";
+            StatColumn(root, new Vector2(40f, -90f), new[]
+            {
+                ("Checkpoint", data.CheckpointName),
+                ("Bioma", data.BiomeName),
+                ("Tempo de run", RunStats.FormatTime(data.PlayTime)),
+                ("Itens", data.ItemTotal.ToString()),
+            });
+            StatColumn(root, new Vector2(540f, -90f), new[]
+            {
+                ("Salas limpas", (data.Stats != null ? data.Stats.RoomsCleared : 0).ToString()),
+                ("Chefes derrotados", (data.Stats != null ? data.Stats.BossesDefeated : 0).ToString()),
+                ("Cronitas", data.Cronitas.ToString()),
+                ("Vida", $"{data.HealthRatio * 100f:0}%"),
+            });
+            TextMeshProUGUI saved = MenuKit.Label("Data", root, new Vector2(0f, 0f), new Vector2(40f, 30f),
+                new Vector2(970f, 36f), 22f, TextAlignmentOptions.BottomLeft, MenuKit.Muted, ItemFonts.Visor);
+            saved.rectTransform.pivot = Vector2.zero;
+            saved.text = $"Salvo em {date}";
+        }
+
+        void ChooseSlot(int slot)
+        {
+            m_Slot = slot;
+            if (m_SlotData[slot] == null)
+            {
+                NewGame(slot);
+                return;
+            }
+            ShowPage(Page.Slot);
+        }
+
+        void BuildSlot()
+        {
+            MenuKit.LeftShade(m_PageRoot, 1150f, 0.86f);
+            MenuTitle.Create(m_PageRoot, $"ESPAÇO {m_Slot + 1}", new Vector2(96f, -70f), 112f, TitleBlue, false);
+            m_SlotData[m_Slot] = SaveSystem.Read(m_Slot);
+            int slot = m_Slot;
+            Buttons(m_PageRoot, -330f, 0f,
+                ("Continuar", () => ContinueSlot(slot)),
+                ("Novo jogo", () => AskConfirm("SOBRESCREVER",
+                    $"O save do Espaço {slot + 1} será apagado e um novo jogo começa nele.", "Sim, novo jogo",
+                    () => NewGame(slot))),
+                ("Apagar", () => AskConfirm("APAGAR", $"O save do Espaço {slot + 1} será apagado para sempre.",
+                    "Sim, apagar", () =>
+                    {
+                        SaveSystem.Delete(slot);
+                        ShowPage(Page.Saves);
+                    })),
+                ("Voltar", () => ShowPage(Page.Saves)));
+            RectTransform panel = MenuKit.Glass(m_PageRoot, "Espaco", new Vector2(780f, -300f), new Vector2(1050f, 520f));
+            SlotDetail(panel, slot);
+            Footer(("ENTER", "SELECIONAR"), ("W/S", "NAVEGAR"), ("ESC", "VOLTAR"));
+        }
+
+        void AskConfirm(string title, string text, string yes, System.Action action)
+        {
+            m_ConfirmTitle = title;
+            m_ConfirmText = text;
+            m_ConfirmYes = yes;
+            m_ConfirmAction = action;
+            ShowPage(Page.Confirm);
+        }
+
+        // Confirmação: "Não" vem primeiro (e com o foco), para um Enter sem querer não apagar nada
+        void BuildConfirm()
+        {
+            MenuKit.LeftShade(m_PageRoot, 1150f, 0.9f);
+            MenuTitle.Create(m_PageRoot, m_ConfirmTitle, new Vector2(96f, -70f), 112f, k_DeathRed, false);
+            TextMeshProUGUI text = MenuKit.Label("Texto", m_PageRoot, new Vector2(0f, 1f), new Vector2(102f, -222f),
+                new Vector2(1200f, 40f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Text, ItemFonts.Visor);
+            text.rectTransform.pivot = new Vector2(0f, 1f);
+            text.text = m_ConfirmText;
+            System.Action action = m_ConfirmAction;
+            Buttons(m_PageRoot, -330f, 0f,
+                ("Não, voltar", () => ShowPage(Page.Slot)),
+                (m_ConfirmYes, () => action?.Invoke()));
+            Footer(("ENTER", "SELECIONAR"), ("W/S", "NAVEGAR"), ("ESC", "VOLTAR"));
+        }
+
+        // Novo jogo no espaço: ele fica vazio e o primeiro checkpoint grava nele; começa pela abertura
+        void NewGame(int slot)
+        {
+            SaveSystem.BeginNewRun(slot);
+            StartGame();
+        }
+
+        // Continuar: as faixas saem, a tela escurece e a run volta no checkpoint do save (sem a abertura)
+        void ContinueSlot(int slot)
+        {
+            SaveData data = SaveSystem.Read(slot);
+            if (data == null)
+            {
+                ShowPage(Page.Saves);
+                return;
+            }
+            SaveSystem.UseSlot(slot);
+            StartGame(() => RunCarry.LoadSave(data));
+        }
+
+        // Morte: volta ao último checkpoint do espaço da run
+        void LoadCheckpoint()
+        {
+            m_Loading = true;
+            UiSounds.Play(UiSounds.Whoosh, 0.55f, 0.9f);
+            if (!SaveSystem.LoadCurrent())
+            {
+                m_Loading = false;
+                Reload(true);
             }
         }
 
@@ -779,7 +1085,10 @@ namespace Icaro
             TextMeshProUGUI sub = MenuKit.Label("Subtitulo", m_PageRoot, new Vector2(0f, 1f), new Vector2(102f, -222f),
                 new Vector2(1200f, 40f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Muted, ItemFonts.Visor);
             sub.rectTransform.pivot = new Vector2(0f, 1f);
-            sub.text = "Os itens e as Cronitas desta run se perderam";
+            bool checkpoint = SaveSystem.CurrentHasSave;
+            sub.text = checkpoint
+                ? "Volte ao último checkpoint com a run como estava nele"
+                : "Os itens e as Cronitas desta run se perderam";
 
             RectTransform panel = MenuKit.Glass(m_PageRoot, "Estatisticas", new Vector2(900f, -300f), new Vector2(930f, 600f));
             Header(panel, "RELATÓRIO DA RUN", new Vector2(40f, -30f));
@@ -812,10 +1121,17 @@ namespace Icaro
             }
 
             float buttons = k_StatFirst + lines.Count * k_StatGap + 0.2f;
-            Buttons(m_PageRoot, -330f, buttons,
-                ("Recomeçar", () => Reload(true)),
-                ("Menu principal", () => Reload(false)),
-                ("Sair do jogo", Quit));
+            if (checkpoint)
+                Buttons(m_PageRoot, -330f, buttons,
+                    ("Voltar ao checkpoint", LoadCheckpoint),
+                    ("Recomeçar do início", () => Reload(true)),
+                    ("Menu principal", () => Reload(false)),
+                    ("Sair do jogo", Quit));
+            else
+                Buttons(m_PageRoot, -330f, buttons,
+                    ("Recomeçar", () => Reload(true)),
+                    ("Menu principal", () => Reload(false)),
+                    ("Sair do jogo", Quit));
             Footer(("ENTER", "SELECIONAR"), ("W/S", "NAVEGAR"));
         }
 

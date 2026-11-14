@@ -20,10 +20,12 @@ MonoBehaviour:
   GroupMin: 1
   GroupMax: 1
   Pooled: 0
-  MaxHealth: 5000
+  MaxHealth: 7500
   Damage: 20
   AttackCooldown: 1
   ProjectileSpeed: 0
+  FaceTurnSpeed: 360
+  FaceAngle: 12
   MovementMultiplierCap: 0
   MaxHitFraction: 0
   TimeReduction: 0
@@ -36,9 +38,25 @@ MonoBehaviour:
   PhaseGapFactor: 0.75
   AttackColor: {r: 0.75, g: 0.95, b: 0.45, a: 0.9}
   Kit: {fileID: 11400000, guid: 28cba8fcc1952684b82f5880bdb395f6, type: 2}
-  TimeRewind: 0
+  TimeRewind: 1
   TimeSlice: 0.1
   TimeSliceReduction: 0.15
+  Reinforcements:
+  - {fileID: 11400000, guid: 561de3ddd0f1df346afcf61a50a44c5b, type: 2}
+  ReinforcementQuota: -1
+  ReinforcementAlive: -1
+  ReinforcementsDieWithBoss: 1
+  InfiniteReinforcements: 1
+  ReinforcementRespawn: 15
+  QuietFight: 1
+  LeapEntrance: 1
+  EntranceDistance: 35
+  EntranceWait: 1.5
+  EntranceRoarTime: 1.8
+  EntranceAirTime: 1.6
+  EntranceJumpHeight: 24
+  FightSecondsPerStep: 60
+  PhaseCeilings: {x: 1.5, y: 2, z: 2.5}
   JumpWarning: 0.8
   JumpAirTime: 0.9
   JumpHeight: 7
@@ -83,8 +101,3 @@ MonoBehaviour:
   PounceAirTime: 0.65
   PounceRadius: 3.8
   PounceDamage: 34
-  Reinforcements:
-  - {fileID: 11400000, guid: 561de3ddd0f1df346afcf61a50a44c5b, type: 2}
-  ReinforcementQuota: -1
-  ReinforcementAlive: -1
-  ReinforcementsDieWithBoss: 1

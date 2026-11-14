@@ -19,8 +19,8 @@ MonoBehaviour:
   Directions: 8
   CellWidth: 72
   CellHeight: 64
-  Columns: 8
-  Rows: 64
+  Columns: 10
+  Rows: 72
   PixelsPerMeter: 24
   Pivot: {x: 36, y: 3}
   Clips:
@@ -63,4 +63,9 @@ MonoBehaviour:
     Row: 56
     Frames: 6
     Fps: 9
+    Loop: 0
+  - Name: Emerge
+    Row: 64
+    Frames: 10
+    Fps: 6
     Loop: 0

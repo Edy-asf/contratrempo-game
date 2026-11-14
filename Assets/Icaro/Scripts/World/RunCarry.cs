@@ -13,23 +13,10 @@ namespace Icaro
     // Leva a run de uma cena para outra (portal do Arquipélago → chegada dos Picos): guarda o que vive no jogador
     // (itens, armas e a da mão, vida, Cronitas, fichas, melhorias da loja e o relatório da run), carrega a cena com um
     // clarão que atravessa a troca e, na chegada, devolve tudo ao jogador novo. A cena onde a run começou fica guardada
-    // (HomeScenePath): recomeçar ou voltar ao menu volta para ela, como a morte sempre volta ao início da Via.
+    // (HomeScenePath): recomeçar ou voltar ao menu volta para ela. O mesmo guardar e devolver serve ao save em disco
+    // (SaveData, CaptureSave): LoadSave escurece, abre a cena do checkpoint e põe o jogador no ponto dele.
     public class RunCarry : MonoBehaviour
     {
-        class Snapshot
-        {
-            public readonly List<(ItemDefinition Item, int Count)> Items = new List<(ItemDefinition, int)>();
-            public readonly List<WeaponDefinition> Weapons = new List<WeaponDefinition>();
-            public WeaponDefinition ActiveWeapon;
-            public float HealthRatio = 1f;
-            public int Cronitas, RerollTokens;
-            public RunStats.Totals Stats;
-            public readonly List<AbilityType> AbilitySlots = new List<AbilityType>();
-            public readonly List<AbilityType> AbilityStored = new List<AbilityType>();
-            public bool Translator;
-            public readonly List<string> HeardDialogues = new List<string>();
-        }
-
         // Chegando de um portal: o menu de título e a abertura não aparecem
         public static bool Arriving { get; private set; }
 
@@ -46,7 +33,8 @@ namespace Icaro
             s_Instance = null;
         }
 
-        Snapshot m_Snapshot;
+        SaveData m_Snapshot;
+        SaveData m_Load;
         string m_ScenePath;
         string m_Title, m_Subtitle;
         Image m_Flash;
@@ -67,6 +55,23 @@ namespace Icaro
             s_Instance.m_ScenePath = scenePath;
             s_Instance.m_Title = arrivalTitle;
             s_Instance.m_Subtitle = arrivalSubtitle;
+            s_Instance.StartCoroutine(s_Instance.Run());
+        }
+
+        // Carrega um save: escurece, abre a cena do checkpoint (sem título nem abertura), devolve a run ao jogador
+        // e o põe no ponto do checkpoint (o menu de Jogar e a morte usam, pelo SaveSystem)
+        public static void LoadSave(SaveData data)
+        {
+            if (s_Instance || data == null || string.IsNullOrEmpty(data.ScenePath))
+                return;
+            var go = new GameObject("Carregando_Save");
+            DontDestroyOnLoad(go);
+            s_Instance = go.AddComponent<RunCarry>();
+            s_Instance.m_Load = data;
+            s_Instance.m_ScenePath = data.ScenePath;
+            s_Instance.m_Title = data.CheckpointName;
+            s_Instance.m_Subtitle = data.BiomeName;
+            s_Instance.m_Tint = new Color(0f, 0f, 0f, 0f);
             s_Instance.StartCoroutine(s_Instance.Run());
         }
 
@@ -111,17 +116,27 @@ namespace Icaro
         {
             CreateOverlay();
 
-            // Clarão e distorção do tempo subindo (como o portal quebrado do Bastião)
-            for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime)
+            // Clarão e distorção do tempo subindo (como o portal quebrado do Bastião); num save, só escurece
+            float rise = m_Load != null ? 0.3f : 0.6f;
+            for (float t = 0f; t < rise; t += Time.unscaledDeltaTime)
             {
-                SetFade(t / 0.6f);
+                SetFade(t / rise);
                 yield return null;
             }
 
             SetFade(1f);
-            m_Snapshot = Capture();
-            if (string.IsNullOrEmpty(HomeScenePath))
-                HomeScenePath = SceneManager.GetActiveScene().path;
+            if (m_Load != null)
+            {
+                m_Snapshot = m_Load;
+                HomeScenePath = m_Load.HomeScenePath == m_Load.ScenePath ? "" : m_Load.HomeScenePath;
+                SaveSystem.LoadedCheckpoint = m_Load.CheckpointId;
+            }
+            else
+            {
+                m_Snapshot = Capture();
+                if (string.IsNullOrEmpty(HomeScenePath))
+                    HomeScenePath = SceneManager.GetActiveScene().path;
+            }
 
             Arriving = true;
             Time.timeScale = 1f;
@@ -140,6 +155,16 @@ namespace Icaro
             yield return null;
             yield return null;
             Restore(m_Snapshot);
+            if (m_Load != null)
+            {
+                PlaceAt(m_Load.SpawnPosition, m_Load.SpawnYaw);
+                // O menu da cena anterior pausava o jogo até o último quadro dela
+                Time.timeScale = 1f;
+                AudioListener.pause = false;
+                MenuBackdropFx.Target = 0f;
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
             Arriving = false;
 
             yield return new WaitForSecondsRealtime(0.25f);
@@ -181,23 +206,65 @@ namespace Icaro
         void SetFade(float k)
         {
             k = Mathf.Clamp01(k);
-            m_Volume.weight = k;
-            m_Tint.a = k * k;
+            m_Volume.weight = m_Load != null ? 0f : k;
+            m_Tint.a = m_Load != null ? k : k * k;
             m_Flash.color = m_Tint;
+        }
+
+        // Põe o jogador no ponto do checkpoint e aplica na hora a atmosfera do bioma em volta dele
+        static void PlaceAt(Vector3 position, float yaw)
+        {
+            var player = FindAnyObjectByType<PlayerCharacterController>();
+            if (!player)
+                return;
+            var controller = player.GetComponent<CharacterController>();
+            bool enabled = controller && controller.enabled;
+            if (controller)
+                controller.enabled = false;
+            player.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            player.CharacterVelocity = Vector3.zero;
+            if (controller)
+                controller.enabled = enabled;
+            Physics.SyncTransforms();
+
+            BiomeZone best = null;
+            float bestDistance = float.MaxValue;
+            foreach (BiomeZone zone in FindObjectsByType<BiomeZone>(FindObjectsSortMode.None))
+            {
+                var box = zone.GetComponent<Collider>();
+                if (!box)
+                    continue;
+                Bounds bounds = box.bounds;
+                bounds.Expand(2f);
+                float distance = (bounds.ClosestPoint(position) - position).sqrMagnitude;
+                if (bounds.Contains(position) && distance < bestDistance)
+                {
+                    best = zone;
+                    bestDistance = distance;
+                }
+            }
+            if (best)
+                best.ApplyInstant();
         }
 
         // ---------- guardar e devolver ----------
 
-        static Snapshot Capture()
+        // A run atual num SaveData (sem o checkpoint, que o SaveSystem preenche)
+        public static SaveData CaptureSave() => Capture();
+
+        static SaveData Capture()
         {
-            var snapshot = new Snapshot();
+            var snapshot = new SaveData();
             PlayerStats stats = PlayerStats.Instance;
             if (stats)
             {
                 foreach (PlayerStats.ItemStack stack in stats.Items)
                 {
                     if (stack.Item && stack.Count > 0)
-                        snapshot.Items.Add((stack.Item, stack.Count));
+                    {
+                        snapshot.Items.Add(stack.Item.name);
+                        snapshot.ItemCounts.Add(stack.Count);
+                    }
                 }
 
                 var health = stats.GetComponent<Health>();
@@ -210,19 +277,20 @@ namespace Icaro
                     WeaponController weapon = weapons.GetWeaponAtSlotIndex(i);
                     var icaro = weapon ? weapon.GetComponent<IcaroWeapon>() : null;
                     if (icaro && icaro.Definition)
-                        snapshot.Weapons.Add(icaro.Definition);
+                        snapshot.Weapons.Add(icaro.Definition.name);
                 }
 
                 WeaponController active = weapons ? weapons.GetActiveWeapon() : null;
                 var activeIcaro = active ? active.GetComponent<IcaroWeapon>() : null;
-                snapshot.ActiveWeapon = activeIcaro ? activeIcaro.Definition : null;
+                snapshot.ActiveWeapon = activeIcaro && activeIcaro.Definition ? activeIcaro.Definition.name : "";
 
                 var abilities = stats.GetComponent<PlayerAbilities>();
                 if (abilities)
                 {
                     for (int i = 0; i < PlayerAbilities.SlotCount; i++)
-                        snapshot.AbilitySlots.Add(abilities.SlotAt(i));
-                    snapshot.AbilityStored.AddRange(abilities.Stored);
+                        snapshot.AbilitySlots.Add((int)abilities.SlotAt(i));
+                    foreach (AbilityType type in abilities.Stored)
+                        snapshot.AbilityStored.Add((int)type);
                 }
 
                 snapshot.Translator = PlayerTranslator.Owned;
@@ -242,7 +310,31 @@ namespace Icaro
             return snapshot;
         }
 
-        static void Restore(Snapshot snapshot)
+        // Fichas pelo nome do asset: nos catálogos e, se faltar, em qualquer ficha já carregada
+        static T Find<T>(string name, IEnumerable<T> catalog) where T : ScriptableObject
+        {
+            if (string.IsNullOrEmpty(name))
+                return null;
+            if (catalog != null)
+            {
+                foreach (T asset in catalog)
+                {
+                    if (asset && asset.name == name)
+                        return asset;
+                }
+            }
+
+            foreach (T asset in Resources.FindObjectsOfTypeAll<T>())
+            {
+                if (asset && asset.name == name)
+                    return asset;
+            }
+
+            Debug.LogWarning($"[Ícaro] Save: não achei a ficha {typeof(T).Name} \"{name}\" (renomeada ou apagada?).");
+            return null;
+        }
+
+        static void Restore(SaveData snapshot)
         {
             if (snapshot == null)
                 return;
@@ -255,9 +347,12 @@ namespace Icaro
             PlayerStats stats = PlayerStats.Instance;
             if (stats)
             {
-                foreach ((ItemDefinition item, int count) in snapshot.Items)
+                IEnumerable<ItemDefinition> catalog = stats.Catalog ? stats.Catalog.Items : null;
+                for (int n = 0; n < snapshot.Items.Count; n++)
                 {
-                    for (int i = 0; i < count; i++)
+                    ItemDefinition item = Find(snapshot.Items[n], catalog);
+                    int count = n < snapshot.ItemCounts.Count ? snapshot.ItemCounts[n] : 1;
+                    for (int i = 0; item && i < count; i++)
                         stats.AddItem(item);
                 }
 
@@ -270,7 +365,8 @@ namespace Icaro
 
                 var abilities = stats.GetComponent<PlayerAbilities>();
                 if (abilities && (snapshot.AbilitySlots.Count > 0 || snapshot.AbilityStored.Count > 0))
-                    abilities.Restore(snapshot.AbilitySlots, snapshot.AbilityStored);
+                    abilities.Restore(snapshot.AbilitySlots.ConvertAll(a => (AbilityType)a),
+                        snapshot.AbilityStored.ConvertAll(a => (AbilityType)a));
 
                 var translator = stats.GetComponent<PlayerTranslator>();
                 if (translator && snapshot.Translator)
@@ -285,32 +381,44 @@ namespace Icaro
                 RunStats.Instance.Load(snapshot.Stats);
         }
 
-        static void RestoreWeapons(PlayerWeaponsManager weapons, Snapshot snapshot)
+        static void RestoreWeapons(PlayerWeaponsManager weapons, SaveData snapshot)
         {
             PlayerArsenal arsenal = PlayerArsenal.Instance;
             if (!weapons || !arsenal || snapshot.Weapons.Count == 0)
                 return;
+
+            IEnumerable<WeaponDefinition> catalog = arsenal.Catalog ? arsenal.Catalog.Weapons : null;
+            var carried = new List<WeaponDefinition>();
+            foreach (string name in snapshot.Weapons)
+            {
+                WeaponDefinition definition = Find(name, catalog);
+                if (definition)
+                    carried.Add(definition);
+            }
+            if (carried.Count == 0)
+                return;
+            WeaponDefinition activeWeapon = Find(snapshot.ActiveWeapon, catalog);
 
             // Tira as iniciais que o jogador não carregava mais (trocadas na loja) e dá as compradas
             for (int i = 0; i < 9; i++)
             {
                 WeaponController weapon = weapons.GetWeaponAtSlotIndex(i);
                 var icaro = weapon ? weapon.GetComponent<IcaroWeapon>() : null;
-                if (weapon && (!icaro || !snapshot.Weapons.Contains(icaro.Definition)))
+                if (weapon && (!icaro || !carried.Contains(icaro.Definition)))
                     weapons.RemoveWeapon(weapon);
             }
 
-            foreach (WeaponDefinition definition in snapshot.Weapons)
+            foreach (WeaponDefinition definition in carried)
             {
                 if (!arsenal.Owns(definition))
                     arsenal.Give(definition);
             }
 
-            for (int i = 0; snapshot.ActiveWeapon && i < 9; i++)
+            for (int i = 0; activeWeapon && i < 9; i++)
             {
                 WeaponController weapon = weapons.GetWeaponAtSlotIndex(i);
                 var icaro = weapon ? weapon.GetComponent<IcaroWeapon>() : null;
-                if (icaro && icaro.Definition == snapshot.ActiveWeapon)
+                if (icaro && icaro.Definition == activeWeapon)
                 {
                     weapons.SwitchToWeaponIndex(i);
                     break;

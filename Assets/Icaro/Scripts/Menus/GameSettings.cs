@@ -57,6 +57,8 @@ namespace Icaro
         // ---------- Controles ----------
         public static float MouseSensitivity = 1f;
         public static bool InvertY;
+        // Agachar segurando a tecla (ligado) ou alternando a cada toque (desligado, como no Microgame); PlayerSlide aplica
+        public static bool CrouchHold;
         public static Key DashKey = Key.F;
         public static Key ShopKey = Key.G;
         public static Key Ability1Key = Key.Z;
@@ -118,6 +120,7 @@ namespace Icaro
 
             MouseSensitivity = PlayerPrefs.GetFloat(k_Prefix + "Sensibilidade", MouseSensitivity);
             InvertY = GetBool("InverterY", InvertY);
+            CrouchHold = GetBool("AgacharSegurando", CrouchHold);
             DashKey = (Key)PlayerPrefs.GetInt(k_Prefix + "TeclaDash", (int)DashKey);
             ShopKey = (Key)PlayerPrefs.GetInt(k_Prefix + "TeclaLoja", (int)ShopKey);
             Ability1Key = (Key)PlayerPrefs.GetInt(k_Prefix + "TeclaHabilidade1", (int)Ability1Key);
@@ -154,6 +157,7 @@ namespace Icaro
 
             PlayerPrefs.SetFloat(k_Prefix + "Sensibilidade", MouseSensitivity);
             SetBool("InverterY", InvertY);
+            SetBool("AgacharSegurando", CrouchHold);
             PlayerPrefs.SetInt(k_Prefix + "TeclaDash", (int)DashKey);
             PlayerPrefs.SetInt(k_Prefix + "TeclaLoja", (int)ShopKey);
             PlayerPrefs.SetInt(k_Prefix + "TeclaHabilidade1", (int)Ability1Key);
@@ -239,6 +243,7 @@ namespace Icaro
                 default:
                     MouseSensitivity = 1f;
                     InvertY = false;
+                    CrouchHold = false;
                     ResetBindings();
                     return;
             }

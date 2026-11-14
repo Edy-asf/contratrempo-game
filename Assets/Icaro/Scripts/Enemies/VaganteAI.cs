@@ -15,6 +15,9 @@ namespace Icaro
     // mancando, sem dar as costas. Morteiro: sem ver o jogador por MortarHiddenTime (atrás de cobertura), o
     // cogumelo do visor acende (MortarWarning) e ele lança uma bola de esporos em arco até onde o jogador está
     // (EnemyMortar: marca no chão durante o voo, explosão em área).
+    // Mira de frente (EnemyFacing): o aviso e o disparo, da rajada e do morteiro, só correm com o corpo de frente para o
+    // jogador (o sprite desses clipes só existe na vista de frente); enquanto ataca, o corpo gira para ele (o NavMesh
+    // não gira), mesmo andando.
     // Valores da ficha (VaganteDefinition); os campos abaixo valem sem ficha.
     [RequireComponent(typeof(EnemyController))]
     public class VaganteAI : MonoBehaviour, ISpriteActionSource
@@ -102,6 +105,9 @@ namespace Icaro
         float m_LastSeen;
         float m_MortarTimer;
         bool m_Kiting;
+        float m_FaceSpeed = EnemyFacing.DefaultTurnSpeed;
+        float m_FaceAngle = EnemyFacing.DefaultAngle;
+        bool m_Facing;
 
         // Para o sprite (EnemySpriteView): cano carregando no aviso, coice na rajada, cogumelo acendendo e o
         // lançamento do morteiro (segundo ataque); senão parado ou andando
@@ -172,6 +178,9 @@ namespace Icaro
             m_AttackTimer = Random.Range(0.5f, BurstIntervalMin);
             m_MortarTimer = CombatTiming.Scaled(MortarCooldown * 0.5f);
 
+            m_FaceSpeed = EnemyFacing.TurnSpeedOf(m_Stats);
+            m_FaceAngle = EnemyFacing.AngleOf(m_Stats);
+
             m_Controller.onDetectedTarget += () => { };
             m_Controller.onLostTarget += () => { };
         }
@@ -215,8 +224,10 @@ namespace Icaro
             if (!player)
                 return;
             UpdateAttack(player, multiplier);
-            if (m_Kiting)
+            if (m_Kiting && !m_Facing)
                 FaceTowards(player.transform.position, multiplier);
+            // Atacando, quem gira o corpo é a mira de frente
+            m_Agent.updateRotation = !m_Kiting && !m_Facing;
         }
 
         // ---------- movimento ----------
@@ -346,6 +357,14 @@ namespace Icaro
                 m_LastSeen = CombatTiming.Now;
             }
 
+            // De frente para o jogador enquanto avisa, atira, carrega o morteiro ou já pode atirar
+            m_Facing = m_AttackState == AttackState.Warning || m_AttackState == AttackState.Firing ||
+                       m_AttackState == AttackState.MortarWarning || m_AttackState == AttackState.MortarRecoil ||
+                       m_AttackState == AttackState.Ready && canShoot;
+            bool facing = true;
+            if (m_Facing)
+                facing = EnemyFacing.Turn(transform, player.transform.position, m_FaceSpeed) <= m_FaceAngle;
+
             float dt = CombatTiming.DeltaTime;
             m_AttackTimer -= dt;
             m_MortarTimer -= dt;
@@ -359,7 +378,7 @@ namespace Icaro
                     break;
 
                 case AttackState.Ready:
-                    if (TryStartMortar(player, distance) || !canShoot)
+                    if (TryStartMortar(player, distance) || !canShoot || !facing)
                         break;
                     m_AttackState = AttackState.Warning;
                     m_StateDuration = m_AttackTimer = CombatTiming.Warning(MuzzleWarning);
@@ -370,6 +389,9 @@ namespace Icaro
                     break;
 
                 case AttackState.Warning:
+                    // virado para o lado (o jogador correu): o aviso espera ele voltar a ficar de frente
+                    if (!facing)
+                        m_AttackTimer += dt;
                     SetGlow(true, 1f - Mathf.Clamp01(m_AttackTimer / m_StateDuration));
                     if (m_AttackTimer <= 0f)
                     {
@@ -381,7 +403,7 @@ namespace Icaro
                     break;
 
                 case AttackState.Firing:
-                    if (m_AttackTimer > 0f)
+                    if (m_AttackTimer > 0f || !facing)
                         break;
                     Fire(aimPoint);
                     m_ShotsLeft--;
@@ -396,6 +418,8 @@ namespace Icaro
                     break;
 
                 case AttackState.MortarWarning:
+                    if (!facing)
+                        m_AttackTimer += dt;
                     if (m_MortarCharge)
                         m_MortarCharge.Show(1f - Mathf.Clamp01(m_AttackTimer / m_StateDuration));
                     if (m_AttackTimer <= 0f)
@@ -460,7 +484,6 @@ namespace Icaro
             m_Agent.isStopped = true;
             m_MoveState = MoveState.Paused;
             m_MoveTimer = float.MaxValue;
-            FaceTowards(player.transform.position, 100f);
             EnemySounds.Play(EnemySounds.PlasmaCharge, MortarOrigin, 0.4f, 0.55f * 0.3f / m_StateDuration, 0.02f);
             return true;
         }

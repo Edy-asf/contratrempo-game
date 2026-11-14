@@ -131,6 +131,10 @@ namespace Icaro
         [Tooltip("Peso de cada acerto nas chances dos efeitos de item (1 = normal; escopeta, com muitos bagos, menos)")]
         [Range(0f, 1f)] public float ProcCoefficient = 1f;
 
+        [Header("Arsenal")]
+        [Tooltip("Skins desta arma, mostradas no Arsenal do menu principal (ainda sem arte nem efeito em jogo)")]
+        public System.Collections.Generic.List<WeaponSkin> Skins = new System.Collections.Generic.List<WeaponSkin>();
+
         public float DelayBetweenShots => 60f / Mathf.Max(1f, RoundsPerMinute);
 
         // Dano de um disparo inteiro com todos os bagos acertando

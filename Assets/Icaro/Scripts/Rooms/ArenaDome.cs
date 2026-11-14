@@ -338,6 +338,12 @@ namespace Icaro
 
         void Contain(Transform enemy)
         {
+            // Ainda chegando de fora (ArenaArrival): entra sozinho
+            if (ArenaArrival.IsArriving(enemy))
+                return;
+            // Chefe entrando aos saltos de fora da arena (BossAI.BeginLeapEntrance)
+            if (enemy.TryGetComponent(out BossAI boss) && boss.Entering)
+                return;
             var agent = enemy.GetComponent<NavMeshAgent>();
             float margin = Mathf.Max(1.5f, agent ? agent.radius + 0.5f : 1.5f);
             Vector3 position = enemy.position;

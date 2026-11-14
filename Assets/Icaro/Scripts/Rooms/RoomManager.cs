@@ -116,6 +116,8 @@ namespace Icaro
         bool m_BossPending;
         EnemyDefinition[] m_Reinforcements;
         bool m_ReinforcementsCut;
+        bool m_InfiniteReinforcements;
+        float m_ReinforcementRespawn;
         Transform m_Player;
         ArenaDome m_Dome;
         int m_LastSpawnPoint = -1;
@@ -197,7 +199,8 @@ namespace Icaro
                 BossName = string.IsNullOrEmpty(bossDefinition.DisplayName)
                     ? bossDefinition.name.Replace("Inimigo_", "").Replace("Chefe_", "")
                     : bossDefinition.DisplayName;
-                VisorBanner.Show(BossName, RoomName, BannerTone.Danger);
+                if (!(bossDefinition is BossDefinition quiet && quiet.QuietFight))
+                    VisorBanner.Show(BossName, RoomName, BannerTone.Danger);
             }
             else
             {
@@ -258,6 +261,8 @@ namespace Icaro
             // Reforços próprios do chefe (quais, quantos e quantos vivos)
             m_Reinforcements = null;
             m_ReinforcementsCut = false;
+            m_InfiniteReinforcements = false;
+            m_ReinforcementRespawn = 0f;
             if (bossRoom && bossDefinition is BossDefinition bossData)
             {
                 if (bossData.ReinforcementQuota >= 0)
@@ -266,6 +271,14 @@ namespace Icaro
                     AliveLimit = Mathf.Max(1, Mathf.RoundToInt(bossData.ReinforcementAlive * Balance.EnemyCountMultiplier));
                 if (bossData.Reinforcements != null && bossData.Reinforcements.Length > 0)
                     m_Reinforcements = bossData.Reinforcements;
+                // Reforços sem fim enquanto o chefe vive: a cota é só o que cabe vivo, e se renova
+                m_InfiniteReinforcements = bossData.InfiniteReinforcements && Quota > 0;
+                if (m_InfiniteReinforcements)
+                    Quota = AliveLimit;
+                m_ReinforcementRespawn = bossData.ReinforcementRespawn;
+                // Ritmo e teto próprios da luta (o teto da fase muda pelo BossAI)
+                if (TimeManager.Instance && (bossData.FightSecondsPerStep > 0f || bossData.CeilingFor(1) > 0f))
+                    TimeManager.Instance.SetFightLimits(bossData.FightSecondsPerStep, bossData.CeilingFor(1));
             }
             Debug.Log($"[Ícaro] Sala {ArenaNumber} ({RoomName}): {FloorArea:0} m² de chão, até {AliveLimit} vivos, cota {Quota}.");
             m_ToSpawn = Quota;
@@ -290,6 +303,9 @@ namespace Icaro
             // surgindo enquanto restar alguém
             while (RemainingEnemies > 0)
             {
+                if (m_InfiniteReinforcements && !m_ReinforcementsCut && (Boss || m_BossPending))
+                    m_ToSpawn = Mathf.Max(m_ToSpawn, AliveLimit - (RegularAlive() + m_Pending));
+
                 if (m_ToSpawn > 0 && RegularAlive() + m_Pending < AliveLimit)
                 {
                     EnemyDefinition next = m_Reinforcements != null
@@ -354,10 +370,220 @@ namespace Icaro
             m_PendingByType.TryGetValue(definition, out int pending);
             m_PendingByType[definition] = pending + count;
 
-            // StartCoroutine roda até o primeiro yield: o ponto alto é reservado já agora
-            StartCoroutine(definition.RequiresHighSpawn
-                ? SpawnOnHighPoint(definition)
+            // StartCoroutine roda até o primeiro yield: o ponto alto é reservado já agora. Nos biomas com entrada pela
+            // mata, os inimigos chegam andando de fora do domo e o Golem sai do chão; a Flor-canhão fica no poleiro.
+            bool walkIn = WalkInActive && !definition.RequiresHighSpawn;
+            StartCoroutine(definition.RequiresHighSpawn ? SpawnOnHighPoint(definition)
+                : walkIn && definition.EmergesFromGround ? SpawnEmerging(definition)
+                : walkIn ? SpawnWalkingIn(definition, count)
                 : SpawnWithWarning(definition, count));
+        }
+
+        // ---------- entrada pela mata ----------
+
+        bool WalkInActive => m_Dome && Balance.WalkInBiomes != null &&
+                             Array.IndexOf(Balance.WalkInBiomes, BiomeIndex) >= 0;
+
+        readonly List<float> m_RecentApproaches = new List<float>();
+
+        // Surge fora do domo, num ponto de onde o caminho até dentro é livre, e chega andando (ou voando); o grupo
+        // (Mariposas) vem junto, um pouco espalhado. Sem caminho que sirva, surge como antes, com o aviso no ponto.
+        IEnumerator SpawnWalkingIn(EnemyDefinition definition, int count)
+        {
+            bool flyer = !definition.Prefab || !definition.Prefab.GetComponent<NavMeshAgent>();
+            if (!FindApproach(definition, flyer, out List<Vector3> path))
+            {
+                yield return SpawnWithWarning(definition, count);
+                yield break;
+            }
+
+            Vector3 forward = path[path.Count - 1] - path[0];
+            forward.y = 0f;
+            Vector3 side = Vector3.Cross(Vector3.up, forward.normalized);
+            for (int i = 0; i < count; i++)
+            {
+                if (i > 0)
+                    yield return CombatTiming.Wait(0.25f);
+                EndPending(definition);
+                if (m_ReinforcementsCut)
+                    continue;
+
+                // Grupo: cada um num caminho deslocado para o lado (e, voando, em alturas diferentes)
+                List<Vector3> own = path;
+                if (i > 0)
+                {
+                    Vector3 shift = side * ((i % 2 == 0 ? 1f : -1f) * (1f + i * 0.5f)) +
+                                    (flyer ? Vector3.up * Random.Range(-1f, 1.5f) : Vector3.zero);
+                    own = new List<Vector3>(path.Count);
+                    foreach (Vector3 point in path)
+                        own.Add(point + shift);
+                }
+
+                // Nasce no ponto de dentro (no NavMesh, o agente é criado sem aviso) e a chegada leva ao de fora
+                GameObject enemy = Spawn(definition, own[own.Count - 1], false, exact: true);
+                m_Alive.Add(enemy);
+                if (flyer)
+                    ArenaArrival.Fly(enemy, own, m_Dome, Balance.WalkInFlyerSpeed, Balance.WalkInTimeout);
+                else
+                    ArenaArrival.Walk(enemy, own, m_Dome, Balance.WalkInSpeedFactor, Balance.WalkInTimeout);
+            }
+        }
+
+        // Saindo do chão (Golem, Orbe e Explorador): rachaduras no ponto (o aviso), a terra estoura e ele se
+        // desenterra parado no lugar; Orbe e Explorador numa versão pequena e quase sem som (EmergeSmall)
+        IEnumerator SpawnEmerging(EnemyDefinition definition)
+        {
+            float radius = 0.5f, height = 2f;
+            BodySize(definition, 1f, ref radius, ref height);
+            Vector3 position = ClearGround(definition, PickSpawnPosition(), 1f);
+            for (int attempt = 0; attempt < 3 && PlayerDistance(position) < radius + 4f; attempt++)
+                position = ClearGround(definition, PickSpawnPosition(), 1f);
+
+            bool small = definition.EmergeSmall;
+            float baseWarning = definition.EmergeWarningTime > 0f ? definition.EmergeWarningTime : Balance.EmergeWarning;
+            float baseEmerge = definition.EmergeTime > 0f ? definition.EmergeTime : Balance.EmergeDuration;
+            float warning = CombatTiming.Warning(baseWarning);
+            float emerge = CombatTiming.Warning(baseEmerge);
+            GroundEmergeFx.Play(position, Mathf.Max(small ? 1.6f : 2.5f, radius * 2.6f), warning, emerge, small);
+            yield return CombatTiming.Wait(warning);
+
+            EndPending(definition);
+            if (m_ReinforcementsCut)
+                yield break;
+            GameObject enemy = Spawn(definition, position, false, exact: true);
+            m_Alive.Add(enemy);
+            ArenaArrival.Emerge(enemy, emerge);
+            if (small)
+                EnemySounds.Play(EnemySounds.GolemEmerge, position, 0.25f, 1.5f * baseEmerge / emerge, 0.05f, 7f);
+            else
+                EnemySounds.Play(EnemySounds.GolemEmerge, position, 1f, baseEmerge / emerge, 0.03f, 10f);
+        }
+
+        // Caminho de fora do domo até alguns metros para dentro, numa direção sorteada (longe das últimas usadas):
+        // andando, de metro em metro pelo chão (degrau de no máximo 0,9 m, o corpo sem encostar em nada; para no
+        // primeiro obstáculo e aceita se já estiver longe o bastante da borda); voando, uma reta livre no ar.
+        bool FindApproach(EnemyDefinition definition, bool flyer, out List<Vector3> path)
+        {
+            path = null;
+            Vector3 center = m_Dome.Center;
+            float domeRadius = m_Dome.Radius;
+            float radius = 0.5f, height = 2f;
+            BodySize(definition, 1f, ref radius, ref height);
+            float inset = Balance.WalkInInside;
+            float minOut = Balance.WalkInDistance.x, maxOut = Mathf.Max(minOut, Balance.WalkInDistance.y);
+
+            for (int attempt = 0; attempt < 48; attempt++)
+            {
+                float angle = Random.Range(0f, 360f);
+                if (attempt < 32 && m_RecentApproaches.Exists(a => Mathf.Abs(Mathf.DeltaAngle(a, angle)) < Balance.WalkInSpread))
+                    continue;
+                var dir = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad));
+                if (!NavMesh.SamplePosition(center + dir * (domeRadius - inset), out NavMeshHit hit, 4f, NavMesh.AllAreas))
+                    continue;
+                Vector3 inside = hit.position;
+                if (!m_Dome.Contains(inside, inset * 0.5f) || PlayerDistance(inside) < 6f ||
+                    TouchesScenery(inside, radius, height))
+                    continue;
+
+                Vector3 flat = inside - center;
+                flat.y = 0f;
+                if (flat.sqrMagnitude < 1f)
+                    continue;
+                dir = flat.normalized;
+                float toEdge = domeRadius - flat.magnitude;
+                float outside = Random.Range(minOut, maxOut);
+
+                List<Vector3> points = flyer
+                    ? FlyPath(inside, dir, toEdge + outside)
+                    : WalkPath(inside, dir, toEdge, toEdge + outside, toEdge + minOut * 0.6f, radius, height);
+                if (points == null)
+                    continue;
+
+                m_RecentApproaches.Add(angle);
+                if (m_RecentApproaches.Count > 3)
+                    m_RecentApproaches.RemoveAt(0);
+                path = points;
+                return true;
+            }
+
+            return false;
+        }
+
+        // Do ponto de dentro para fora, metro a metro; devolve do de fora para o de dentro
+        static List<Vector3> WalkPath(Vector3 inside, Vector3 dir, float toEdge, float distance, float enough,
+            float radius, float height)
+        {
+            var points = new List<Vector3> { inside };
+            Vector3 last = inside;
+            float reached = 0f;
+            for (float s = 1f; s <= distance; s += 1f)
+            {
+                Vector3 probe = inside + dir * s;
+                if (!GroundBelow(new Vector3(probe.x, last.y, probe.z), out Vector3 ground) ||
+                    Mathf.Abs(ground.y - last.y) > 0.9f || TouchesScenery(ground, radius, height))
+                    break;
+                last = ground;
+                reached = s;
+                if (Mathf.RoundToInt(s) % 2 == 0)
+                    points.Add(ground);
+            }
+
+            if (reached < enough || reached <= toEdge + 2f)
+                return null;
+            if (points[points.Count - 1] != last)
+                points.Add(last);
+            points.Reverse();
+            return points;
+        }
+
+        // Reta no ar: entra 4 a 6 m acima do chão de dentro, livre de troncos e pedras (ignora o domo)
+        static List<Vector3> FlyPath(Vector3 inside, Vector3 dir, float distance)
+        {
+            Vector3 end = inside + Vector3.up * Random.Range(4f, 6f);
+            Vector3 start = end + dir * distance + Vector3.up * Random.Range(0f, 2f);
+            Vector3 offset = start - end;
+            int count = Physics.SphereCastNonAlloc(end, 0.6f, offset.normalized, s_Hits, offset.magnitude, ~0,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!s_Hits[i].collider.GetComponentInParent<ArenaDome>() && !s_Hits[i].collider.GetComponentInParent<Health>())
+                    return null;
+            }
+
+            return new List<Vector3> { start, end };
+        }
+
+        static readonly RaycastHit[] s_Hits = new RaycastHit[16];
+
+        // Chão abaixo do ponto (de 2,5 m acima até 6 m abaixo), sem contar personagens, inimigos e o domo
+        static bool GroundBelow(Vector3 at, out Vector3 ground)
+        {
+            ground = at;
+            int count = Physics.RaycastNonAlloc(at + Vector3.up * 2.5f, Vector3.down, s_Hits, 8.5f, ~0,
+                QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = s_Hits[i].collider;
+                if (s_Hits[i].distance >= best || other is CharacterController ||
+                    other.GetComponentInParent<Health>() || other.GetComponentInParent<ArenaDome>())
+                    continue;
+                best = s_Hits[i].distance;
+                ground = s_Hits[i].point;
+            }
+
+            return best < float.MaxValue;
+        }
+
+        // Raio e altura do corpo (do NavMeshAgent do prefab)
+        static void BodySize(EnemyDefinition definition, float scale, ref float radius, ref float height)
+        {
+            NavMeshAgent agent = definition && definition.Prefab ? definition.Prefab.GetComponent<NavMeshAgent>() : null;
+            if (!agent)
+                return;
+            float size = definition.Prefab.transform.localScale.x * scale;
+            radius = Mathf.Max(0.3f, agent.radius * size);
+            height = Mathf.Max(radius * 2f, agent.height * size);
         }
 
         void EndPending(EnemyDefinition definition)
@@ -402,9 +628,38 @@ namespace Icaro
         IEnumerator SpawnBoss()
         {
             Vector3 position = BossPoint ? BossPoint.position : PickSpawnPosition();
-            yield return CombatTiming.Wait(ShowSpawnWarning(position));
+            var leapData = BossDefinitionForRoom as BossDefinition;
+            bool leap = leapData && leapData.LeapEntrance && m_Dome;
+            GameObject boss;
+            if (leap)
+            {
+                // Entrada em salto: nasce em silêncio fora da arena, longe da vista; o BossAI ruge e salta até o meio
+                Vector3 center = m_Dome.Center;
+                if (NavMesh.SamplePosition(center, out NavMeshHit middle, 8f, NavMesh.AllAreas))
+                    center = middle.position;
+                boss = Spawn(BossDefinitionForRoom, HiddenEntrance(leapData.EntranceDistance), true, exact: true);
+                var ai = boss.GetComponent<BossAI>();
+                if (ai)
+                    ai.BeginLeapEntrance(center);
+            }
+            else
+            {
+                yield return CombatTiming.Wait(ShowSpawnWarning(position));
+                boss = Spawn(BossDefinitionForRoom, position, true);
+            }
 
-            GameObject boss = Spawn(BossDefinitionForRoom, position, true);
+            // A barra do chefe (RoomManager.Boss) só aparece quando ele chega à arena
+            if (leap)
+            {
+                var entering = boss ? boss.GetComponent<BossAI>() : null;
+                while (entering && entering.Entering)
+                    yield return null;
+                if (!boss)
+                {
+                    m_BossPending = false;
+                    yield break;
+                }
+            }
             m_BossPending = false;
             Boss = boss.GetComponent<Health>();
 
@@ -422,6 +677,64 @@ namespace Icaro
                     if (BossDefinitionForRoom is BossDefinition data && data.ReinforcementsDieWithBoss)
                         CutReinforcements();
                 };
+        }
+
+        // Ponto fora do domo, a 'distance' da borda, de preferência atrás do jogador e fora da tela; no chão (o mais
+        // baixo achado por raio, para não ficar em cima de copa ou tronco)
+        Vector3 HiddenEntrance(float distance)
+        {
+            Vector3 center = m_Dome.Center;
+            float radius = m_Dome.Radius + distance;
+            Camera camera = Camera.main;
+            Vector3 look = camera ? camera.transform.forward : Vector3.forward;
+            look.y = 0f;
+            float lookAngle = look.sqrMagnitude > 0.01f ? Mathf.Atan2(look.z, look.x) * Mathf.Rad2Deg : 0f;
+            Vector3 best = center + Vector3.back * radius;
+            float bestScore = float.MinValue;
+            for (int i = 0; i < 24; i++)
+            {
+                float angle = lookAngle + 180f + Random.Range(-100f, 100f);
+                var dir = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad));
+                Vector3 p = center + dir * radius;
+                if (!LowestGround(p, center.y, out Vector3 ground))
+                    continue;
+                float score = PlayerDistance(ground);
+                if (camera)
+                {
+                    Vector3 v = camera.WorldToViewportPoint(ground + Vector3.up * 5f);
+                    if (v.z > 0f && v.x > -0.1f && v.x < 1.1f && v.y > -0.1f && v.y < 1.1f)
+                        score -= 1000f;   // na tela
+                }
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = ground;
+                }
+            }
+
+            return best;
+        }
+
+        static bool LowestGround(Vector3 at, float near, out Vector3 ground)
+        {
+            ground = at;
+            ground.y = near;
+            int count = Physics.RaycastNonAlloc(new Vector3(at.x, near + 60f, at.z), Vector3.down, s_Hits, 120f, ~0,
+                QueryTriggerInteraction.Ignore);
+            float lowest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = s_Hits[i].collider;
+                if (other is CharacterController || other.GetComponentInParent<Health>() || other.GetComponentInParent<ArenaDome>())
+                    continue;
+                if (s_Hits[i].point.y < lowest)
+                {
+                    lowest = s_Hits[i].point.y;
+                    ground = s_Hits[i].point;
+                }
+            }
+
+            return lowest < float.MaxValue;
         }
 
         // Chefe derrotado: os reforços vivos morrem juntos (com a recompensa de um abate normal) e os que faltam
@@ -451,7 +764,17 @@ namespace Icaro
             HighSpawnPoint point = ReserveHighPoint(null);
             for (int attempt = 0; point && attempt < 3; attempt++)
             {
-                float duration = ShowSpawnWarning(point.transform.position);
+                // Nos biomas com entrada pela mata, a pedra do poleiro racha e a flor brota de dentro dela
+                bool sprout = WalkInActive;
+                float emerge = CombatTiming.Warning(Balance.PlantEmergeDuration);
+                float duration;
+                if (sprout)
+                {
+                    duration = CombatTiming.Warning(Balance.PlantEmergeWarning);
+                    GroundEmergeFx.Play(point.transform.position, 1f, duration, emerge, small: true);
+                }
+                else
+                    duration = ShowSpawnWarning(point.transform.position);
                 yield return CombatTiming.Wait(duration);
 
                 if (m_ReinforcementsCut)
@@ -461,6 +784,8 @@ namespace Icaro
                     EndPending(definition);
                     GameObject enemy = Spawn(definition, point.transform.position, false, highPoint: true);
                     m_Alive.Add(enemy);
+                    if (sprout)
+                        ArenaArrival.Emerge(enemy, emerge);
                     point.Occupant = enemy;
                     yield break;
                 }
@@ -579,6 +904,11 @@ namespace Icaro
                     m_Alive.Remove(enemy);
                     m_DieHandlers.Remove(enemy);
                     health.OnDie -= onDie;
+                    // Reforço do chefe num poleiro: o poleiro descansa antes de receber outro
+                    if (m_ReinforcementRespawn > 0f && HighSpawnPoints != null)
+                        foreach (HighSpawnPoint point in HighSpawnPoints)
+                            if (point && point.Occupant == enemy)
+                                point.ReadyAt = CombatTiming.Now + m_ReinforcementRespawn;
 
                     // Abate: tira do multiplicador a vida da ficha (com o fator de elite, sem a escala por sala)
                     float baseHealth = health.MaxHealth / Mathf.Max(0.01f, stats.HealthMultiplier);
@@ -732,7 +1062,8 @@ namespace Icaro
             for (int i = 0; i < count; i++)
             {
                 Collider other = s_Overlap[i];
-                if (!(other is TerrainCollider) && !other.GetComponentInParent<Health>())
+                if (!(other is TerrainCollider) && !other.GetComponentInParent<Health>() &&
+                    !other.GetComponentInParent<ArenaDome>())
                     return true;
             }
 

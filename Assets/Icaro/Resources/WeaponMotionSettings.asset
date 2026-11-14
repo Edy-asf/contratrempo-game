@@ -19,4 +19,31 @@ MonoBehaviour:
   LiftSettle: 0.515
   RaiseTime: 0.501
   BobAmount: 3.03
+  BobRoll: 2.1
   SwayPerDegree: 3
+  SwayMax: {x: 28, y: 18}
+  Overscan: 0.15
+  SwayRoll: 0.15
+  SwaySmoothing: 10
+  SprintScale: 1.1
+  SprintDrop: 0.08
+  SprintRoll: 7
+  SprintBobMultiplier: 2.8
+  SprintBlendSpeed: 8
+  GuardScale: 1.06
+  GuardDrop: 0.12
+  GuardRoll: 14
+  GuardTime: 0.35
+  SlideScale: 1
+  SlideDrop: 0
+  SlideRoll: 0
+  SlideShake: 1.2
+  SlideBlendSpeed: 12
+  JumpKick: 0.9
+  AirLift: 0.07
+  LandDip: 0.06
+  LandDipMax: 0.9
+  JumpSpring: 120
+  JumpDamping: 14
+  FireRaiseSpeed: 14
+  FireSprintHold: 0.3

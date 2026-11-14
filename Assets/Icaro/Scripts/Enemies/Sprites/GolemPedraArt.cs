@@ -31,6 +31,7 @@ namespace Icaro
         static readonly Px[] k_Moss = R(0x1a3422, 0x2c5832, 0x48823e, 0x7aac54);
         static readonly Px[] k_Cyan = R(0x0e3c4a, 0x18788c, 0x3cc4d2, 0x96f0f4, 0xecffff);
         static readonly Px k_Lichen = Px.Hex(0xa8ac78);
+        static readonly Px[] k_Soil = R(0x140d09, 0x2a1b11, 0x45301d, 0x634528, 0x856036);
         static readonly Px k_SocketColor = Px.Hex(0x0e1018);
 
         // Peças de detalhe (depois das pedras)
@@ -47,11 +48,16 @@ namespace Icaro
             new EnemyClipSpec("Attack2", 3, 10f, false),
             new EnemyClipSpec("Hit", 2, 10f, false),
             new EnemyClipSpec("Death", 6, 8f, false),
+            // Saindo do chão (spawn): preso à duração (GroundEmerge), o primeiro quadro só com os punhos furando a terra
+            new EnemyClipSpec("Emerge", 12, 5f, false),
         };
 
         struct Pose
         {
             public float Up, Slam, Step, Glow, Fire, Bob, Lean, Crumble, Wave;
+
+            // Saindo do chão: quanto está enterrado (px) e o monte de terra em volta (0 a 1)
+            public float Sink, Mound;
         }
 
         // Uma peça montada: caixa ou tubo, com o tom, o musgo e as rachaduras (pedras)
@@ -111,9 +117,53 @@ namespace Icaro
                     p.Crumble = Ease(t);
                     p.Glow = 0.4f * (1f - t);
                     break;
+                case "Emerge":
+                    EmergePose(ref p, f);
+                    break;
             }
 
             return p;
+        }
+
+        // Desenterrando (12 quadros): os punhos furam a terra, os braços descem e empurram o chão enquanto a corcova e a
+        // cabeça saem, inclinado para a frente; ele se ergue com a terra caindo, fica de pé e o núcleo acende
+        static void EmergePose(ref Pose p, int f)
+        {
+            float t = f / 11f;
+            p.Mound = 1f;
+            p.Glow = 0.12f;
+            if (t < 0.3f)
+            {
+                float u = t / 0.3f;
+                p.Sink = Lerp(66f, 42f, Ease(u));
+                p.Up = 1f;
+                p.Lean = 10f;
+            }
+            else if (t < 0.55f)
+            {
+                float u = (t - 0.3f) / 0.25f;
+                p.Sink = Lerp(42f, 22f, u);
+                p.Up = 1f - Ease(u);
+                p.Slam = 0.6f * u;
+                p.Lean = Lerp(10f, 26f, u);
+                p.Glow = 0.18f;
+            }
+            else if (t < 0.85f)
+            {
+                float u = (t - 0.55f) / 0.3f;
+                p.Sink = Lerp(22f, 0f, Ease(u));
+                p.Slam = 0.6f * (1f - u);
+                p.Lean = Lerp(26f, 0f, Ease(u));
+                p.Glow = 0.2f + 0.15f * u;
+                p.Mound = 1f - 0.55f * u;
+            }
+            else
+            {
+                float u = (t - 0.85f) / 0.15f;
+                p.Bob = 1f - u;
+                p.Glow = f == 10 ? 1f : 0.45f;
+                p.Mound = 0.45f * (1f - u);
+            }
         }
 
         protected override void Draw(EnemyView view, string clip, float t, int frame)
@@ -139,6 +189,8 @@ namespace Icaro
             }
 
             Shade(v, p);
+            if (p.Mound > 0f)
+                Mound(p.Mound);
             Canvas.Outline(EnemyRamps.Outline);
 
             if (p.Fire > 0f)
@@ -247,6 +299,19 @@ namespace Icaro
             if (p.Crumble > 0f)
                 ApplyCrumble(p.Crumble);
             Rotate(p.Lean + 6f, ref coreY, ref coreZ);
+
+            // Enterrado: tudo desce (o que fica abaixo do chão não é pintado, Shade)
+            if (p.Sink > 0f)
+            {
+                foreach (Part part in m_Parts)
+                {
+                    part.Y -= p.Sink;
+                    if (part.Tube)
+                        part.Y1 -= p.Sink;
+                }
+
+                coreY -= p.Sink;
+            }
         }
 
         // Pedra (caixa chanfrada): centro, meias medidas, giro (graus), tom base, musgo (0 a 1) e rachaduras
@@ -433,6 +498,14 @@ namespace Icaro
                     int id = v.IdAt(x, y);
                     if (id == 0)
                         continue;
+                    if (p.Sink > 0f)
+                    {
+                        // abaixo do chão: o raio do pixel já entrou na terra antes de achar a peça
+                        v.WorldAt(x, y, out _, out float wy, out _);
+                        if (wy < 0.4f)
+                            continue;
+                    }
+
                     float light = v.LightAt(x, y);
                     Px col;
                     bool glow = false;
@@ -484,7 +557,7 @@ namespace Icaro
                 {
                     int i = y * Width + x;
                     int id = v.IdAt(x, y);
-                    if (id == 0 || id >= k_Socket)
+                    if (id == 0 || id >= k_Socket || c.Get(x, y).A == 0 || c.Get(x, y + 1).A == 0)
                         continue;
                     if (crack[i] && !crack[i - Width] && v.IdAt(x, y - 1) == id && Hash(x, y, id, 11) < 0.55f)
                         c.Set(x, y - 1, k_Stone[Math.Min(6, m_Tone[id] + 2)]);
@@ -567,6 +640,57 @@ namespace Icaro
                 int X = (int)(sx + Math.Cos(a) * ring), Y = (int)(sy + Math.Sin(a) * ring);
                 c.Set(X, Y, k_Cyan[3]);
                 mask.Set(X, Y, PixelRamps.White);
+            }
+        }
+
+        // Saindo do chão: buraco escuro atrás do corpo e um anel de terra revirada em volta (alto dos lados, baixo no
+        // meio, onde o corpo sai), com a beira de cima clara, torrões, pedrinhas e musgo; a frente do anel cobre o
+        // corte do corpo na linha do chão
+        void Mound(float amount)
+        {
+            PixelCanvas c = Canvas;
+            float gx = CellPivotX, gy = CellPivotY;
+            const float rx = 37f;
+            float h = 15f * amount;
+            float sry = rx * (float)Math.Sin(k_Pitch * Math.PI / 180.0);
+
+            for (int y = (int)(gy - sry); y <= (int)(gy + sry); y++)
+            for (int x = (int)(gx - rx * 0.55f); x <= (int)(gx + rx * 0.55f); x++)
+            {
+                float ex = (x + 0.5f - gx) / (rx * 0.52f), ey = (y + 0.5f - gy) / (sry * 0.55f);
+                if (ex * ex + ey * ey <= 1f && c.Get(x, y).A == 0)
+                    c.Set(x, y, (x + y) % 2 == 0 ? k_Soil[0] : k_Soil[1]);
+            }
+
+            for (int x = (int)(gx - rx); x <= (int)(gx + rx); x++)
+            {
+                float dx = (x + 0.5f - gx) / rx;
+                if (Math.Abs(dx) > 1f)
+                    continue;
+                float ringT = (Math.Abs(dx) - 0.62f) / 0.3f;
+                float ring = (float)Math.Exp(-ringT * ringT);
+                float edge = (float)Math.Sqrt(1f - dx * dx);
+                float lump = 1f + 0.35f * (Hash(x / 3, 1, 0, 21) - 0.5f);
+                float backTop = gy - sry * edge * 0.9f - h * ring * 0.8f * lump;
+                float frontTop = gy + sry * edge * 0.4f - h * ring * lump;
+                float bottom = gy + sry * edge + 1f;
+                for (int y = (int)Math.Floor(backTop); y <= (int)bottom; y++)
+                {
+                    bool front = y >= frontTop;
+                    if (!front && (y > gy || c.Get(x, y).A != 0))
+                        continue;
+                    float top = front ? frontTop : backTop;
+                    float depth = y - top;
+                    Px col = depth < 1f ? k_Soil[4] : depth < 2.5f ? k_Soil[3] : y > bottom - 1.5f ? k_Soil[1] : k_Soil[2];
+                    float n = Hash(x, y, 3, 22);
+                    if (depth >= 1f && n < 0.07f)
+                        col = k_Stone[n < 0.03f ? 4 : 3];
+                    else if (depth < 2.5f && n > 0.95f)
+                        col = k_Moss[2];
+                    else if (depth >= 2.5f && n > 0.88f)
+                        col = k_Soil[1];
+                    c.Set(x, y, col);
+                }
             }
         }
 

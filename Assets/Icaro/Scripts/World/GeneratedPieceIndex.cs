@@ -9,5 +9,6 @@ namespace Icaro
     {
         public string Scope;
         public List<string> Keys = new List<string>();
+        public string Generation;   // marca da geração: o retrato dos objetos gerados (UserSettings) só vale para ela
     }
 }

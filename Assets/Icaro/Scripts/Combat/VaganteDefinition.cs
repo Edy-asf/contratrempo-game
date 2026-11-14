@@ -7,6 +7,22 @@ namespace Icaro
     [CreateAssetMenu(menuName = "Ícaro/Inimigo Vagante", fileName = "Inimigo_Vagante")]
     public class VaganteDefinition : EnemyDefinition
     {
+        [Header("Entrada")]
+        [Tooltip("Nos biomas com entrada pela mata, surge do chão se desenterrando (rachaduras, depois sai) em vez de " +
+                 "chegar andando (pedido do usuário em 2026-11-14: chegar andando de fora do mapa não funcionava para ele)")]
+        public bool EmergeFromGround = true;
+
+        [Tooltip("Aviso no chão antes de sair (s a 1,0x; encurta com o multiplicador até 60%)")]
+        [Min(0.1f)] public float EmergeWarning = 0.8f;
+
+        [Tooltip("Tempo se desenterrando (s a 1,0x; o clipe Emerge do sprite acompanha)")]
+        [Min(0.1f)] public float EmergeDuration = 1.8f;
+
+        public override bool EmergesFromGround => EmergeFromGround;
+        public override float EmergeWarningTime => EmergeWarning;
+        public override float EmergeTime => EmergeDuration;
+        public override bool EmergeSmall => true;
+
         [Header("Movimento")]
         [Tooltip("Velocidade de caminhada a 1,0x (m/s)")]
         public float MoveSpeed = 3.5f;

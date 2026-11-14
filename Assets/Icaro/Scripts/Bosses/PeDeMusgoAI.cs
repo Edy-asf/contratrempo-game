@@ -94,10 +94,42 @@ namespace Icaro
         protected override void OnPhaseChanged(int phase)
         {
             Squash(-0.4f);
+            if (m_Def && m_Def.QuietFight)
+                return;   // sem faixas no meio do visor (pedido do usuário em 2026-11-14)
             if (phase == 2)
                 VisorBanner.Show("O Pé-de-Musgo ruge", "Os cogumelos do ombro brilham", BannerTone.Danger);
             else
                 VisorBanner.Show("A caçada começa", "Ele some na névoa", BannerTone.Danger);
+        }
+
+        // ---------- entrada ----------
+
+        // Rugido de longe, fora da vista: alto (ouvido da arena inteira) e com a tela tremendo
+        protected override void OnEntranceRoar()
+        {
+            m_Def ??= Definition as PeDeMusgoDefinition;
+            Clip("Rugido_Golpe");
+            Squash(-0.4f);
+            EnemySounds.Play(EnemySounds.MossRoar, transform.position + Vector3.up * 8f, 1f, 0.92f, 0.02f, 200f);
+        }
+
+        protected override void OnEntranceJump()
+        {
+            Clip("Salto_Ar");
+            EnemySounds.Play(EnemySounds.MossGrowl, transform.position + Vector3.up * 4f, 1f, 0.9f, 0.04f, 120f);
+        }
+
+        // Cai no meio da arena como o salto esmagador (dano na área e onda de terra) e já arma o próximo ataque
+        protected override void OnEntranceLanded(Vector3 point)
+        {
+            if (!m_Def)
+                return;
+            GroundTelegraph.Show(Kit, point, m_Def.SlamRadius, 0.1f, m_Def.AttackColor);
+            Land(point, m_Def.SlamRadius, Dmg(m_Def.SlamDamage));
+            Wave(new Vector3(point.x, GroundTelegraph.GroundPoint(point).y, point.z), m_Def.ShockwaveSpeed,
+                Dmg(m_Def.ShockwaveDamage));
+            CameraShake.AddTrauma(0.5f);
+            Clip("Salto_Queda", 0.4f);
         }
 
         protected override IEnumerator NextAttack()
@@ -416,7 +448,8 @@ namespace Icaro
             Lean(10f);
             Squash(0.4f);
             EnemySounds.Play(EnemySounds.MossStun, transform.position + Vector3.up * 8f, 1f, 1f, 0.05f, 14f);
-            VisorBanner.Show("Atordoado", "Os cogumelos estouraram", BannerTone.Success);
+            if (!m_Def.QuietFight)
+                VisorBanner.Show("Atordoado", "Os cogumelos estouraram", BannerTone.Success);
             yield return CombatTiming.Wait(m_Def.StunTime);
             Lean(0f);
         }

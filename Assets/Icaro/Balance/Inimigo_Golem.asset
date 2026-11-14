@@ -24,10 +24,13 @@ MonoBehaviour:
   Damage: 45
   AttackCooldown: 5
   ProjectileSpeed: 0
+  FaceTurnSpeed: 360
+  FaceAngle: 12
   MovementMultiplierCap: 0
   MaxHitFraction: 1
   TimeReduction: 0
   CronitaValue: 9
+  EmergeFromGround: 1
   LaserRange: 45
   AimDuration: 2
   LockDuration: 0.4

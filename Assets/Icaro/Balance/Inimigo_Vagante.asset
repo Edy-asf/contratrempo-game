@@ -24,10 +24,15 @@ MonoBehaviour:
   Damage: 6
   AttackCooldown: 2.5
   ProjectileSpeed: 24
+  FaceTurnSpeed: 360
+  FaceAngle: 12
   MovementMultiplierCap: 0
   MaxHitFraction: 0
   TimeReduction: 0
   CronitaValue: 4
+  EmergeFromGround: 1
+  EmergeWarning: 0.8
+  EmergeDuration: 1.8
   MoveSpeed: 3.5
   WanderMinDistance: 8
   WanderMaxDistance: 15

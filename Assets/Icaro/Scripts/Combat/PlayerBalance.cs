@@ -24,6 +24,7 @@ namespace Icaro
             {
                 controller.CapsuleHeightStanding = Balance.PlayerHeight;
                 controller.CameraHeightRatio = Mathf.Clamp01(Balance.PlayerEyeHeight / Balance.PlayerHeight);
+                controller.JumpForce = Balance.PlayerJumpForce;
             }
 
             var stats = GetComponent<PlayerStats>();
@@ -35,6 +36,7 @@ namespace Icaro
                 stats.CritMultiplier = Balance.PlayerCritMultiplier;
                 stats.BaseDamageMultiplier = Balance.PlayerDamageMultiplier;
                 stats.BaseRegen = Balance.PlayerBaseRegen;
+                stats.SetBaseSpeedMultiplier(Balance.PlayerSpeedMultiplier);
                 if (Balance.Items)
                     stats.Catalog = Balance.Items;
             }

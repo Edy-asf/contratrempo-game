@@ -110,13 +110,14 @@ namespace Icaro
             m_Guarding = on;
             if (on)
             {
-                WeaponSpriteHUD.Lower(this);
+                // guarda baixa: a arma desce um pouco, sem sumir da tela (pedido do usuário em 2026-11-14)
+                WeaponSpriteHUD.Guard(this);
                 return;
             }
 
-            WeaponSpriteHUD.Raise(this);
+            WeaponSpriteHUD.Unguard(this);
             // O tiro volta só com a arma de pé
-            m_BlockUntil = silent ? 0f : Time.unscaledTime + WeaponMotionSettings.Current.LiftTime;
+            m_BlockUntil = silent ? 0f : Time.unscaledTime + WeaponMotionSettings.Current.GuardTime;
         }
 
         // A arma ativa "acabou de atirar": o TryShoot do Microgame espera DelayBetweenShots e não dispara

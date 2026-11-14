@@ -40,6 +40,22 @@ namespace Icaro
         public static Sprite[] Blast(float radius) =>
             Get("Blast_" + radius.ToString("0.0"), () => EnemyFxArt.Blast(radius), EnemyFxArt.GroundPixelsPerMeter);
 
+        public static Sprite[] GroundBlast(float radius) =>
+            Get("GroundBlast_" + radius.ToString("0.0"), () => EnemyFxArt.BlastGround(radius),
+                EnemyFxArt.GroundPixelsPerMeter);
+
+        public static Sprite[] Billow(int variant) =>
+            Get("Billow_" + variant, () => EnemyFxArt.Billow(variant), EnemyFxArt.PixelsPerMeter);
+
+        public static Sprite[] CrackGround(float radius) =>
+            Get("Crack_" + radius.ToString("0.0"), () => EnemyFxArt.CrackGround(radius), EnemyFxArt.GroundPixelsPerMeter);
+
+        public static Sprite[] Dust(int variant) =>
+            Get("Dust_" + variant, () => EnemyFxArt.Dust(variant), EnemyFxArt.PixelsPerMeter);
+
+        public static Sprite[] Debris() =>
+            Get("Debris", EnemyFxArt.Debris, EnemyFxArt.PixelsPerMeter);
+
         static Sprite[] Get(string key, Func<PixelCanvas[]> draw, float pixelsPerMeter)
         {
             if (s_Cache.TryGetValue(key, out Sprite[] cached) && cached[0])

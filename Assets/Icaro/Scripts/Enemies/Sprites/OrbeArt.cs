@@ -37,11 +37,16 @@ namespace Icaro
             new EnemyClipSpec("Attack", 7, 11f, false),
             new EnemyClipSpec("Hit", 2, 10f, false),
             new EnemyClipSpec("Death", 4, 6f, false),
+            // Saindo do chão (spawn, pedido do usuário em 2026-11-14): preso à duração pela ArenaArrival
+            new EnemyClipSpec("Emerge", 10, 6f, false),
         };
 
         struct Pose
         {
             public float Phase, Crouch, Lift, Step, Glow, Open, Crack, Dead, Slam;
+
+            // Saindo do chão: quanto está enterrado (px), as patas ainda fechadas (0 a 1) e o monte de terra
+            public float Sink, Fold, Mound;
         }
 
         static Pose PoseFor(string clip, int f)
@@ -87,6 +92,9 @@ namespace Icaro
                     p.Phase = f * 0.1f;
                     p.Crouch = f == 0 ? 2f : 0f;
                     break;
+                case "Emerge":
+                    EmergePose(ref p, f);
+                    break;
                 case "Death":
                     p.Crack = f == 0 ? 0.4f : 1f;
                     p.Crouch = f == 0 ? 2f : f == 1 ? 3f : 0f;
@@ -97,6 +105,46 @@ namespace Icaro
             return p;
         }
 
+        // Desenterrando (10 quadros): o alto do orbe fura a terra aceso e girando, sobe até a metade com as patas
+        // ainda fechadas embaixo, as patas se abrem e cravam na beira do buraco, ele empurra o corpo para fora agachado,
+        // dá um pulinho e assenta
+        static void EmergePose(ref Pose p, int f)
+        {
+            float t = f / 9f;
+            p.Phase = t * 2f;
+            p.Mound = 1f;
+            if (t < 0.34f)
+            {
+                float u = t / 0.34f;
+                p.Sink = Lerp(36f, 20f, Ease(u));
+                p.Fold = 1f;
+                p.Glow = 0.9f;
+            }
+            else if (t < 0.67f)
+            {
+                float u = (t - 0.34f) / 0.33f;
+                p.Sink = Lerp(20f, 3f, u);
+                p.Fold = 1f - Ease(u);
+                p.Crouch = 2f * u;
+                p.Glow = Lerp(0.9f, 0.6f, u);
+                p.Open = 0.5f;
+            }
+            else if (t < 0.9f)
+            {
+                float u = (t - 0.67f) / 0.23f;
+                p.Crouch = u < 0.5f ? 4f : 0f;
+                p.Lift = u < 0.5f ? 0f : 5f;
+                p.Glow = 0.55f;
+                p.Mound = 1f - 0.5f * u;
+            }
+            else
+            {
+                p.Crouch = 1.5f;
+                p.Glow = 0.25f;
+                p.Mound = 0.4f;
+            }
+        }
+
         protected override void Draw(EnemyView view, string clip, float t, int frame)
         {
             Pose p = PoseFor(clip, frame);
@@ -105,7 +153,7 @@ namespace Icaro
             var v = new SpriteVolume(Width, Height, CellPivotX, CellPivotY, yaw, k_Pitch);
 
             // Altura das juntas, raio e centro do orbe (em pixels; y para cima)
-            float joint = 17f + p.Lift - p.Crouch - p.Dead * 7f;
+            float joint = 17f + p.Lift - p.Crouch - p.Dead * 7f - p.Sink;
             float r = 14f + p.Glow * 0.6f;
             float oy = joint + 3f + p.Open * 1.5f;
             v.Sphere(1, 0f, oy, 0f, r);
@@ -122,6 +170,14 @@ namespace Icaro
                 float kneeR = 21f * spread, kneeH = joint + 3f + (p.Lift > 4f ? 2f : 0f) - offs * 0.5f;
                 float footR = 22f * spread, footH = 1f + p.Lift * 0.8f + Math.Max(0f, offs) * 0.8f;
                 float stride = offs * 1.5f;
+                if (p.Fold > 0f)
+                {
+                    // patas ainda fechadas, coladas embaixo do orbe, saindo junto com ele
+                    kneeR = Lerp(kneeR, hipR + 2f, p.Fold);
+                    kneeH = Lerp(kneeH, hipH - 4f, p.Fold);
+                    footR = Lerp(footR, hipR - 3f, p.Fold);
+                    footH = Lerp(footH, hipH - 12f, p.Fold);
+                }
                 if (p.Dead > 0.6f)
                 {
                     kneeR = hipR + 6f;
@@ -160,6 +216,14 @@ namespace Icaro
                     int id = v.IdAt(x, y);
                     if (id == 0)
                         continue;
+                    if (p.Sink > 0f || p.Fold > 0f)
+                    {
+                        // abaixo do chão: o raio do pixel já entrou na terra antes de achar a peça
+                        v.WorldAt(x, y, out _, out float wy, out _);
+                        if (wy < 0.4f)
+                            continue;
+                    }
+
                     float light = v.LightAt(x, y);
                     float X = x + 0.5f, Y = y + 0.5f;
                     Px col;
@@ -211,6 +275,8 @@ namespace Icaro
                 }
             }
 
+            if (p.Mound > 0f)
+                DirtMound(24f, k_Pitch, p.Mound, SoilRamp, k_Shell[2], Px.Hex(0x48823e));
             c.Outline(EnemyRamps.Outline);
 
             // Aura de pixels em volta do orbe no aviso (sem contorno)

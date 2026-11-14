@@ -196,5 +196,76 @@ namespace Icaro
         protected static float Lerp(float a, float b, float t) => a + (b - a) * t;
         protected static float Ease(float t) => t * t * (3f - 2f * t);
         protected static float Clamp01(float t) => t < 0f ? 0f : t > 1f ? 1f : t;
+
+        // Saindo do chão (clipe "Emerge"): buraco escuro atrás do corpo e um anel de terra revirada em volta do pivô
+        // (alto dos lados, baixo no meio, por onde o corpo sai), com a beira de cima clara, torrões, pedrinhas e musgo;
+        // a frente do anel cobre o corte do corpo na linha do chão. rx: meia largura em pixels; pitch: graus da câmera.
+        // Mesmo desenho do monte do Golem (GolemPedraArt).
+        protected void DirtMound(float rx, float pitch, float amount, Px[] soil, Px stone, Px moss)
+        {
+            if (amount <= 0f)
+                return;
+            PixelCanvas c = Canvas;
+            float gx = CellPivotX, gy = CellPivotY;
+            float h = rx * 0.4f * amount;
+            float sry = rx * (float)Math.Sin(pitch * Math.PI / 180.0);
+
+            for (int y = (int)(gy - sry); y <= (int)(gy + sry); y++)
+            for (int x = (int)(gx - rx * 0.55f); x <= (int)(gx + rx * 0.55f); x++)
+            {
+                float ex = (x + 0.5f - gx) / (rx * 0.52f), ey = (y + 0.5f - gy) / (sry * 0.55f);
+                if (ex * ex + ey * ey <= 1f && c.Get(x, y).A == 0)
+                    c.Set(x, y, (x + y) % 2 == 0 ? soil[0] : soil[1]);
+            }
+
+            for (int x = (int)(gx - rx); x <= (int)(gx + rx); x++)
+            {
+                float dx = (x + 0.5f - gx) / rx;
+                if (Math.Abs(dx) > 1f)
+                    continue;
+                float ringT = (Math.Abs(dx) - 0.62f) / 0.3f;
+                float ring = (float)Math.Exp(-ringT * ringT);
+                float edge = (float)Math.Sqrt(1f - dx * dx);
+                float lump = 1f + 0.35f * (MoundHash(x / 3, 1, 0, 21) - 0.5f);
+                float backTop = gy - sry * edge * 0.9f - h * ring * 0.8f * lump;
+                float frontTop = gy + sry * edge * 0.4f - h * ring * lump;
+                float bottom = gy + sry * edge + 1f;
+                for (int y = (int)Math.Floor(backTop); y <= (int)bottom; y++)
+                {
+                    bool front = y >= frontTop;
+                    if (!front && (y > gy || c.Get(x, y).A != 0))
+                        continue;
+                    float top = front ? frontTop : backTop;
+                    float depth = y - top;
+                    Px col = depth < 1f ? soil[4] : depth < 2.5f ? soil[3] : y > bottom - 1.5f ? soil[1] : soil[2];
+                    float n = MoundHash(x, y, 3, 22);
+                    if (depth >= 1f && n < 0.06f)
+                        col = stone;
+                    else if (depth < 2.5f && n > 0.95f)
+                        col = moss;
+                    else if (depth >= 2.5f && n > 0.88f)
+                        col = soil[1];
+                    c.Set(x, y, col);
+                }
+            }
+        }
+
+        // Terra das saídas do chão (mesma rampa do monte do Golem)
+        protected static readonly Px[] SoilRamp =
+        {
+            Px.Hex(0x140d09), Px.Hex(0x2a1b11), Px.Hex(0x45301d), Px.Hex(0x634528), Px.Hex(0x856036),
+        };
+
+        static float MoundHash(int a, int b, int c, int salt)
+        {
+            unchecked
+            {
+                uint h = (uint)(a * 73856093) ^ (uint)(b * 19349663) ^ (uint)(c * 83492791) ^ (uint)(salt * 2654435761u);
+                h ^= h >> 13;
+                h *= 0x5bd1e995;
+                h ^= h >> 15;
+                return (h & 0xffffff) / 16777216f;
+            }
+        }
     }
 }

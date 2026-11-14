@@ -652,7 +652,7 @@ namespace Icaro.EditorTools
                      })
             {
                 Vector3 p = ReinoAt(t) - ReinoRight * left;
-                PicosMountainKit.Mountain(s_MountainFar, kind, new Vector3(p.x, top, p.z), size, s_Random, 1);
+                LooseMountain(kind, new Vector3(p.x, top, p.z), size, s_Random, 1);
                 Clear(p, size + 20f);
             }
         }
@@ -893,7 +893,7 @@ namespace Icaro.EditorTools
             string kit = PicosGothicKit.VillagesFolder;
 
             // Pico: um pilar de topo plano até as nuvens e três colunas mais baixas encostadas (fora das duas pontes)
-            PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+            RockPillar(new PicosMountainKit.PillarSpec
             {
                 Top = v.Center + Vector3.down * 0.5f, TopRadius = v.Radius + 4f, BaseRadius = (v.Radius + 4f) * 1.45f, Taper = 3f,
                 Cap = PicosMountainKit.Cap.Flat, Sides = 40, RingStep = 3f, Corners = 7, Flutes = 5, FluteDepth = 0.05f,
@@ -903,7 +903,7 @@ namespace Icaro.EditorTools
             foreach ((float deg, float drop, float radius) in new[] { (100f, 9f, 15f), (200f, 17f, 19f), (285f, 7f, 12f) })
             {
                 Vector3 dir = Quaternion.Euler(0f, deg, 0f) * toGate;
-                PicosMountainKit.Pillar(s_MountainNear, new PicosMountainKit.PillarSpec
+                RockPillar(new PicosMountainKit.PillarSpec
                 {
                     Top = v.Center + dir * (v.Radius + 1f) + Vector3.down * drop, TopRadius = radius, BaseRadius = radius * 1.5f,
                     Taper = 3f, Cap = PicosMountainKit.Cap.Crag, CapHeight = R(2f, 4f), Sides = 28, RingStep = 3f, Corners = 6,

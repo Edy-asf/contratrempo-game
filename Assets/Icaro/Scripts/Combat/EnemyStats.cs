@@ -12,6 +12,15 @@ namespace Icaro
     {
         public EnemyDefinition Definition;
 
+        // Inimigos ligados na cena (o bestiário confere quais o jogador está vendo, ProfileTracker)
+        static readonly System.Collections.Generic.List<EnemyStats> s_Active =
+            new System.Collections.Generic.List<EnemyStats>();
+
+        public static System.Collections.Generic.IReadOnlyList<EnemyStats> Active => s_Active;
+
+        void OnEnable() => s_Active.Add(this);
+        void OnDisable() => s_Active.Remove(this);
+
         public float HealthMultiplier { get; private set; } = 1f;
         public float DamageMultiplier { get; private set; } = 1f;
 
@@ -62,6 +71,10 @@ namespace Icaro
             WaterMultiplier = WaterMap.Instance ? WaterMap.SpeedAt(transform.position) : 1f;
         }
 
+        static void NoTarget()
+        {
+        }
+
         void Awake()
         {
             // Todo inimigo publica o dano que recebe no evento central
@@ -76,6 +89,11 @@ namespace Icaro
                 controller.SelfDestructYHeight = Mathf.Min(controller.SelfDestructYHeight, transform.position.y - 40f);
                 // Inimigos não deixam cura (o Ícaro regenera sozinho, CombatBalance.PlayerBaseRegen)
                 controller.DropRate = 0f;
+                // O EnemyController chama onDetectedTarget/onLostTarget sem conferir se há quem escute; as IAs só se
+                // inscrevem no Start, que não roda enquanto a IA está desligada (inimigo chegando pela mata,
+                // ArenaArrival): ver o jogador nesse meio tempo dava NullReferenceException
+                controller.onDetectedTarget += NoTarget;
+                controller.onLostTarget += NoTarget;
             }
         }
 
