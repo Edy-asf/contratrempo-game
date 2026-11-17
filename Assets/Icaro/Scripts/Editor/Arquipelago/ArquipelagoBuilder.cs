@@ -306,6 +306,10 @@ namespace Icaro.EditorTools
             BuildRoutes(routes, rocks, world, ref crossing);
             var colossal = new RuinMesh(1616);
             s_TempleStairs = new RuinMesh(1618);
+            s_BridgeInlay = new RuinMesh(1620);
+            s_BridgeWear = new RuinMesh(1621);
+            s_BridgeBarriers = new GameObject("Ponte_Barreiras").transform;
+            s_BridgeBarriers.SetParent(world, false);
             BuildColossalBridge(colossal, world, ref crossing);
             // As fases novas, cada uma numa malha própria (sorteios próprios)
             var bairro = new RuinMesh(2020);
@@ -354,7 +358,12 @@ namespace Icaro.EditorTools
             CreateRuin("Cemiterio", cemetery, s_Materials.StoneTones, world, true, mossMask: CemeteryMoss);
             CreateRuin("PonteColossal", colossal, s_Materials.StoneTones, world, true, mossMask: BridgeMoss);
             CreateRuin("PonteColossal_Escadas", s_TempleStairs, s_Materials.StoneTones, world, true, mossSlope: 2f);
+            CreateRuin("PonteColossal_Desenho", s_BridgeInlay, s_Materials.StoneTones, world, false, mossSlope: 2f);
+            CreateRuin("PonteColossal_Desgaste", s_BridgeWear, s_Materials.StoneTones, world, true, mossSlope: 2f);
             s_TempleStairs = null;
+            s_BridgeInlay = null;
+            s_BridgeWear = null;
+            s_BridgeBarriers = null;
             CreateRuin("Gigantes", giants, s_Materials.StoneDarkTones, world, false);
             CreateRuin("Destrocos_Aneis", piles, s_Materials.StoneTones, world, false, mossMask: RubbleMoss);
             CreateRuin("Ruinas_Mar", seaRuins, s_Materials.StoneTones, world, false);
@@ -2472,14 +2481,15 @@ namespace Icaro.EditorTools
                 float crown = deck - 4f;
                 foreach (float s in new[] { -1f, 1f })
                     ArquipelagoRuinKit.RichRing(mesh, new Vector3(x0 + s * (half - 2f), crown - radius, z + span * 0.5f),
-                        Vector3.right, Vector3.forward, radius, 2.6f, 4f, 0f, 180f, random, false, false, 0f, 3);
+                        Vector3.left, Vector3.forward, radius, 2.6f, 4f, 0f, 180f, random, false, false, 0f, 3);
             }
 
             // Parapeito de balaústres nas duas bordas e pedestais por fora com guardiões e obeliscos alternados
+            var wear = new System.Random(1632);
             foreach (float s in new[] { -1f, 1f })
-                Balustrade(mesh, x0 + s * (half - 0.5f), deck,
+                BridgeBalustrade(mesh, x0 + s * (half - 0.5f), deck,
                     CemeteryCenter.z + Mathf.Sqrt((ringEdge - 0.5f) * (ringEdge - 0.5f) - (half - 0.5f) * (half - 0.5f)),
-                    z2 - 1f);
+                    z2 - 1f, wear, -s);
 
             int statue = 0;
             for (float z = z0 + 30f; z < z2 - 10f; z += 30f, statue++)
@@ -2497,26 +2507,10 @@ namespace Icaro.EditorTools
                     BridgeBrazier(mesh, parent, foot + Vector3.up * 0.5f, statue * 2 + (s > 0 ? 1 : 0), random);
             }
 
-            // Runas gravadas no chão: duas faixas ao longo do caminho e círculos a cada 40 m
-            for (float z = z0 + 6f; z < z2 - 2f; z += 4f)
-            {
-                foreach (float s in new[] { -1f, 1f })
-                    BlockMesh.Box(mesh.Dark, new Vector3(x0 + s * 7f, deck + 0.01f, z + 1.5f), new Vector3(0.6f, 0.04f, 3f),
-                        Quaternion.identity);
-            }
-
-            for (float z = z0 + 30f; z < z2 - 15f; z += 40f)
-            foreach (float radius in new[] { 9f, 5.5f })
-            {
-                const int pieces = 28;
-                for (int i = 0; i < pieces; i++)
-                {
-                    float a = (i + 0.5f) / pieces * Mathf.PI * 2f;
-                    var p = new Vector3(x0 + Mathf.Cos(a) * radius, deck + 0.01f, z + Mathf.Sin(a) * radius);
-                    BlockMesh.Box(mesh.Dark, p, new Vector3(0.5f, 0.04f, radius * Mathf.PI * 2f / pieces + 0.05f),
-                        Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f));
-                }
-            }
+            // Chão gravado, estrutura e desgaste (ArquipelagoBridgeDetail, sorteios próprios)
+            BridgeFloor(x0, z0, z2, deck);
+            BridgeStructure(mesh, x0, z0, z2, deck);
+            BridgeWear(x0, z0, z2, deck);
 
             // Fim da ponte: lance até o patamar do meio, lance até o patamar da base do templo (sobre blocos até o mar)
             float run1 = StairRun(deck, StairMid), run2 = StairRun(StairMid, k_TempleBase);
@@ -2537,26 +2531,17 @@ namespace Icaro.EditorTools
             PortalStairs(mesh, new Vector3(x0, k_TempleBase, zs3), StairMid, k_TempleBase, 26f);
             foreach (float s in new[] { -1f, 1f })
             {
-                Balustrade(mesh, x0 + s * (half - 0.5f), StairMid, zs1 + 1f, zs2 - 0.5f);
-                Balustrade(mesh, x0 + s * (half - 0.5f), k_TempleBase, zs3 + 1f, z3 - 1f);
+                BridgeBalustrade(mesh, x0 + s * (half - 0.5f), StairMid, zs1 + 1f, zs2 - 0.5f, null, -s);
+                BridgeBalustrade(mesh, x0 + s * (half - 0.5f), k_TempleBase, zs3 + 1f, z3 - 1f, null, -s);
             }
+
+            // Escadaria monumental: banzos em degraus com guardiões e marcos (sorteio próprio)
+            var cheeks = new System.Random(1635);
+            StairCheeks(mesh, x0, z2, zs1, deck, StairMid, cheeks);
+            StairCheeks(mesh, x0, zs2, zs3, StairMid, k_TempleBase, cheeks);
 
             BuildPortalTemple(mesh, parent, x0, z3, random);
             s_ConnectionPoints.Add(new Vector3(x0, k_CemeteryRings[0].top, z0));
-        }
-
-        // Parapeito de balaústres ao longo de z (de 'from' a 'to'), com corrimão e soleira
-        static void Balustrade(RuinMesh mesh, float x, float y, float from, float to)
-        {
-            for (float z = from; z < to; z += 2f)
-            {
-                float length = Mathf.Min(2f, to - z) + 0.05f;
-                BlockMesh.Box(mesh.Pick(), new Vector3(x, y + 0.55f, z), new Vector3(0.3f, 1.1f, 0.3f), Quaternion.identity);
-                BlockMesh.ChamferBox(mesh.Pick(), new Vector3(x, y + 1.2f, z + length * 0.5f), new Vector3(0.5f, 0.25f, length),
-                    Quaternion.identity, 0.05f);
-                BlockMesh.Box(mesh.Pick(), new Vector3(x, y + 0.1f, z + length * 0.5f), new Vector3(0.6f, 0.2f, length),
-                    Quaternion.identity);
-            }
         }
 
         // Braseiro grande da ponte (~6 m): base em dois degraus, coluna octogonal com colares e um anel encaixado no
@@ -2664,15 +2649,6 @@ namespace Icaro.EditorTools
                             Quaternion.identity);
                 }
 
-                // Friso na face da frente
-                for (float x = x0 - width * 0.5f + 4f; x < x0 + width * 0.5f - 3f; x += 6f)
-                {
-                    if (Mathf.Abs(x - x0) < 12f)
-                        continue;
-                    BlockMesh.Box(mesh.Dark, new Vector3(x, top - 2.2f, z2 + front - 0.05f), new Vector3(2.4f, 1.6f, 0.2f),
-                        Quaternion.identity);
-                }
-
                 // Escadaria central descendo do degrau: começa na beira da cornija (1 m à frente da face) e desce para o
                 // sul, sem degrau entre o último lance e o topo
                 float low = top - 4f;
@@ -2687,16 +2663,21 @@ namespace Icaro.EditorTools
                 new Vector3(8f, 0.8f, k_TempleGap * 2f + 1.6f), Quaternion.identity, 0.1f);
 
             // Colunatas nas laterais do primeiro degrau (fora do vão)
+            var columns = new List<(float x, float z, bool broken)>();
             foreach (float s in new[] { -1f, 1f })
             for (float z = z2 + 6f; z < z2 + 68f; z += 7f)
             {
                 if (Mathf.Abs(z - portalZ) < k_TempleGap + 2f)
                     continue;
                 bool broken = random.NextDouble() < 0.3;
+                columns.Add((x0 + s * 55f, z, broken));
                 ArquipelagoRuinKit.Column(mesh, new Vector3(x0 + s * 55f, k_TempleBase + 4f, z), broken ? R(3f, 6f) : 10f,
                     1.1f, random, broken);
             }
 
+            // Faces dos degraus e o alto do templo (ArquipelagoBridgeDetail, sorteios próprios)
+            TempleFaces(mesh, x0, z2, gapFront, gapBack, tiers);
+            TempleTop(mesh, parent, x0, z2, gapFront, gapBack, columns, tiers);
             BuildPortalRings(parent, new Vector3(x0, walkTop, portalZ));
         }
 
