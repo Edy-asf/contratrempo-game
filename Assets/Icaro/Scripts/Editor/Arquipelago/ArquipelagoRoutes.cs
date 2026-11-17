@@ -149,7 +149,7 @@ namespace Icaro.EditorTools
             BlockMesh.Prism(mesh.Pick(), P(0f, 11.8f, 0.1f), up, 1.5f * s, 2.6f * s, 8, 22.5f);
             BlockMesh.Prism(mesh.Pick(), P(0f, 13.3f, -0.1f), up, 0.9f * s, 1.4f * s, 8, 22.5f);
             float apothem = 3.3f * Mathf.Cos(22.5f * Mathf.Deg2Rad);
-            Opening(mesh, P(0f, 9.6f, 0.2f + apothem), forward, new Vector2(3f, 3.2f) * s);
+            DarkOpening(mesh, P(0f, 9.6f, 0.2f + apothem), forward, new Vector2(3f, 3.2f) * s);   // rosto na sombra
             // Braços dobrados para a frente e as mãos juntas na ampulheta
             foreach (float side in new[] { -1f, 1f })
             {
@@ -267,8 +267,8 @@ namespace Icaro.EditorTools
                 BlockMesh.ChamferBox(mesh.Pick(), chimney + up * (0.25f + k * 0.5f),
                     new Vector3(k % 2 == 0 ? 1f : 0.95f, 0.48f, k % 2 == 0 ? 0.95f : 1f), rotation, 0.04f);
             BlockMesh.ChamferBox(mesh.Pick(), chimney + up * 2.08f, new Vector3(1.2f, 0.18f, 1.2f), rotation, 0.04f);
-            BlockMesh.Box(mesh.Dark, chimney + up * 2.18f, new Vector3(0.6f, 0.03f, 0.6f), rotation);
-            BlockMesh.Box(mesh.Dark, deck + right * (-cs * 1.2f) + up * 0.01f, new Vector3(1f, 0.03f, 1f), rotation);
+            // Alçapão de tábuas no terraço (a chaminé fica tampada pela capa de pedra)
+            FloorOpening(mesh, deck + right * (-cs * 1.2f), rotation, new Vector2(1f, 1f), false);
             ArquipelagoRuinKit.HangVine(deck + right * cs * (width * 0.5f + 0.05f) - up * 0.3f, right * cs, random, 0.7f);
         }
 
@@ -300,7 +300,8 @@ namespace Icaro.EditorTools
                                 up * 0.1f;
                     if (random.NextDouble() < 0.06)
                     {
-                        BlockMesh.Box(mesh.Dark, c - up * 0.12f, new Vector3(x1 - x0 - 0.05f, 0.04f, row - 0.05f), tilt);
+                        // Laje faltando: aparece a pedra do forro embaixo
+                        BlockMesh.Box(mesh.Pick(), c - up * 0.12f, new Vector3(x1 - x0 - 0.05f, 0.04f, row - 0.05f), tilt);
                         continue;
                     }
 
@@ -344,7 +345,6 @@ namespace Icaro.EditorTools
                 BlockMesh.ChamferBox(mesh.Pick(), foot + up * (0.25f + k * 0.5f),
                     new Vector3(k % 2 == 0 ? 1.05f : 1f, 0.48f, k % 2 == 0 ? 1f : 1.05f), rotation, 0.04f);
             BlockMesh.ChamferBox(mesh.Pick(), foot + up * 1.58f, new Vector3(1.25f, 0.18f, 1.25f), rotation, 0.04f);
-            BlockMesh.Box(mesh.Dark, foot + up * 1.68f, new Vector3(0.6f, 0.03f, 0.6f), rotation);
         }
 
         // Casco de pedra: o convés plano no topo ('deck'), o casco afinando para a quilha, a proa em ponta, a borda

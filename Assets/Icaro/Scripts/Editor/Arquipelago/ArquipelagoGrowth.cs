@@ -176,7 +176,7 @@ namespace Icaro.EditorTools
                 if (NearConnection(face) || IsReserved(face, 2f) || used.Exists(u => Vector3.Distance(u, face) < 16f))
                     continue;
                 // Boca escura (2,2 x 2,4 m), um pouco dentro da face, com pedras de moldura irregulares
-                Opening(rocks, face + Vector3.up * 1.2f, outward, new Vector2(2.2f, 2.4f));
+                DarkOpening(rocks, face + Vector3.up * 1.2f, outward, new Vector2(2.2f, 2.4f));
                 Vector3 across = new Vector3(side.x, 0f, side.y);
                 foreach (float s in new[] { -1f, 1f })
                     ArquipelagoRuinKit.IrregularRock(rocks, face + across * (s * 1.7f) + outward * 0.4f + Vector3.up * 0.8f,

@@ -141,13 +141,7 @@ namespace Icaro.EditorTools
                 new Vector3(size.x, thick, size.y), Quaternion.Euler(0f, yaw, 0f), 0.08f);
         }
 
-        // Janela ou porta escura numa face: caixa rasa 3 cm à frente da face (sem faces no mesmo plano)
-        static void Opening(RuinMesh mesh, Vector3 faceCenter, Vector3 outward, Vector2 size)
-        {
-            outward.Normalize();
-            Quaternion rotation = Quaternion.LookRotation(outward, Vector3.up);
-            BlockMesh.Box(mesh.Dark, faceCenter + outward * 0.03f, new Vector3(size.x, size.y, 0.06f), rotation);
-        }
+        // Janelas e portas: Opening, DarkOpening e FloorOpening em ArquipelagoOpenings
 
         // Anel em pé que gira devagar em volta do próprio eixo ('normal'), num objeto próprio (sem marca de estático)
         // com SlowRotation: o ensaio do portal no Santuário. Sem colisão (é cenário).

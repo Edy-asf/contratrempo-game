@@ -270,6 +270,22 @@ namespace Icaro.EditorTools
                     else
                         target = mesh.Tones[0];
                     int[] triangles = source.GetTriangles(sub);
+                    if (name.StartsWith("MAT_Vao"))
+                    {
+                        // Vãos: portas e janelas de verdade (ArquipelagoOpenings); o resto continua escuro
+                        var positions = new List<Vector3>(vertices.Length);
+                        var worldNormals = new List<Vector3>(vertices.Length);
+                        for (int i = 0; i < vertices.Length; i++)
+                        {
+                            positions.Add(matrix.MultiplyPoint3x4(vertices[i]));
+                            worldNormals.Add(normals.Length > i ? matrix.MultiplyVector(normals[i]).normalized : Vector3.up);
+                        }
+
+                        AddModelOpenings(mesh, positions, worldNormals, new List<int>(triangles),
+                            place.MultiplyVector(Vector3.up).normalized);
+                        continue;
+                    }
+
                     var map = new Dictionary<int, int>();
                     foreach (int index in triangles)
                     {

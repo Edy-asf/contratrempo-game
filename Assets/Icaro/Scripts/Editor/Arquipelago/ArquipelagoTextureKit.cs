@@ -19,6 +19,7 @@ namespace Icaro.EditorTools
             public Material Grass, Cliff, Stone, StoneDark, Silhouette, Sea, Door;
             public Material[] StoneTones, StoneDarkTones;
             public Material Moss, Wet, Shadow, Sand;
+            public Material Openings;   // atlas de portas, janelas, venezianas, alçapão e grade (OpeningArt)
             public Material[] Pavings;       // lajes grandes limpas (variações), para os pisos do Cemitério e da Ponte
             public Material[] PavingMoss;    // transições laje-musgo (o musgo cresce em manchas de um passo ao outro)
             public Material MossPatch;       // placa de musgo de borda irregular (carta deitada no chão)
@@ -68,6 +69,7 @@ namespace Icaro.EditorTools
                 Wet = GridTextureKit.Surface("Arquipelago_Ruina_Molhada", PaintWet(), Color.black),
                 Shadow = GridTextureKit.Surface("Arquipelago_Ruina_Vao", PaintShadow(), Color.black),
                 Sand = GridTextureKit.Surface("Arquipelago_Areia", PaintSand(), Color.black),
+                Openings = GridTextureKit.Surface("Arquipelago_Portas_Janelas", ArquipelagoBuilder.PaintOpenings(), Color.black),
                 Tuft = GridTextureKit.Sprite("Arquipelago_Tufo", tuft, Color.black),
                 Vine = GridTextureKit.Sprite("Arquipelago_Trepadeira", vine, Color.black),
                 VineSize = vine.Size / GridTextureKit.PixelsPerMeter,

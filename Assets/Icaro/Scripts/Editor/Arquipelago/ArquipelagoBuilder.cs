@@ -512,6 +512,9 @@ namespace Icaro.EditorTools
             GridSceneKit.CreateObject($"{k_Prefix}_{name}_Molhada", "Molhada", layers.Wet, s_Materials.Wet, root,
                 collider);
             GridSceneKit.CreateObject($"{k_Prefix}_{name}_Vaos", "Vaos", layers.Dark, s_Materials.Shadow, root, collider);
+            if (s_Materials.Openings != null)
+                GridSceneKit.CreateObject($"{k_Prefix}_{name}_Portas", "Portas_Janelas", layers.Openings,
+                    s_Materials.Openings, root, collider);
             // Musgo escorrendo pela beira das faces (sem colisão nem sombra)
             if (s_Materials.MossDrape != null)
                 GridSceneKit.CreateObject($"{k_Prefix}_{name}_MusgoBeira", "Musgo_Beira", layers.MossSide, s_Materials.MossDrape,
@@ -3138,8 +3141,8 @@ namespace Icaro.EditorTools
             for (int k = 0; k < 4; k++)
             {
                 Quaternion around = Quaternion.Euler(0f, k * 90f + (y > 7f && y < 10f ? 45f : 0f), 0f);
-                BlockMesh.Box(mesh.Dark, c + Vector3.up * y + around * Vector3.forward * RadiusAt(y),
-                    new Vector3(0.5f, 1.3f, 0.2f), around);
+                Opening(mesh, c + Vector3.up * y + around * Vector3.forward * RadiusAt(y), around * Vector3.forward,
+                    new Vector2(0.5f, 1.3f), false);
             }
 
             // Escada em espiral: degraus em balanço presos no fuste, subindo no sentido anti-horário a partir do sul
@@ -3198,19 +3201,25 @@ namespace Icaro.EditorTools
             noses.Insert(0, noses[0] * 2f - noses[1]);
             for (int k = 0; k + 1 < noses.Count; k++)
                 StairRamp(noses[k + 1], noses[k], stepWidth, 0.06f);
+            // Do último degrau ao piso da varanda (mais um passo, rente ao piso)
+            {
+                float rr = RadiusAt(balcony - 0.5f) + stepWidth * 0.5f;
+                Vector3 floorEdge = c + Quaternion.Euler(0f, lastAngle + 0.5f / rr * Mathf.Rad2Deg, 0f) * Vector3.forward * rr +
+                                    Vector3.up * balcony;
+                StairRamp(floorEdge, noses[noses.Count - 1], stepWidth, 0.06f);
+            }
 
             // Varanda: piso em 8 trechos, sem os que ficam em cima do último trecho da escada (por onde se sobe; a
             // abertura cobre os degraus acima de ~10,5 m, que não teriam espaço para a cabeça sob o piso e as mísulas)
-            bool Opening(float a0, float a1)
+            // A abertura acaba na frente do último degrau (antes passava 12 graus dele e deixava um vão para pular)
+            float lastR = RadiusAt(balcony - 0.5f) + stepWidth * 0.5f;
+            float openFrom = lastAngle - 100f, openTo = lastAngle + 0.31f / lastR * Mathf.Rad2Deg;
+            bool InOpening(float a) => Mathf.Abs(Mathf.DeltaAngle(a, (openFrom + openTo) * 0.5f)) <= (openTo - openFrom) * 0.5f;
+            bool StairOpening(float a0, float a1)
             {
-                float from = lastAngle - 100f, to = lastAngle + 12f;
-                for (float a = a0; a <= a1; a += 3f)
-                {
-                    float d = Mathf.DeltaAngle(a, (from + to) * 0.5f);
-                    if (Mathf.Abs(d) <= (to - from) * 0.5f)
+                for (float a = a0; a <= a1 + 0.01f; a += 1f)
+                    if (InOpening(a))
                         return true;
-                }
-
                 return false;
             }
 
@@ -3220,14 +3229,22 @@ namespace Icaro.EditorTools
             for (int s = 0; s < 8; s++)
             {
                 float a0 = s * 45f + 22.5f, a1 = a0 + 45f;
-                if (Opening(a0, a1))
+                if (StairOpening(a0, a1))
                 {
-                    for (float b0 = a0; b0 < a1 - 0.01f; b0 += 7.5f)
+                    // Faixa de dentro só fora da abertura, cortada no ângulo exato (de grau em grau)
+                    float run = float.NaN;
+                    for (float b = a0; b <= a1 + 0.01f; b += 1f)
                     {
-                        if (!Opening(b0, b0 + 7.5f))
+                        bool solid = b < a1 - 0.01f && !InOpening(b + 0.5f);
+                        if (solid && float.IsNaN(run))
+                            run = b;
+                        else if (!solid && !float.IsNaN(run))
+                        {
                             BlockMesh.SweepArc(mesh.Pick(), c + Vector3.up * (balcony - 0.25f), Vector3.up,
                                 Vector3.forward, (inner + slot) * 0.5f, BlockMesh.Chamfered(slot - inner, 0.5f, 0.08f),
-                                b0, b0 + 7.5f, 1);
+                                run, b, Mathf.Max(1, Mathf.CeilToInt((b - run) / 7.5f)));
+                            run = float.NaN;
+                        }
                     }
 
                     BlockMesh.SweepArc(mesh.Pick(), c + Vector3.up * (balcony - 0.25f), Vector3.up, Vector3.forward,

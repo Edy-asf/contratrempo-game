@@ -15,6 +15,7 @@ namespace Icaro.EditorTools
     {
         readonly MeshData[] m_Tones;
         readonly MeshData m_Dark;
+        readonly MeshData m_Openings = new MeshData();   // portas, janelas, alçapões e grades (atlas OpeningArt)
         readonly System.Random m_Random;
         readonly bool m_Single;
         RuinMesh m_Redirect;   // peça solta em montagem: o que vier para cá vai para a malha da peça (ArquipelagoPieces)
@@ -35,6 +36,8 @@ namespace Icaro.EditorTools
 
         public MeshData Dark => m_Redirect != null ? m_Redirect.Dark : m_Dark;
 
+        public MeshData Openings => m_Redirect != null ? m_Redirect.Openings : m_Openings;
+
         // Malha vazia do mesmo formato (mesmo número de tons)
         public RuinMesh Fresh(int seed) => new RuinMesh(seed, m_Tones.Length, m_Single);
 
@@ -53,7 +56,7 @@ namespace Icaro.EditorTools
                 foreach (MeshData tone in m_Tones)
                     if (tone.Count > 0)
                         return false;
-                return m_Dark.Count == 0;
+                return m_Dark.Count == 0 && m_Openings.Count == 0;
             }
         }
 
@@ -63,6 +66,7 @@ namespace Icaro.EditorTools
             public MeshData Moss;
             public MeshData Wet;
             public MeshData Dark;
+            public MeshData Openings;
             public MeshData[] Masked;   // topos grandes: lajes (variações), passos de transição e musgo (SplitMasked)
             public MeshData MossSide;   // musgo escorrendo pela beira das faces laterais (com drape no SplitMasked)
         }
@@ -136,7 +140,7 @@ namespace Icaro.EditorTools
         {
             var layers = new Layers
             {
-                Tones = new MeshData[Tones.Length], Moss = new MeshData(), Wet = new MeshData(), Dark = m_Dark,
+                Tones = new MeshData[Tones.Length], Moss = new MeshData(), Wet = new MeshData(), Dark = m_Dark, Openings = m_Openings,
                 Masked = new MeshData[mask != null ? pavings + steps : 0], MossSide = new MeshData(),
             };
             DrapeCover cover = drape && !m_Single ? new DrapeCover(Tones) : null;

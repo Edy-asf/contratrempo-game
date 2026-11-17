@@ -102,7 +102,7 @@ namespace Icaro.EditorTools
                 }
 
                 if (row % 10 == 5)
-                    BlockMesh.Box(mesh.Dark, low + along * z + up * 0.015f, new Vector3(0.9f, 0.03f, 0.7f), tilt);
+                    FloorOpening(mesh, low + along * z + up * 0.01f, tilt, new Vector2(0.9f, 0.7f), true);   // bueiro
             }
 
             // Casas do kit dos dois lados, tortas com o quarteirão, a frente virada para a rua (umas partidas, uma
