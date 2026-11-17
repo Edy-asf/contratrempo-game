@@ -1,0 +1,59 @@
+# Pendências do jogo (anotado em 2026-11-17)
+
+Lista do que falta, pedida pelo usuário. Ordem combinada: primeiro o visual novo do ÍCARO-9, depois a arte do menu e a
+HUD do menu (com a tela da retícula), depois NPCs, inimigos e música.
+
+## 1. Visual novo do ÍCARO-9 (antes da arte do menu)
+
+- Um cristal no meio do peito.
+- Algo que lembre asas, como o V1 do ULTRAKILL (só como inspiração: a forma geral, sem copiar o desenho).
+- Hoje o Ícaro aparece pouco: a mão e o braço robóticos nos sprites das armas (`WeaponSpritePainter`), os textos da
+  abertura e o nome nos menus. Ainda não há um desenho dele inteiro.
+- Em aberto: a cor do cristal (lilás, como o Artefato e o cristal das minas, ou ciano, como o núcleo temporal), se as
+  "asas" são aletas ou placas nas costas ou uma peça que abre, e onde o visual novo aparece no jogo (menu, cutscene,
+  sombra, reflexo, mão das armas).
+
+## 2. Arte nova do menu
+
+- Uma arte nova na frente do menu principal, com o ÍCARO-9 no visual novo. Por isso o visual dele vem primeiro.
+- Hoje o fundo do título é o vídeo em laço (`StreamingAssets/bg_title.mp4`), com a imagem `Resources/bg_titleimg`
+  como reserva.
+
+## 3. Melhorar a HUD do menu
+
+- Melhorar o menu em si (`GameMenus`, `MenuKit`, `MenuArt`): faixas, painéis, transições e organização. Falta o
+  usuário dizer o que mais incomoda hoje.
+
+## 4. Configurações da retícula (aba nova nas Configurações)
+
+- Uma parte do menu de configurações só para o visual da retícula (a mira), com várias opções:
+  - tipos: ponto, setas, círculo, cruz etc., podendo misturar um ou mais tipos ao mesmo tempo;
+  - tamanho de cada um, para mais ou para menos;
+  - cor.
+- Notas para implementar:
+  - salvar em `GameSettings` (PlayerPrefs), como as outras opções, com "Restaurar padrão" da aba;
+  - mostrar uma prévia da retícula na própria tela, sobre um fundo do jogo;
+  - hoje a mira são os colchetes da assistência de mira (`AimAssistHUD`, que crescem e ficam âmbar com alvo) no
+    lugar da mira por sprite do Microgame. Falta decidir com o usuário se a retícula nova substitui os colchetes,
+    convive com eles ou vira mais um tipo da lista.
+  - ideias de opções extras para sugerir: espessura, contorno, opacidade, espaço no meio, retícula abrindo com o
+    recuo ou a dispersão (`AimRecoil`), cor mudando sobre um inimigo, predefinições prontas.
+
+## 5. NPCs
+
+- Desenhar o Arquiteto e o Oren (pixel art, mesmo padrão do Peregrino, do Méton e do Condutor).
+- Pôr os NPCs nos mapas (hoje só os atalhos de teste e o Méton, que surge sozinho).
+- Eventos sem ninguém escutando: `chefe_secreto` (boss do Oren) e `apontar_portoes`.
+
+## 6. Inimigos
+
+- Arquipélago: inimigos próprios (hoje usa os do Bosque) e o chefe da Ponte Colossal (hoje o Sapo Rei provisório).
+- Picos: inimigos das salas (hoje sem inimigos, por decisão do usuário) e rever o Oráculo.
+- Oren, o boss opcional do Bairro Voador.
+- Dragão de Magma ainda em 3D (a Cratera deve sair).
+
+## 7. Música
+
+- Faixas em laço com o BPM para o `TimeMusic` (`MusicSettings.Tracks`): título e menu, Bosque, Arquipélago, Picos,
+  chefes e, talvez, uma faixa baixa para o mundo congelado.
+- Em aberto: compostas pelo grupo ou faixas CC0/CC-BY (registrar no `CREDITOS.md`).

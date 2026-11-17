@@ -18,6 +18,7 @@ FPS em primeira pessoa. ÍCARO-9, um autômato forjado pelos descendentes dos qu
 - Nunca editar nem apagar arquivos `.meta` à mão.
 - Depois de cada mudança, dizer o que precisa ser feito no Editor (componentes a adicionar, campos a preencher no Inspector), porque o Editor não é acessível pelo terminal.
 - Antes de começar qualquer tarefa, reler este arquivo (pedido do usuário).
+- O que falta no jogo fica em `Design/Pendencias.md` (lista de 2026-11-17: visual novo do ÍCARO-9 com cristal no peito e asas, arte e HUD do menu, retícula configurável, NPCs, inimigos, música); marcar lá o que for feito.
 
 ## Skills obrigatórias
 
