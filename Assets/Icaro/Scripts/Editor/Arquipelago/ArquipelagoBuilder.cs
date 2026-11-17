@@ -279,7 +279,9 @@ namespace Icaro.EditorTools
             ManualAdjustmentsTool.Begin("Arquipelago", rootRelative: true);
             GridTheme theme = Theme();
             BuildHeights();
-            BuildTerrain(world);
+            // O chão das ilhas sai depois das construções (BuildOrganicTerrain, precisa das escadas e das áreas
+            // reservadas das fases)
+            s_StairZones.Clear();
             BuildSea(world);
 
             // Ruínas: cada bloco sorteia um tom; o musgo e a pedra molhada saem no fim (CreateRuin)
@@ -326,6 +328,8 @@ namespace Icaro.EditorTools
             BuildFarolExtras(farolVillage, rocks, world);
             BuildBrokenRing(ring);
             BuildLookouts(ruins);
+            // As torres da cidade antes da cobertura e das ruínas do mar (elas reservam a área)
+            BuildTowers(world);
             List<Vector3> cover = BuildCover(ruins);
             var seaRuins = new RuinMesh(909);
             BuildFarIslandDecor(ruins, rocks);
@@ -334,6 +338,7 @@ namespace Icaro.EditorTools
             BuildGiants(giants, silhouettes);
             var piles = new RuinMesh(1417);
             BuildCemeteryGiants(giants, piles, world);
+            BuildOrganicTerrain(world);
             CreateRuin("Ruinas", ruins, s_Materials.StoneTones, world, true);
             CreateRuin("Travessias", routes, s_Materials.StoneTones, world, true);
             CreateRuin("Bairro", bairro, s_Materials.StoneTones, world, true, mossMask: BairroMoss, maskSmall: true);
@@ -662,7 +667,8 @@ namespace Icaro.EditorTools
 
         static bool IsLand(int x, int z) => HeightAt(x, z) > 0f;
 
-        // Topo de capim, rampas e penhascos (lados entre alturas diferentes, até o fundo do mar)
+        // Topo de capim, rampas e penhascos em células (lados entre alturas diferentes, até o fundo do mar). Sem uso
+        // desde 2026-11-17: o chão das ilhas é o orgânico (ArquipelagoGround)
         static void BuildTerrain(Transform parent)
         {
             var top = new MeshData();
@@ -2975,6 +2981,7 @@ namespace Icaro.EditorTools
             Vector3 right = Vector3.Cross(Vector3.up, along).normalized;
             Vector3 normal = Vector3.Cross(along, right).normalized;
             RuinMesh.AddNoMoss(top, bottom, width);
+            s_StairZones.Add((top, bottom, width));
             var ramp = new GameObject("Rampa_Escada");
             ramp.transform.SetParent(s_StairRamps, false);
             ramp.transform.SetPositionAndRotation((top + bottom) * 0.5f - normal * (thickness * 0.5f),

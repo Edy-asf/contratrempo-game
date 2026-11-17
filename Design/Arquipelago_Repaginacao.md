@@ -58,3 +58,7 @@ Planta aprovada ("Está ótimo, pode começar"). Arquivos novos em `Assets/Icaro
 
 Consequências: as peças e os ajustes manuais das fases trocadas (Enseada, Cratera, Estaleiro, Ilhotas) somem; a
 cobertura sorteada, os tufos e as ruínas do mar mudam de lugar em todo o bioma (agora desviam das áreas reservadas).
+
+## 2026-11-17: chão orgânico e torres da cidade
+
+Pedido do usuário: tirar o quadriculado do solo e pôr torres novas. Escolhas: chão primeiro; todos os tipos (relógio, campanário, anéis, gêmeas, torre-casa, inclinada, vigia, aqueduto, toco oco); em todo canto (fases, ilhas avulsas, mar); feitas no Blender. Código em `ArquipelagoGround.cs` e `ArquipelagoTowers.cs`; modelos em `ArteFonte/Arquipelago/Torres/torres.py`. Ainda não gerado.
