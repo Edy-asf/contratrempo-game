@@ -149,6 +149,9 @@ namespace Icaro
             OnWorldChanged?.Invoke(true);
         }
 
+        // O mundo começa andando, sem os efeitos de descongelar (os primeiros segundos da run, OpeningTimeRun)
+        public void WakeWorldQuiet() => WorldAwake = true;
+
         // O mundo congela (depois que o multiplicador voltou a 1,0x, antes das cartas)
         public void FreezeWorld()
         {

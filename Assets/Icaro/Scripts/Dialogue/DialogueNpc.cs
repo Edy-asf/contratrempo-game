@@ -6,7 +6,9 @@ using UnityEngine.Rendering;
 namespace Icaro
 {
     // NPC com quem o jogador conversa. Visual: sprite em pixel art (NpcArt, pela chave 'Art') num quad iluminado pela
-    // cena, com pivô no chão, que gira só no eixo vertical para a câmera e respira de leve. Com o jogador perto
+    // cena, com pivô no chão, que gira só no eixo vertical para a câmera e respira de leve. Desenhos com vista de costas
+    // (NpcArt.PaintBack) mostram as costas quando a câmera fica atrás da frente do NPC (transform.forward); ao abrir a
+    // conversa, o NPC se vira para o jogador. Com o jogador perto
     // (DialogueSettings.InteractRadius) e fora da luta, o HUD mostra "[G] Conversar" e a tecla de interagir
     // (GameSettings.ShopKey) abre a conversa (DialogueUI), que prende a câmera olhando para ele (LookPoint). Depois da
     // primeira vez, toca Dialogue.Repeat, se houver. Não é afetado pelo tempo de Kairós.
@@ -32,6 +34,9 @@ namespace Icaro
         public string DisplayName => Dialogue ? Dialogue.Speaker : name;
 
         Transform m_Visual;
+        MeshRenderer m_Renderer;
+        Material m_Front;
+        Material m_Back;
         float m_Phase;
 
         // NPCs ativos (para a guarda baixa do jogador)
@@ -80,6 +85,7 @@ namespace Icaro
                 Talks++;
                 if (PlayerTranslator.Owned || !Dialogue.IgnoreWithoutTranslator)
                     DialogueMemory.Mark(Dialogue);
+                FacePlayer();
                 ui.Open(this, dialogue);
             }
         }
@@ -96,18 +102,42 @@ namespace Icaro
                 Vector3 to = cam.transform.position - m_Visual.position;
                 to.y = 0f;
                 if (to.sqrMagnitude > 0.0001f)
+                {
                     m_Visual.rotation = Quaternion.LookRotation(-to.normalized, Vector3.up);
+                    // Costas quando a câmera está atrás da frente dele
+                    if (m_Back)
+                    {
+                        Vector3 forward = transform.forward;
+                        forward.y = 0f;
+                        Material want = Vector3.Dot(forward, to) < 0f ? m_Back : m_Front;
+                        if (m_Renderer.sharedMaterial != want)
+                            m_Renderer.sharedMaterial = want;
+                    }
+                }
             }
 
             float breath = Mathf.Sin(Time.unscaledTime * 1.6f + m_Phase);
             m_Visual.localScale = new Vector3(1f - 0.01f * breath, 1f + 0.015f * breath, 1f);
         }
 
+        // Vira a frente para o jogador (no plano)
+        void FacePlayer()
+        {
+            if (!BossTarget.Exists)
+                return;
+            Vector3 to = BossTarget.Feet - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.0001f)
+                transform.rotation = Quaternion.LookRotation(to.normalized, Vector3.up);
+        }
+
         void BuildVisual()
         {
             if (m_Visual)
                 return;
-            Material material = MaterialFor(Art, out Vector2 size);
+            Material material = MaterialFor(Art, false, out Vector2 size);
+            m_Front = material;
+            m_Back = MaterialFor(Art, true, out _);
             var go = new GameObject("Visual");
             go.transform.SetParent(transform, false);
             m_Visual = go.transform;
@@ -117,6 +147,7 @@ namespace Icaro
             var renderer = quad.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.On;
+            m_Renderer = renderer;
 
             if (Solid && !GetComponent<Collider>())
             {
@@ -144,17 +175,33 @@ namespace Icaro
         }
 
         // Material URP Lit recortado, com o mapa de brilho na emissão (as partes acesas na cor cheia e o resto do corpo
-        // a 18%, um brilho mínimo para não sumir no escuro). Um por desenho.
-        static Material MaterialFor(string key, out Vector2 size)
+        // a 18%, um brilho mínimo para não sumir no escuro). Um por desenho e vista; null para a vista de costas que o
+        // desenho não tem.
+        static Material MaterialFor(string art, bool back, out Vector2 size)
         {
+            string key = back ? art + "_Costas" : art;
             if (s_Materials.TryGetValue(key, out Material cached) && cached)
             {
                 size = s_Sizes[key];
                 return cached;
             }
 
-            (PixelCanvas color, PixelCanvas glow) = NpcArt.Paint(key);
-            size = new Vector2(color.Width, color.Height) / NpcArt.PixelsPerMeter;
+            PixelCanvas color, glow;
+            if (back)
+            {
+                var sheet = NpcArt.PaintBack(art);
+                if (sheet == null)
+                {
+                    size = Vector2.zero;
+                    return null;
+                }
+                (color, glow) = sheet.Value;
+            }
+            else
+            {
+                (color, glow) = NpcArt.Paint(art);
+            }
+            size = new Vector2(color.Width, color.Height) / NpcArt.Density(art);
             Texture2D baseMap = ItemArt.ToTexture(color, "NPC_" + key);
             for (int i = 0; i < color.Pixels.Length; i++)
             {

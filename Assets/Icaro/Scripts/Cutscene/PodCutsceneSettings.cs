@@ -17,6 +17,10 @@ namespace Icaro
         [Tooltip("Cena 1: a cápsula descendo na órbita, estrelas e zumbido baixo")]
         [Min(0.5f)] public float Orbit = 4.5f;
 
+        [Tooltip("Fim da cena 1, antes do primeiro corte: a cápsula ganha velocidade, as primeiras fagulhas e o fogo " +
+                 "de atrito surgem nas bordas da janela, o tremor cresce e o ruído sobe (0 = sem esse trecho)")]
+        [Min(0f)] public float OrbitBuildUp = 4.5f;
+
         [Tooltip("Preto entre as cenas")]
         [Min(0f)] public float BlackBetween = 2f;
 
@@ -46,6 +50,9 @@ namespace Icaro
 
         [Header("Tremor da câmera (posição em cm, giro em graus)")]
         public Vector2 OrbitShake = new Vector2(0.15f, 0.12f);
+
+        [Tooltip("Cena 1: o tremor no fim do trecho em que a cápsula ganha velocidade")]
+        public Vector2 OrbitBuildUpShake = new Vector2(0.7f, 0.55f);
         public Vector2 ReentryShake = new Vector2(1.1f, 0.9f);
 
         [Tooltip("Cena 3: o tremor cresce deste valor...")]
@@ -88,7 +95,10 @@ namespace Icaro
             }
         }
 
-        public float Total => BlackStart + Orbit + BlackBetween + Reentry + BlackBetween + Fall + BlackEnd;
+        // Cena 1 inteira: a parte calma e a que ganha velocidade
+        public float OrbitTotal => Orbit + OrbitBuildUp;
+
+        public float Total => BlackStart + OrbitTotal + BlackBetween + Reentry + BlackBetween + Fall + BlackEnd;
 
 #if UNITY_EDITOR
         public static PodCutsceneSettings CreateAsset()

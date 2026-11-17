@@ -6,6 +6,8 @@
 // Animação opcional (_Frames > 1): a textura é uma tira de quadros lado a lado; cada sprite começa num quadro sorteado
 // pelo próprio pé e troca de quadro a _FrameRate por segundo. Com _TimeFollow 1, o relógio também anda com o
 // multiplicador de tempo (soma o relógio das nuvens, _IcaroCloudTime, que anda multiplicador - 1 por segundo).
+// Vento opcional (_Wind > 0): o alto do sprite balança para os lados (fração da altura, em rajadas que variam de um
+// sprite para o outro), no relógio do mundo: com o tempo congelado, as plantas param inclinadas onde estavam.
 Shader "Icaro/BillboardSprite"
 {
     Properties
@@ -18,6 +20,7 @@ Shader "Icaro/BillboardSprite"
         _Frames("Quadros da animação", Float) = 1
         _FrameRate("Quadros por segundo", Float) = 8
         _TimeFollow("Segue o multiplicador (0 a 1)", Range(0, 1)) = 0
+        _Wind("Vento (balanço do alto, fração da altura)", Range(0, 0.3)) = 0
     }
 
     SubShader
@@ -45,6 +48,7 @@ Shader "Icaro/BillboardSprite"
             float _Frames;
             float _FrameRate;
             float _TimeFollow;
+            float _Wind;
         CBUFFER_END
 
         float _IcaroCloudTime;
@@ -82,6 +86,16 @@ Shader "Icaro/BillboardSprite"
             away = dot(away, away) > 1e-6 ? normalize(away) : float3(0, 0, 1);
             float3 right = normalize(cross(float3(0, 1, 0), away));
             positionWS = pivotWS + right * input.corner.x + float3(0, input.corner.y, 0);
+            if (_Wind > 0)
+            {
+                // Rajada que anda pelo mundo (ondas do vento passando) e um tremor próprio de cada sprite
+                float clock = lerp(_Time.y, _IcaroWorldTime, _IcaroWorldClockOn);
+                float seed = frac(sin(dot(pivotWS.xz, float2(12.9898, 78.233))) * 43758.5453);
+                float gust = sin(clock * 0.9 - dot(pivotWS.xz, float2(0.045, 0.03))) * 0.5 + 0.5;
+                float sway = sin(clock * (1.6 + seed) + seed * 6.2832) * (0.35 + 0.65 * gust) + gust * 0.6;
+                float bend = input.corner.y * input.corner.y / max(input.corner.y, 0.5);
+                positionWS.xz += float2(0.8, 0.6) * (_Wind * bend * sway);
+            }
             normalWS = (half3)(-away);
         }
         ENDHLSL

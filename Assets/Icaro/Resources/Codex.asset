@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca3b7e8349bd3fd4e91793ddfe83fc0a, type: 3}
+  m_Name: Codex
+  m_EditorClassIdentifier: Assembly-CSharp::Icaro.CodexCatalog
+  Creatures:
+  - Definition: {fileID: 11400000, guid: c1b29d44e33037540b0c2f030ea72032, type: 2}
+    Boss: 0
+    Biome: Bosque
+    Description: "Esfera de vidro azul sobre quatro patas em foice, com energia girando dentro. Persegue aos pulinhos e, de perto, agacha, brilha e salta em arco sobre onde voc\xEA estava. Continue se movendo ou fique acima do impacto."
+    Sprite: {fileID: 11400000, guid: 0ff71e3c9cbfeb7478745c9ba74b469d, type: 2}
+  - Definition: {fileID: 11400000, guid: 561de3ddd0f1df346afcf61a50a44c5b, type: 2}
+    Boss: 0
+    Biome: Bosque
+    Description: "Planta carn\xEDvora que brota no alto das pedras. As p\xE9talas se abrem e mostram o miolo ciano antes de cada rajada de espinhos, que cruzam a arena inteira. N\xE3o sai do lugar: use a cobertura ou derrube-a primeiro."
+    Sprite: {fileID: 11400000, guid: 11a7066a46555b34a81230e30c235816, type: 2}
+  - Definition: {fileID: 11400000, guid: 65699d3b964f5a94cb3975785997a953, type: 2}
+    Boss: 0
+    Biome: Bosque
+    Description: "Mariposa de asas claras e abd\xF4men \xE2mbar aceso, sempre em bando. Circula de longe em zigue-zague e dispara do ferr\xE3o. Fr\xE1gil: um ou dois tiros bastam."
+    Sprite: {fileID: 11400000, guid: f779786599caa5749884b26bc90e83b1, type: 2}
+  - Definition: {fileID: 11400000, guid: e28d69650a2e5bf419995c734aff8d7b, type: 2}
+    Boss: 0
+    Biome: Bosque
+    Description: "Rob\xF4 explorador de uma miss\xE3o anterior, tomado pela mata. Atira rajadas com o bra\xE7o-canh\xE3o e recua quando voc\xEA se aproxima; quem se esconde dele recebe um morteiro de esporos por cima da cobertura."
+    Sprite: {fileID: 11400000, guid: 89f28ee59e69c70469def5fc58349fc5, type: 2}
+  - Definition: {fileID: 11400000, guid: e88d0cf768a74c043a00e2606b1d1a51, type: 2}
+    Boss: 0
+    Biome: Bosque
+    Description: "Cervo magro de chifres de galho acesos. Abaixa a galhada, as listras do flanco acendem e ele dispara em linha reta at\xE9 onde voc\xEA estava. Saia da linha antes da investida."
+    Sprite: {fileID: 11400000, guid: 8dad08c4df6a9e74fb7899e25628e871, type: 2}
+  - Definition: {fileID: 11400000, guid: cc6bd50e1c9fec3418c277bd7cfb9dec, type: 2}
+    Boss: 0
+    Biome: "Arquip\xE9lago"
+    Description: "Colosso de pedras angulosas que anda apoiado nos punhos. Mira um laser pelo n\xFAcleo ciano do peito, trava a mira e dispara; de perto, esmurra o ch\xE3o. Mude de lugar depois que a mira travar."
+    Sprite: {fileID: 11400000, guid: 47efb9cf6a695574583f8c857de30603, type: 2}
+  - Definition: {fileID: 11400000, guid: aecf92deba43c844887dbb72583832e0, type: 2}
+    Boss: 1
+    Biome: Bosque
+    Description: "Gigante de musgo, ca\xE7ador de emboscada do Bosque. Salta sobre a presa, agarra, arremessa torr\xF5es e solta nuvens de esporos; na \xFAltima fase some na n\xE9voa para dar o bote. Os cogumelos do ombro s\xE3o o ponto fraco."
+    Sprite: {fileID: 11400000, guid: 623d3d7317544144fa97954e7c4997c2, type: 2}
+  - Definition: {fileID: 11400000, guid: a8e55911a189ece43a72ba66f7695346, type: 2}
+    Boss: 1
+    Biome: "Arquip\xE9lago"
+    Description: "Sapo colossal de papo inflado e \xE1cido na boca. S\xF3 se move aos saltos: chuva \xE1cida, bolhas teleguiadas, barrigadas com ondas e cuspidas em leque."
+    Sprite: {fileID: 11400000, guid: 04d527971b7962b4c9b36b991aba1681, type: 2}
+  - Definition: {fileID: 11400000, guid: 620b56121eda0a940bd9b8e4655893fb, type: 2}
+    Boss: 1
+    Biome: Picos acima das Nuvens
+    Description: "Figura flutuante de pedra e luz, com m\xE1scara de fenda ciano e quatro bra\xE7os segurando an\xE9is de runa. Varre a arena com feixes (pule os baixos, agache nos altos), solta espirais de proj\xE9teis e se teleporta."
+    Sprite: {fileID: 11400000, guid: 2183d90fcb1f28142a5952468d9ed4fa, type: 2}
+  - Definition: {fileID: 11400000, guid: 5062ec0994481aa44bbcacf11c233dd4, type: 2}
+    Boss: 1
+    Biome: Cratera
+    Description: "Senhor da Cratera. Sopro de fogo em arco, chuva de meteoros, pis\xF5es com ondas e, ferido, acelera ainda mais o tempo de Kair\xF3s."
+    Sprite: {fileID: 0}
+  Weapons:
+  - {fileID: 11400000, guid: 4e8e2369b96fb33488bb87d8721ad4ba, type: 2}
+  - {fileID: 11400000, guid: 3e62b3cc7fa40c84f8955420ed3dd80e, type: 2}
+  - {fileID: 11400000, guid: c21908bc25904a04093623229823ea7c, type: 2}
+  - {fileID: 11400000, guid: 5e538834ff277414e9c314cb003cd331, type: 2}
+  - {fileID: 11400000, guid: 136b8bb2ae62b434281b2596f1b6d1cc, type: 2}
+  StarterWeapon: {fileID: 11400000, guid: 4e8e2369b96fb33488bb87d8721ad4ba, type: 2}

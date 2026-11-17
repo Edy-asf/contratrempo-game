@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Icaro
 {
-    // Sons de arma gerados em código (como a música do MusicComposer), criados na primeira vez que são pedidos.
+    // Sons de arma gerados em código, criados na primeira vez que são pedidos.
     // Suppressed: tiro com silenciador, um "pft" abafado: estalo mecânico curto do ferrolho, sopro de gás filtrado
     // (ruído passando por um passa-baixa que vai fechando) e um baque grave bem baixo, tudo em ~0,16 s. Cada chamada
     // devolve o mesmo AudioClip; a variação de tom fica por conta do Microgame (AudioSource) ou de quem toca.

@@ -178,7 +178,7 @@ namespace Icaro.EditorTools
                 AssetDatabase.CreateAsset(mesh, path);
             }
 
-            mesh.Clear();
+            mesh.Clear(false);   // false: sem guardar o formato antigo (um canal de cor sem dados ficava com lixo)
             mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(data.Vertices);
             mesh.SetNormals(data.Normals);
@@ -302,7 +302,13 @@ namespace Icaro.EditorTools
             root.transform.position = position;
             if (ActiveBatch != null)
             {
-                ActiveBatch.Add(material, root.transform.position, size, flip);
+                // O desenho fica na marca: o lote lê a posição e a escala do objeto quando é montado (e de novo quando
+                // o sprite é mexido à mão no Editor)
+                var sprite = root.AddComponent<BatchedSprite>();
+                sprite.Material = material;
+                sprite.Size = size;
+                sprite.Flip = flip;
+                ActiveBatch.Add(sprite);
                 return root;
             }
 
@@ -353,6 +359,9 @@ namespace Icaro.EditorTools
 
             public int Count { get; private set; }
 
+            int m_Raw;
+
+            // Sprite solto, sem objeto (só a posição): não se mexe à mão
             public void Add(Material material, Vector3 world, Vector2 size, bool flip)
             {
                 if (!material)
@@ -361,13 +370,94 @@ namespace Icaro.EditorTools
                     m_Sprites[material] = list = new List<(Vector3, Vector2, bool)>();
                 list.Add((m_Root.InverseTransformPoint(world), size, flip));
                 Count++;
+                m_Raw++;
+            }
+
+            // Sprite com objeto: lido no Build (depois dos ajustes manuais: vale onde o objeto estiver, cópias incluídas)
+            public void Add(BatchedSprite sprite)
+            {
+                if (!sprite || !sprite.Material)
+                    return;
+                sprite.Batch = m_Root;
+                Count++;
             }
 
             public void Build(string prefix)
             {
+                foreach (BatchedSprite sprite in Owned(m_Root))
+                {
+                    if (!m_Sprites.TryGetValue(sprite.Material, out var list))
+                        m_Sprites[sprite.Material] = list = new List<(Vector3, Vector2, bool)>();
+                    list.Add(Entry(m_Root, sprite));
+                }
+
+                Transform holder = BuildHolder(m_Root, prefix, m_Sprites);
+                // Só os lotes feitos de objetos se refazem no Editor (os soltos perderiam os sprites sem objeto)
+                if (m_Raw == 0)
+                {
+                    SpriteBatchRoot marker = m_Root.GetComponent<SpriteBatchRoot>();
+                    if (!marker)
+                        marker = m_Root.gameObject.AddComponent<SpriteBatchRoot>();
+                    marker.Prefix = prefix;
+                    MarkGenerated(holder);
+                }
+            }
+
+            // Os sprites ativos deste lote, onde estiverem na cena
+            static IEnumerable<BatchedSprite> Owned(Transform root)
+            {
+                foreach (BatchedSprite sprite in root.GetComponentsInChildren<BatchedSprite>(false))
+                    if (sprite.Batch == root && sprite.Material)
+                        yield return sprite;
+            }
+
+            static (Vector3, Vector2, bool) Entry(Transform root, BatchedSprite sprite)
+            {
+                Transform t = sprite.transform;
+                Vector3 scale = t.lossyScale;
+                return (root.InverseTransformPoint(t.position),
+                    new Vector2(sprite.Size.x * Mathf.Abs(scale.x), sprite.Size.y * Mathf.Abs(scale.y)),
+                    sprite.Flip ^ (scale.x < 0f));
+            }
+
+            // O desenho do lote é refeito a cada geração e a cada sprite mexido: fica fora dos ajustes manuais (não se
+            // edita nem entra no retrato da cena)
+            static void MarkGenerated(Transform holder)
+            {
+                holder.gameObject.hideFlags = HideFlags.NotEditable;
+                foreach (Transform chunk in holder)
+                    chunk.gameObject.hideFlags = HideFlags.NotEditable;
+            }
+
+            // Refaz o desenho de um lote feito de objetos (sprite movido, copiado, apagado à mão no Editor)
+            public static void Rebuild(SpriteBatchRoot marker)
+            {
+                Transform root = marker.transform;
+                for (int i = root.childCount - 1; i >= 0; i--)
+                {
+                    Transform child = root.GetChild(i);
+                    if (child.name == "Sprites" && child.hideFlags == HideFlags.NotEditable)
+                        Object.DestroyImmediate(child.gameObject);
+                }
+
+                var sprites = new Dictionary<Material, List<(Vector3 pivot, Vector2 size, bool flip)>>();
+                foreach (BatchedSprite sprite in Owned(root))
+                {
+                    if (!sprites.TryGetValue(sprite.Material, out var list))
+                        sprites[sprite.Material] = list = new List<(Vector3, Vector2, bool)>();
+                    list.Add(Entry(root, sprite));
+                }
+
+                Transform holder = BuildHolder(root, marker.Prefix, sprites);
+                MarkGenerated(holder);
+            }
+
+            static Transform BuildHolder(Transform root, string prefix,
+                Dictionary<Material, List<(Vector3 pivot, Vector2 size, bool flip)>> sprites)
+            {
                 var holder = new GameObject("Sprites").transform;
-                holder.SetParent(m_Root, false);
-                foreach (KeyValuePair<Material, List<(Vector3 pivot, Vector2 size, bool flip)>> entry in m_Sprites)
+                holder.SetParent(root, false);
+                foreach (KeyValuePair<Material, List<(Vector3 pivot, Vector2 size, bool flip)>> entry in sprites)
                 {
                     Material material = GridTextureKit.BillboardMaterial(entry.Key);
                     var chunks = new Dictionary<Vector2Int, List<(Vector3 pivot, Vector2 size, bool flip)>>();
@@ -384,6 +474,8 @@ namespace Icaro.EditorTools
                         BuildChunk($"{prefix}_{entry.Key.name}_{chunk.Key.x}_{chunk.Key.y}", chunk.Value, material,
                             holder);
                 }
+
+                return holder;
             }
 
             static void BuildChunk(string assetName, List<(Vector3 pivot, Vector2 size, bool flip)> sprites,
@@ -429,7 +521,7 @@ namespace Icaro.EditorTools
                         new Vector3(width, size.y, width)));
                 }
 
-                mesh.Clear();
+                mesh.Clear(false);   // false: sem guardar o formato antigo (um canal de cor sem dados ficava com lixo)
                 mesh.indexFormat = IndexFormat.UInt32;
                 mesh.SetVertices(vertices);
                 mesh.SetUVs(0, uvs);

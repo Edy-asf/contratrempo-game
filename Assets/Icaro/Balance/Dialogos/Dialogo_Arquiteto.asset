@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96966963609b55145b336a68b8459422, type: 3}
+  m_Name: Dialogo_Arquiteto
+  m_EditorClassIdentifier: Assembly-CSharp::Icaro.DialogueDefinition
+  Speaker: O Arquiteto
+  SpeakerColor: {r: 0.75, g: 0.82, b: 0.9, a: 1}
+  IgnoreWithoutTranslator: 1
+  WithoutTranslator: []
+  Repeat: {fileID: 0}
+  Nodes:
+  - Id: 
+    Text: "O que \xE9 isso? Esse zumbido constante... O n\xFAcleo perfeitamente estabilizado. O som que passamos a vida inteira tentando alcan\xE7ar nas fornalhas, e nunca conseguimos."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Uma carca\xE7a forjada para n\xE3o sentir. Essas linhas nas suas juntas... a matriz de dispers\xE3o de calor... S\xE3o os diagramas da minha juventude."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Mas t\xE3o refinados... t\xE3o distantes do nosso metal r\xFAstico."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Ent\xE3o... se for o que estou pensando, os que fugiram realmente n\xE3o nos esqueceram no vazio."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Olhe para l\xE1. Archen Kaedra. O cume da nossa arrog\xE2ncia. N\xF3s achamos que poder\xEDamos prender a eternidade dentro de um artefato de cristal para curar o sol."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "N\xF3s rasgamos a malha do tempo... e aquilo que rastejou pela fenda agora ocupa o nosso altar."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "O caminho para o topo ainda existe, m\xE1quina. A ponte para o nosso maior pecado est\xE1 aberta. Suba... e entregue a miseric\xF3rdia que n\xF3s n\xE3o fomos dignos de forjar."
+    Next: fim
+    Event: 
+    Choices: []

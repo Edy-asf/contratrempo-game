@@ -10,7 +10,9 @@ namespace Icaro
     // "abrir_loja". O
     // ShopDirector faz ele aparecer depois de cada chefe e das salas de ShopSettings.MerchantRooms: surge com um relógio
     // ciano e um sopro, na frente do jogador; some quando a próxima luta começa ou o jogador se afasta muito. Um só por
-    // vez. Não sente o tempo de Kairós (tempo sem escala).
+    // vez. Não sente o tempo de Kairós (tempo sem escala). Cada encontro pode ter uma fala própria (ShopSettings.
+    // MerchantVisits): enquanto a apresentação (MerchantDialogue) não foi entendida, ele se apresenta; depois, fala a do
+    // encontro (e a repetição dela, da segunda vez em diante).
     [RequireComponent(typeof(DialogueNpc))]
     public class MerchantNpc : MonoBehaviour
     {
@@ -22,11 +24,13 @@ namespace Icaro
         public static MerchantNpc Current { get; private set; }
 
         ShopTerminal m_Shop;
+        DialogueNpc m_Npc;
+        DialogueDefinition m_Visit;
         bool m_OpenShop;
         float m_Age;
         float m_Leaving = -1f;
 
-        public static MerchantNpc SpawnAt(Vector3 position)
+        public static MerchantNpc SpawnAt(Vector3 position, DialogueDefinition visit = null)
         {
             if (Current)
                 Current.Leave();
@@ -51,12 +55,15 @@ namespace Icaro
 
             MerchantNpc merchant = go.AddComponent<MerchantNpc>();
             merchant.m_Shop = shop;
+            merchant.m_Npc = npc;
+            merchant.m_Visit = visit;
+            merchant.PickDialogue();
             Current = merchant;
             return merchant;
         }
 
         // Na frente do jogador, num ponto do NavMesh que ele enxerga (tenta para os lados e para trás)
-        public static MerchantNpc SpawnNearPlayer()
+        public static MerchantNpc SpawnNearPlayer(DialogueDefinition visit = null)
         {
             if (!BossTarget.Exists)
                 return null;
@@ -81,11 +88,11 @@ namespace Icaro
                     if (Physics.Linecast(feet + Vector3.up * 1.6f, hit.position + Vector3.up * 1.6f, ~0,
                             QueryTriggerInteraction.Ignore))
                         continue;
-                    return SpawnAt(hit.position);
+                    return SpawnAt(hit.position, visit);
                 }
             }
 
-            return SpawnAt(GroundTelegraph.GroundPoint(feet + forward * 3f));
+            return SpawnAt(GroundTelegraph.GroundPoint(feet + forward * 3f), visit);
         }
 
         void Start()
@@ -110,10 +117,26 @@ namespace Icaro
                 m_OpenShop = true;
         }
 
+        // A apresentação até ser entendida (comprar o tradutor no meio do encontro a faz tocar na próxima conversa);
+        // depois, a fala deste encontro
+        void PickDialogue()
+        {
+            if (!m_Npc || DialogueUI.Talking)
+                return;
+            DialogueDefinition intro = ShopDirector.Settings.MerchantDialogue;
+            if (!intro)
+            {
+                m_Npc.Dialogue = m_Visit ? m_Visit : FallbackDialogue();
+                return;
+            }
+            m_Npc.Dialogue = m_Visit && DialogueMemory.HasHeard(intro) ? m_Visit : intro;
+        }
+
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
             m_Age += dt;
+            PickDialogue();
 
             if (m_Leaving >= 0f)
             {

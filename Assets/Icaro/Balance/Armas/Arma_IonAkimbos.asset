@@ -29,9 +29,9 @@ MonoBehaviour:
   Akimbo: 1
   Suppressed: 0
   SpriteMuzzle: {x: 0.4177, y: 0.293}
-  SpriteHeight: 0.6999999
-  SpriteOffset: {x: -0.10620544, y: -0.14044654}
-  SpriteTilt: 1
+  SpriteHeight: 0.64
+  SpriteOffset: {x: -0.054866042, y: -0.1125448}
+  SpriteTilt: 10
   OverrideSpriteMuzzle: 0
   AimKickUp: 1.4
   AimKickSide: 0.4
@@ -49,3 +49,4 @@ MonoBehaviour:
   Range: 140
   AimMode: 0
   ProcCoefficient: 1
+  Skins: []

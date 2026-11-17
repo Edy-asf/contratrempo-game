@@ -39,6 +39,7 @@ namespace Icaro.EditorTools
             public MeshData Wet;
             public MeshData Dark;
             public MeshData[] Masked;   // topos grandes: lajes (variações), passos de transição e musgo (SplitMasked)
+            public MeshData MossSide;   // musgo escorrendo pela beira das faces laterais (com drape no SplitMasked)
         }
 
         struct Vert
@@ -51,18 +52,56 @@ namespace Icaro.EditorTools
         // Musgo nas faces com normal.y acima de 'mossSlope' (fora da água) e pedra molhada abaixo de 'waterLine'
         public Layers Split(float waterLine, float mossSlope = 0.7f) => SplitMasked(waterLine, mossSlope, null);
 
+        // ---------- escadas sem musgo (pedido do usuário em 2026-11-17) ----------
+
+        // Cada escada registra a linha das quinas (do alto ao pé) e a largura; os degraus, as muretas e os patamares
+        // dentro dessa faixa ficam de pedra: sem musgo no topo, sem lajes da máscara e sem a franja da beira
+        static readonly List<(Vector3 top, Vector3 bottom, float half)> s_NoMoss =
+            new List<(Vector3, Vector3, float)>();
+
+        public static void ClearNoMoss() => s_NoMoss.Clear();
+
+        public static void AddNoMoss(Vector3 top, Vector3 bottom, float width) =>
+            s_NoMoss.Add((top, bottom, width * 0.5f + 1.1f));
+
+        public static bool InNoMoss(Vector3 p)
+        {
+            foreach ((Vector3 top, Vector3 bottom, float half) in s_NoMoss)
+            {
+                Vector3 along = bottom - top;
+                var flat = new Vector2(along.x, along.z);
+                float length = flat.magnitude;
+                if (length < 0.01f)
+                    continue;
+                Vector2 dir = flat / length;
+                var d = new Vector2(p.x - top.x, p.z - top.z);
+                float t = Vector2.Dot(d, dir);
+                if (t < -1.2f || t > length + 1.2f)
+                    continue;
+                if (Mathf.Abs(dir.x * d.y - dir.y * d.x) > half)
+                    continue;
+                float line = top.y + along.y * Mathf.Clamp01(t / length);
+                if (p.y < line + 1.6f && p.y > line - 2.5f)
+                    return true;
+            }
+
+            return false;
+        }
+
         // Como Split, mas os topos com área acima de 'minArea' são cortados em quadrados de 'cell' metros alinhados no
         // mundo; cada pedaço vai para Masked[camada] pelo nível da máscara no meio dele, em 'steps' passos: 0 = laje
         // (sorteia uma das 'pavings' variações pelo quadrado), 1 a steps-1 = transições, steps = musgo. UVs no mundo:
         // xz / 'pavingTile' nas lajes e transições, xz / 'mossTile' no musgo.
         public Layers SplitMasked(float waterLine, float mossSlope, System.Func<Vector3, float> mask, int pavings = 3,
-            int steps = 6, float cell = 4f, float minArea = 6f, float pavingTile = 8f, float mossTile = 2f)
+            int steps = 6, float cell = 4f, float minArea = 6f, float pavingTile = 8f, float mossTile = 2f,
+            bool drape = false, bool binarySmall = false)
         {
             var layers = new Layers
             {
                 Tones = new MeshData[Tones.Length], Moss = new MeshData(), Wet = new MeshData(), Dark = m_Dark,
-                Masked = new MeshData[mask != null ? pavings + steps : 0],
+                Masked = new MeshData[mask != null ? pavings + steps : 0], MossSide = new MeshData(),
             };
+            DrapeCover cover = drape && !m_Single ? new DrapeCover(Tones) : null;
             for (int i = 0; i < layers.Masked.Length; i++)
                 layers.Masked[i] = new MeshData();
             var above = new List<Vert>(6);
@@ -84,16 +123,149 @@ namespace Icaro.EditorTools
                     }
 
                     bool top = triangle[0].Normal.y > mossSlope;
+                    bool bare = s_NoMoss.Count > 0 &&
+                                InNoMoss((triangle[0].Position + triangle[1].Position + triangle[2].Position) / 3f);
                     Clip(triangle, waterLine, above, below);
-                    if (top && mask != null && Area(triangle) > minArea)
+                    if (bare)
+                        AddPolygon(target, above);
+                    else if (top && mask != null && Area(triangle) > minArea)
                         AddMasked(layers.Masked, above, mask, pavings, steps, cell, pavingTile, mossTile);
+                    else if (top && mask != null && binarySmall)
+                    {
+                        // Topos pequenos (lajes soltas, capas de muro): a pedra limpa ou o musgo inteiro pela máscara
+                        Vector3 middle = (triangle[0].Position + triangle[1].Position + triangle[2].Position) / 3f;
+                        AddPolygon(mask(middle) > 0.5f ? layers.Moss : target, above);
+                    }
                     else
                         AddPolygon(top ? layers.Moss : target, above);
                     AddPolygon(layers.Wet, below);
+                    if (cover != null && !top && !bare)
+                        AddDrape(layers.MossSide, triangle, waterLine, mask, cover);
                 }
             }
 
             return layers;
+        }
+
+        // ---------- musgo escorrendo pela beira (2026-11-16) ----------
+
+        const float k_DrapeDepth = 1f;      // metros da franja (a textura tem 16 px)
+        const float k_DrapeOffset = 0.02f;  // à frente da face, para não piscar com ela
+        const float k_DrapeTile = 2f;       // metros por volta da textura na horizontal
+
+        // Faces de baixo das peças num balde de 2 m: a beira de cima de um bloco que tem outro bloco assentado em cima
+        // (fiadas de muro, colunas) não ganha a franja
+        sealed class DrapeCover
+        {
+            readonly Dictionary<long, List<(Vector3 a, Vector3 b, Vector3 c)>> m_Cells =
+                new Dictionary<long, List<(Vector3, Vector3, Vector3)>>();
+
+            static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
+
+            public DrapeCover(MeshData[] tones)
+            {
+                foreach (MeshData mesh in tones)
+                {
+                    for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                    {
+                        int i0 = mesh.Triangles[i], i1 = mesh.Triangles[i + 1], i2 = mesh.Triangles[i + 2];
+                        if (mesh.Normals[i0].y > -0.6f)
+                            continue;
+                        Vector3 a = mesh.Vertices[i0], b = mesh.Vertices[i1], c = mesh.Vertices[i2];
+                        int x0 = Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x)) / 2f), x1 = Mathf.FloorToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x)) / 2f);
+                        int z0 = Mathf.FloorToInt(Mathf.Min(a.z, Mathf.Min(b.z, c.z)) / 2f), z1 = Mathf.FloorToInt(Mathf.Max(a.z, Mathf.Max(b.z, c.z)) / 2f);
+                        if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400)
+                            continue;
+                        for (int x = x0; x <= x1; x++)
+                        for (int z = z0; z <= z1; z++)
+                        {
+                            if (!m_Cells.TryGetValue(Key(x, z), out var list))
+                                m_Cells[Key(x, z)] = list = new List<(Vector3, Vector3, Vector3)>();
+                            list.Add((a, b, c));
+                        }
+                    }
+                }
+            }
+
+            // Tem face de baixo cobrindo o ponto (no plano), de 3 cm abaixo a 30 cm acima dele
+            public bool Covered(Vector3 p)
+            {
+                if (!m_Cells.TryGetValue(Key(Mathf.FloorToInt(p.x / 2f), Mathf.FloorToInt(p.z / 2f)), out var list))
+                    return false;
+                foreach ((Vector3 a, Vector3 b, Vector3 c) in list)
+                {
+                    if (!Inside(p, a, b, c, out float y))
+                        continue;
+                    if (y > p.y - 0.03f && y < p.y + 0.3f)
+                        return true;
+                }
+
+                return false;
+            }
+
+            static bool Inside(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out float y)
+            {
+                y = 0f;
+                float d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+                if (Mathf.Abs(d) < 1e-6f)
+                    return false;
+                float l0 = ((b.z - c.z) * (p.x - c.x) + (c.x - b.x) * (p.z - c.z)) / d;
+                float l1 = ((c.z - a.z) * (p.x - c.x) + (a.x - c.x) * (p.z - c.z)) / d;
+                float l2 = 1f - l0 - l1;
+                if (l0 < -0.01f || l1 < -0.01f || l2 < -0.01f)
+                    return false;
+                y = l0 * a.y + l1 * b.y + l2 * c.y;
+                return true;
+            }
+        }
+
+        // A parte de cima de uma face lateral (até 1 m abaixo da beira de cima dela) vira a franja de musgo, 2 cm à
+        // frente; só se a beira está descoberta, fora da água e, com máscara, onde ela pede musgo
+        static void AddDrape(MeshData mesh, Vert[] triangle, float waterLine, System.Func<Vector3, float> mask,
+            DrapeCover cover)
+        {
+            Vector3 n = triangle[0].Normal;
+            if (n.y < -0.3f)
+                return;
+            var flat = new Vector3(n.x, 0f, n.z);
+            if (flat.sqrMagnitude < 0.04f)
+                return;
+            flat.Normalize();
+            Vector3 topVertex = triangle[0].Position;
+            for (int k = 1; k < 3; k++)
+            {
+                if (triangle[k].Position.y > topVertex.y)
+                    topVertex = triangle[k].Position;
+            }
+
+            float top = topVertex.y;
+            float low = Mathf.Min(triangle[0].Position.y, Mathf.Min(triangle[1].Position.y, triangle[2].Position.y));
+            // Peças baixas (lajes do chão, capas, degraus) ficam sem franja
+            if (top < waterLine + 0.3f || top - low < 0.5f && n.y < 0.2f)
+                return;
+            Vector3 inside = topVertex - flat * 0.08f;
+            if (cover.Covered(inside))
+                return;
+            if (mask != null && mask(inside) < 0.5f)
+                return;
+
+            var poly = new List<Vert>(6);
+            var under = new List<Vert>(6);
+            float cut = Mathf.Max(top - k_DrapeDepth, waterLine);
+            Clip(triangle, cut, poly, under);
+            if (poly.Count < 3)
+                return;
+            Vector3 tangent = Vector3.Cross(Vector3.up, flat);
+            for (int i = 0; i < poly.Count; i++)
+            {
+                Vert v = poly[i];
+                v.Position += n * k_DrapeOffset;
+                v.Uv = new Vector2(Vector3.Dot(v.Position, tangent) / k_DrapeTile,
+                    Mathf.Clamp(1f - (top - v.Position.y) / k_DrapeDepth, 0.002f, 0.998f));
+                poly[i] = v;
+            }
+
+            AddPolygon(mesh, poly);
         }
 
         static float Area(Vert[] t) =>

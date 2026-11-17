@@ -75,6 +75,7 @@ namespace Icaro.EditorTools
 
             var canyon = new GameObject("Desfiladeiro").transform;
             canyon.SetParent(world, false);
+            ManualAdjustmentsTool.Begin("Via_Desfiladeiro", rootRelative: true);
             BuildCanyon(start, bosque.Materials, coast, canyon);
             BuildForestWalls(start, bosque.Materials, coast, canyon);
 
@@ -87,6 +88,7 @@ namespace Icaro.EditorTools
             GridSceneKit.AddOcclusionArea("Oclusao_Desfiladeiro", canyon, middle + Vector3.up * 10f,
                 new Vector3(Mathf.Abs(end.x - start.x) + 2f * k_Bend + 60f, 40f, k_Length + 10f));
             Fill(transition.B, ArquipelagoBuilder.Theme());
+            ManualAdjustmentsTool.Apply(canyon, null);
             Debug.Log($"[Ícaro] Via: Bosque, desfiladeiro ({k_Length:0} m) e Arquipélago: {report}.");
         }
 
@@ -186,7 +188,12 @@ namespace Icaro.EditorTools
             // capim do planalto
             Material[] trailToRock = TextureBlend("Trilha_Rocha", forest.Path, coast.Cliff, 71);
             Material[] rockToSand = TextureBlend("Rocha_Areia", coast.Cliff, coast.Sand, 72);
-            Material[] wallSteps = BlendMaterials("Paredao", forest.Rock, coast.Cliff);
+            // Os paredões usam a rocha em camadas do Bosque nas duas pontas (2026-11-17, pedido do usuário: a textura
+            // de blocos quadrados do penhasco saiu do desfiladeiro), só a cor passa para a do penhasco
+            Color rockColor = GridTextureKit.AverageColor(forest.Rock), cliffColor = GridTextureKit.AverageColor(coast.Cliff);
+            Material cliffRock = GridTextureKit.Tinted($"{k_SceneName}_Rocha_Penhasco", forest.Rock,
+                new Color(Ratio(cliffColor.r, rockColor.r), Ratio(cliffColor.g, rockColor.g), Ratio(cliffColor.b, rockColor.b)));
+            Material[] wallSteps = BlendMaterials("Paredao", forest.Rock, cliffRock);
             Material[] grassSteps = TextureBlend("Capim", forest.Grass, coast.Grass, 73);
             float WallBlend(float t) => Smooth(0.18f, 0.6f, t);
 
@@ -407,7 +414,9 @@ namespace Icaro.EditorTools
                 var center = new Vector3(foot.x, y + h * 0.5f, foot.z);
                 var footprint = new Vector2(width, width * (0.8f + (float)random.NextDouble() * 0.3f));
                 RuinMesh mesh = steps[Step(blend, center, 5f, ((float)random.NextDouble() - 0.5f) * 0.15f)];
-                ArquipelagoRuinKit.Pillar(mesh.Pick(), center, footprint, h, tilt, width * 0.15f);
+                // Rocha lascada (2026-11-17, no lugar do bloco chanfrado)
+                RockShapes.Boulder(mesh.Pick(), center, new Vector3(footprint.x * 0.72f, h * 0.66f, footprint.y * 0.72f),
+                    tilt, random, float.NaN, 0.2f);
                 ArquipelagoRuinKit.VinesOnBlock(center, footprint, h, tilt, view, random);
                 y += h * 0.9f;
                 width *= 0.75f;

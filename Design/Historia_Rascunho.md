@@ -1,3 +1,5 @@
+> Versão antiga, substituída pela história do grupo de 2026-11-15: ver `Historia_Ate_Agora.txt`.
+
 # Rascunho da história (para revisar)
 
 Rascunho de 2026-11-12, feito a partir das decisões de `Historia_e_Sistemas.md`. Nada aqui está fechado: é uma proposta para o usuário cortar, trocar e reescrever. Os nomes são sugestões.

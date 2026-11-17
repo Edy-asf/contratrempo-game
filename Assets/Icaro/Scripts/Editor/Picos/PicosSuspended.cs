@@ -291,7 +291,7 @@ namespace Icaro.EditorTools
                     triangles.AddRange(new[] { a + j, a + j + 1, b + j + 1, a + j, b + j + 1, b + j });
             }
 
-            mesh.Clear();
+            mesh.Clear(false);   // false: sem guardar o formato antigo (um canal de cor sem dados ficava com lixo)
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);

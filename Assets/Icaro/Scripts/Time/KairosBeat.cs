@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Icaro
 {
     // Pulso de Kairós: o ritmo que acompanha o multiplicador de tempo. Com música, a fase vem do relógio dela
-    // (TimeMusic, 128 BPM acelerando até 1,35x no teto); sem música, avança sozinha em BpmFor. Acima de
+    // (TimeMusic, no BPM da faixa, acelerando até 1,35x no teto); sem música, avança sozinha em BpmFor. Acima de
     // DoubleTimeAbove (intensidade), o pulso visual bate em tempo dobrado.
     public static class KairosBeat
     {

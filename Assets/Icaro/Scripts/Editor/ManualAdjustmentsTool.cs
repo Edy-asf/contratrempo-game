@@ -11,58 +11,72 @@ namespace Icaro.EditorTools
 {
     // Ajuste fino à mão do cenário gerado. Vale para QUALQUER objeto da cena (pedido do usuário em 2026-11-14, depois
     // que uma hora de ajustes em filhos, malhas juntas, montanhas e cópias se perdeu ao gerar de novo):
-    // - Peças marcadas (GeneratedPiece: kit do Blender, construções, montanhas e rochas soltas, blocos): chave estável
-    //   (modelo + posição gerada em passos de 5 cm, + "#n" quando repete), pose no mundo, como antes.
-    // - Todo o resto (filhos das peças, malhas juntas, luzes, salas, o jogador...): referência estável pelo caminho na
-    //   cena ("~/Picos/Ruinas/Ruinas_3_4", "@<chave da peça>/Malha"; nomes repetidos ganham "#n"; o que nasce depois
-    //   dos ajustes, "~1.n" / "~2.n"). Depois de cada geração fica um retrato (UserSettings/Icaro) com a identidade
-    //   de cada objeto no arquivo da cena (GlobalObjectId) e a pose; o salvamento compara a cena com ele.
+    // - Peças marcadas (GeneratedPiece: kit do Blender, construções, montanhas e rochas soltas, blocos, árvores e moitas):
+    //   chave estável (modelo + posição gerada em passos de 5 cm, + "#n" quando repete), pose no mundo (ou na raiz da
+    //   região, nas regiões que andam).
+    // - Todo o resto (filhos das peças, malhas juntas, luzes, salas, o jogador...): referência estável pelo caminho
+    //   ("~/Picos/Ruinas/Ruinas_3_4", "@<chave da peça>/Malha"; nomes repetidos ganham "#n"; o que nasce depois dos
+    //   ajustes, "~1.n" / "~2.n"). Depois de cada geração fica um retrato (UserSettings/Icaro) com a identidade de cada
+    //   objeto no arquivo da cena (GlobalObjectId) e a pose; o salvamento compara a cena com ele.
     // - Cópias (Ctrl+D, Ctrl+C/V) de qualquer coisa e prefabs arrastados do Project: recriados a cada geração
     //   (clone do objeto de origem já gerado, ou o prefab).
+    // Regiões (2026-11-16): cada gerador é uma região (GeneratedPieceIndex com o Scope) e uma cena pode ter várias (a
+    // Via: Bosque, desfiladeiro e Arquipélago). A região que cobre a cena (Picos, Bosque) dá referências a partir da
+    // cena; as outras (RootRelative: Arquipélago, desfiladeiro), a partir da própria raiz, para valer em cenas
+    // diferentes. Os ajustes do Bosque valem no Bosque.unity e na Via (as duas montam o Bosque igual, no mesmo lugar).
     // A geração salva os ajustes sozinha antes de apagar a cena (AutoSave) e guarda cópias do asset (Backups).
     // Nada disto gasta sorteios do gerador: as outras peças nascem iguais.
     public static class ManualAdjustmentsTool
     {
-        static string s_Scope;
-        static List<(GameObject Go, string Model)> s_Pending;
-        static bool s_Adding;
+        sealed class Session
+        {
+            public string Scope;
+            public bool RootRelative;
+            public readonly List<(GameObject Go, string Model)> Pending = new List<(GameObject, string)>();
+            public readonly Dictionary<Transform, string> RefOf = new Dictionary<Transform, string>();
+            public readonly Dictionary<string, Transform> ByRef = new Dictionary<string, Transform>();
+            public readonly List<ManualAdjustments.Entry> Waiting = new List<ManualAdjustments.Entry>();   // objeto ainda não nasceu
+            public Transform Root;
+            public Scene Scene;
+            public GeneratedPieceIndex Index;
+            public System.Func<string, string, Transform, GameObject> Place;
+            public int Generic, GenericDeleted, Clones, Missing;
+            public string Generation;
+        }
 
-        // Referências estáveis dos objetos desta geração
-        static Dictionary<Transform, string> s_RefOf;
-        static Dictionary<string, Transform> s_ByRef;
-        static List<ManualAdjustments.Entry> s_Waiting;   // ajustes cujo objeto ainda não nasceu
-        static Transform s_Root;
-        static Scene s_Scene;
-        static System.Func<string, string, Transform, GameObject> s_Place;
-        static int s_Generic, s_GenericDeleted, s_Clones, s_Missing;
-        static string s_Generation;
+        static readonly List<Session> s_Sessions = new List<Session>();
+        static Session s_Current;
+        static bool s_Adding;
 
         const string k_CloneTag = "@clone:", k_AssetTag = "@asset:";
 
         static string ProjectRoot => Path.GetDirectoryName(Application.dataPath);
-        static string SnapshotPath(string scope) => Path.Combine(ProjectRoot, "UserSettings", "Icaro", $"AjustesGerados_{scope}.json");
+        static string SnapshotFolder => Path.Combine(ProjectRoot, "UserSettings", "Icaro");
         static string BackupFolder => Path.Combine(ProjectRoot, "UserSettings", "Icaro", "Backups");
 
-        public static void Begin(string scope)
+        // Um retrato por região e cena (o Bosque tem um no Bosque.unity e outro na Via); o nome antigo, só da região, é
+        // lido quando o novo ainda não existe
+        static string SnapshotPath(string scope, string scenePath) =>
+            Path.Combine(SnapshotFolder, $"AjustesGerados_{scope}@{Path.GetFileNameWithoutExtension(scenePath)}.json");
+
+        static string LegacySnapshotPath(string scope) => Path.Combine(SnapshotFolder, $"AjustesGerados_{scope}.json");
+
+        // Começa uma região na geração em curso (pode haver várias: a última começada recebe as peças registradas)
+        public static void Begin(string scope, bool rootRelative = false)
         {
-            s_Scope = scope;
-            s_Pending = new List<(GameObject, string)>();
-            s_RefOf = new Dictionary<Transform, string>();
-            s_ByRef = new Dictionary<string, Transform>();
-            s_Waiting = new List<ManualAdjustments.Entry>();
-            s_Generic = s_GenericDeleted = s_Clones = s_Missing = 0;
-            s_Generation = System.Guid.NewGuid().ToString("N");
+            s_Current = new Session
+            {
+                Scope = scope,
+                RootRelative = rootRelative,
+                Generation = System.Guid.NewGuid().ToString("N"),
+            };
+            s_Sessions.Add(s_Current);
         }
 
         public static void End()
         {
-            s_Scope = null;
-            s_Pending = null;
-            s_RefOf = null;
-            s_ByRef = null;
-            s_Waiting = null;
-            s_Root = null;
-            s_Place = null;
+            s_Sessions.Clear();
+            s_Current = null;
         }
 
         // Só as peças do kit (AR_ e PR_) destas pastas são recriadas pelo 'place' (com os materiais do bioma)
@@ -75,36 +89,89 @@ namespace Icaro.EditorTools
 
         public static void Register(GameObject go, string model)
         {
-            if (s_Scope != null && go && !s_Adding)
-                s_Pending.Add((go, model));
+            if (s_Current != null && go && !s_Adding)
+                s_Current.Pending.Add((go, model));
         }
 
         static int Step(float v) => Mathf.RoundToInt(v * 20f);
         static bool IsGeneric(string key) => key.StartsWith("~") || key.StartsWith("@");
 
-        // ---------- referências estáveis ----------
+        // Nome do objeto na referência: na Via as malhas do Bosque levam o prefixo "Via_Bosque"; sem ele, as
+        // referências do Bosque são as mesmas nas duas cenas
+        static string RefName(string scope, string name) =>
+            scope == "Bosque" && name.StartsWith("Via_Bosque") ? name.Substring(4) : name;
 
-        // Dá referência a todo objeto ainda sem uma, de cima para baixo, na ordem dos irmãos. 'tier' 0 = o que a
-        // geração pôs antes dos ajustes ("nome", "nome#1"...); 1 e 2 = o que nasce depois ("nome~1.0"...), para nunca
-        // colidir com as de antes
-        static void AssignRefs(Scene scene, int tier, Dictionary<Transform, string> refOf, Dictionary<string, Transform> byRef)
+        // ---------- regiões ----------
+
+        // Raiz de região mais próxima acima (ou o próprio objeto)
+        static GeneratedPieceIndex NearestIndex(Transform t)
         {
-            var counts = new Dictionary<string, int>();
-            foreach (GameObject go in scene.GetRootGameObjects())
-                AssignNode(go.transform, "~", tier, counts, refOf, byRef);
+            for (; t; t = t.parent)
+            {
+                var index = t.GetComponent<GeneratedPieceIndex>();
+                if (index)
+                    return index;
+            }
+            return null;
         }
 
-        static void AssignUnder(Transform t, string tRef, int tier, Dictionary<Transform, string> refOf, Dictionary<string, Transform> byRef)
+        // A região do objeto: a raiz mais próxima acima dele; fora de todas, a região que cobre a cena (se houver)
+        static GeneratedPieceIndex RegionOf(Transform t, IList<GeneratedPieceIndex> sceneIndices)
+        {
+            GeneratedPieceIndex index = NearestIndex(t);
+            if (index)
+                return index;
+            return sceneIndices.FirstOrDefault(i => !i.RootRelative && i.gameObject.scene == t.gameObject.scene);
+        }
+
+        // Outra região começa aqui: a descida para (o objeto e os filhos são dela)
+        static bool OtherRegion(Transform t, string scope)
+        {
+            var index = t.GetComponent<GeneratedPieceIndex>();
+            return index && index.Scope != scope;
+        }
+
+        static Vector3 ToRegion(Transform root, bool rel, Vector3 world) => rel && root ? root.InverseTransformPoint(world) : world;
+        static Quaternion ToRegion(Transform root, bool rel, Quaternion world) =>
+            rel && root ? Quaternion.Inverse(root.rotation) * world : world;
+        static Vector3 FromRegion(Transform root, bool rel, Vector3 p) => rel && root ? root.TransformPoint(p) : p;
+        static Quaternion FromRegion(Transform root, bool rel, Quaternion r) => rel && root ? root.rotation * r : r;
+
+        // ---------- referências estáveis ----------
+
+        // Dá referência a todo objeto da região ainda sem uma, de cima para baixo, na ordem dos irmãos. 'tier' 0 = o que
+        // a geração pôs antes dos ajustes ("nome", "nome#1"...); 1 e 2 = o que nasce depois ("nome~1.0"...), para nunca
+        // colidir com as de antes
+        static void AssignRefs(Scene scene, string scope, Transform root, bool rel, int tier,
+            Dictionary<Transform, string> refOf, Dictionary<string, Transform> byRef)
+        {
+            var counts = new Dictionary<string, int>();
+            if (rel)
+            {
+                if (!root)
+                    return;
+                refOf[root] = "~";
+                byRef["~"] = root;
+                foreach (Transform child in root)
+                    AssignNode(child, "~", scope, tier, counts, refOf, byRef);
+                return;
+            }
+            foreach (GameObject go in scene.GetRootGameObjects())
+                AssignNode(go.transform, "~", scope, tier, counts, refOf, byRef);
+        }
+
+        static void AssignUnder(Transform t, string tRef, string scope, int tier, Dictionary<Transform, string> refOf,
+            Dictionary<string, Transform> byRef)
         {
             var counts = new Dictionary<string, int>();
             foreach (Transform child in t)
-                AssignNode(child, tRef, tier, counts, refOf, byRef);
+                AssignNode(child, tRef, scope, tier, counts, refOf, byRef);
         }
 
-        static void AssignNode(Transform t, string parentRef, int tier, Dictionary<string, int> siblingCounts,
+        static void AssignNode(Transform t, string parentRef, string scope, int tier, Dictionary<string, int> siblingCounts,
             Dictionary<Transform, string> refOf, Dictionary<string, Transform> byRef)
         {
-            if (t.hideFlags != HideFlags.None)
+            if (t.hideFlags != HideFlags.None || OtherRegion(t, scope))
                 return;
             if (!refOf.TryGetValue(t, out string myRef))
             {
@@ -113,9 +180,10 @@ namespace Icaro.EditorTools
                     myRef = "@" + piece.Key;
                 else
                 {
-                    siblingCounts.TryGetValue(t.name, out int n);
-                    siblingCounts[t.name] = n + 1;
-                    string seg = tier == 0 ? (n == 0 ? t.name : $"{t.name}#{n}") : $"{t.name}~{tier}.{n}";
+                    string name = RefName(scope, t.name);
+                    siblingCounts.TryGetValue(name, out int n);
+                    siblingCounts[name] = n + 1;
+                    string seg = tier == 0 ? (n == 0 ? name : $"{name}#{n}") : $"{name}~{tier}.{n}";
                     myRef = $"{parentRef}/{seg}";
                 }
                 if (byRef.ContainsKey(myRef))
@@ -123,61 +191,70 @@ namespace Icaro.EditorTools
                 refOf[t] = myRef;
                 byRef[myRef] = t;
             }
-            AssignUnder(t, myRef, tier, refOf, byRef);
+            AssignUnder(t, myRef, scope, tier, refOf, byRef);
         }
 
-        static Transform Resolve(string reference, out bool sceneRoot)
+        static Transform Resolve(Session s, string reference, out bool sceneRoot)
         {
             sceneRoot = reference == "/";
             if (sceneRoot || string.IsNullOrEmpty(reference))
                 return null;
-            return s_ByRef.TryGetValue(reference, out Transform t) && t ? t : null;
+            return s.ByRef.TryGetValue(reference, out Transform t) && t ? t : null;
         }
 
         // ---------- na geração ----------
 
-        // 'place' põe uma peça do kit (modelo, pasta, pai) com os materiais do bioma; a pose vem depois
+        // Aplica os ajustes da região começada por último. 'root' é a raiz dela (recebe o índice); 'place' põe uma peça
+        // do kit (modelo, pasta, pai) com os materiais do bioma; a pose vem depois
         public static void Apply(Transform root, System.Func<string, string, Transform, GameObject> place)
         {
-            if (s_Scope == null)
+            Session s = s_Current;
+            if (s == null)
                 return;
-            s_Root = root;
-            s_Scene = root.gameObject.scene;
-            s_Place = place;
+            s.Root = root;
+            s.Scene = root.gameObject.scene;
+            s.Place = place;
+            bool rel = s.RootRelative;
 
             var counts = new Dictionary<string, int>();
             var pieces = new List<GeneratedPiece>();
-            foreach (var (go, model) in s_Pending)
+            foreach (var (go, model) in s.Pending)
             {
                 if (!go)
                     continue;
                 Transform t = go.transform;
-                Vector3 p = t.position;
+                Vector3 p = ToRegion(root, rel, t.position);
                 string baseKey = $"{model}@{Step(p.x)},{Step(p.y)},{Step(p.z)}";
                 counts.TryGetValue(baseKey, out int n);
                 counts[baseKey] = n + 1;
                 var piece = go.AddComponent<GeneratedPiece>();
                 piece.Key = n == 0 ? baseKey : $"{baseKey}#{n}";
                 piece.Model = model;
+                piece.RegionSpace = rel;
                 piece.GeneratedPosition = p;
-                piece.GeneratedRotation = t.rotation;
+                piece.GeneratedRotation = ToRegion(root, rel, t.rotation);
                 piece.GeneratedScale = t.localScale;
                 pieces.Add(piece);
             }
+            s.Pending.Clear();
 
-            var index = root.gameObject.AddComponent<GeneratedPieceIndex>();
-            index.Scope = s_Scope;
+            var index = root.gameObject.GetComponent<GeneratedPieceIndex>();
+            if (!index)
+                index = root.gameObject.AddComponent<GeneratedPieceIndex>();
+            index.Scope = s.Scope;
             index.Keys = pieces.Select(x => x.Key).ToList();
-            index.Generation = s_Generation;
+            index.Generation = s.Generation;
+            index.RootRelative = rel;
+            s.Index = index;
 
-            // Referência de cada objeto da cena como a geração o pôs (antes de qualquer ajuste)
-            AssignRefs(s_Scene, 0, s_RefOf, s_ByRef);
+            // Referência de cada objeto da região como a geração o pôs (antes de qualquer ajuste)
+            AssignRefs(s.Scene, s.Scope, root, rel, 0, s.RefOf, s.ByRef);
 
             int moved = 0, hidden = 0, deleted = 0, added = 0;
             ManualAdjustments data = ManualAdjustments.Load(false);
             if (data)
             {
-                Dictionary<string, ManualAdjustments.Entry> map = data.ForScope(s_Scope);
+                Dictionary<string, ManualAdjustments.Entry> map = data.ForScope(s.Scope);
                 var used = new HashSet<string>();
                 var toDelete = new List<GameObject>();
                 // Pais antes dos filhos: o filho sem ajuste acompanha o pai, o com ajuste fica onde foi salvo
@@ -191,7 +268,7 @@ namespace Icaro.EditorTools
                         toDelete.Add(piece.gameObject);
                         continue;
                     }
-                    piece.transform.SetPositionAndRotation(e.Position, e.Rotation);
+                    piece.transform.SetPositionAndRotation(FromRegion(root, rel, e.Position), FromRegion(root, rel, e.Rotation));
                     piece.transform.localScale = e.Scale;
                     moved++;
                     if (e.Hidden)
@@ -218,15 +295,15 @@ namespace Icaro.EditorTools
                         if (!e.Added || IsCopyModel(e.Model))
                             continue;
                         used.Add(e.Key);
-                        Transform parent = AddedParent(e);
-                        GameObject go = place(e.Model, e.Folder, parent);
+                        Transform parent = AddedParent(s, e);
+                        GameObject go = place?.Invoke(e.Model, e.Folder, parent);
                         if (!go)
                         {
-                            s_Missing++;
+                            s.Missing++;
                             Debug.LogWarning($"[Ícaro] Ajuste manual: não consegui recriar {e.Model} ({e.Key}).");
                             continue;
                         }
-                        PoseAdded(go, e);
+                        PoseAdded(s, go, e);
                         added++;
                     }
                 }
@@ -240,77 +317,82 @@ namespace Icaro.EditorTools
                     if (IsGeneric(e.Key) || (e.Added && IsCopyModel(e.Model)))
                     {
                         used.Add(e.Key);
-                        s_Waiting.Add(e);
+                        s.Waiting.Add(e);
                     }
-                RunWaiting();
+                RunWaiting(s);
 
                 foreach (var pair in map)
                     if (!used.Contains(pair.Key))
                     {
-                        s_Missing++;
-                        Debug.LogWarning($"[Ícaro] Ajuste manual sem peça ({s_Scope}): {pair.Key}. O código mudou e ela nasce em " +
-                            "outro lugar ou não nasce mais; ajuste de novo e salve (o ajuste antigo fica guardado até lá).");
+                        s.Missing++;
+                        Debug.LogWarning($"[Ícaro] Ajuste manual sem peça ({s.Scope}): {pair.Key}. O código mudou e ela nasce em " +
+                            "outro lugar ou não nasce mais (ou só existe na outra cena da região); ajuste de novo e salve " +
+                            "(o ajuste antigo fica guardado até lá).");
                     }
             }
 
             Physics.SyncTransforms();
-            Debug.Log($"[Ícaro] Ajustes manuais ({s_Scope}): {pieces.Count} peças marcadas, {s_RefOf.Count} objetos rastreados; " +
+            Debug.Log($"[Ícaro] Ajustes manuais ({s.Scope}): {pieces.Count} peças marcadas, {s.RefOf.Count} objetos rastreados; " +
                 $"{moved} peças ajustadas, {hidden} desligadas, {deleted} apagadas, {added} do kit adicionadas, " +
-                $"{s_Generic} objetos ajustados, {s_GenericDeleted} apagados, {s_Clones} cópias recriadas.");
+                $"{s.Generic} objetos ajustados, {s.GenericDeleted} apagados, {s.Clones} cópias recriadas.");
         }
 
         // Depois do resto da geração (salas, sprites), antes do detalhe de longe: os ajustes de objetos que nasceram
-        // depois do Apply
+        // depois do Apply, em todas as regiões da geração
         public static void ApplyLate()
         {
-            if (s_Scope == null || s_RefOf == null || !s_Root)
-                return;
-            AssignRefs(s_Scene, 1, s_RefOf, s_ByRef);
-            RunWaiting();
-            foreach (ManualAdjustments.Entry e in s_Waiting)
+            foreach (Session s in s_Sessions)
             {
-                s_Missing++;
-                Debug.LogWarning($"[Ícaro] Ajuste manual sem objeto ({s_Scope}): {e.Key}{(e.Added ? $" (cópia de {e.Model})" : "")}. " +
-                    "O código mudou e o objeto não nasce mais com esse nome; o ajuste fica guardado.");
+                if (!s.Root)
+                    continue;
+                AssignRefs(s.Scene, s.Scope, s.Root, s.RootRelative, 1, s.RefOf, s.ByRef);
+                RunWaiting(s);
+                foreach (ManualAdjustments.Entry e in s.Waiting)
+                {
+                    s.Missing++;
+                    Debug.LogWarning($"[Ícaro] Ajuste manual sem objeto ({s.Scope}): {e.Key}{(e.Added ? $" (cópia de {e.Model})" : "")}. " +
+                        "O código mudou e o objeto não nasce mais com esse nome (ou só existe na outra cena da região); o " +
+                        "ajuste fica guardado.");
+                }
+                s.Waiting.Clear();
+                Debug.Log($"[Ícaro] Ajustes manuais ({s.Scope}), no fim: {s.Generic} objetos ajustados, {s.GenericDeleted} apagados, " +
+                    $"{s.Clones} cópias recriadas, {s.Missing} ajustes sem objeto.");
             }
-            s_Waiting.Clear();
             Physics.SyncTransforms();
-            Debug.Log($"[Ícaro] Ajustes manuais ({s_Scope}), no fim: {s_Generic} objetos ajustados, {s_GenericDeleted} apagados, " +
-                $"{s_Clones} cópias recriadas, {s_Missing} ajustes sem objeto.");
         }
 
         // Aplica os ajustes que já acham o objeto; repete enquanto cópias novas abrirem caminho para outros
-        static void RunWaiting()
+        static void RunWaiting(Session s)
         {
             bool progress = true;
-            while (progress && s_Waiting.Count > 0)
+            while (progress && s.Waiting.Count > 0)
             {
                 progress = false;
-                for (int i = 0; i < s_Waiting.Count; i++)
+                for (int i = 0; i < s.Waiting.Count; i++)
                 {
-                    ManualAdjustments.Entry e = s_Waiting[i];
-                    bool done = e.Added ? TryClone(e) : TryGeneric(e);
+                    ManualAdjustments.Entry e = s.Waiting[i];
+                    bool done = e.Added ? TryClone(s, e) : TryGeneric(s, e);
                     if (!done)
                         continue;
-                    s_Waiting.RemoveAt(i--);
+                    s.Waiting.RemoveAt(i--);
                     progress = true;
                 }
             }
         }
 
-        static bool TryGeneric(ManualAdjustments.Entry e)
+        static bool TryGeneric(Session s, ManualAdjustments.Entry e)
         {
-            if (!s_ByRef.TryGetValue(e.Key, out Transform t) || !t)
+            if (!s.ByRef.TryGetValue(e.Key, out Transform t) || !t || t == s.Root)
                 return false;
             if (e.Deleted)
             {
                 Object.DestroyImmediate(t.gameObject);
-                s_GenericDeleted++;
+                s.GenericDeleted++;
                 return true;
             }
             if (!string.IsNullOrEmpty(e.ParentRef))
             {
-                Transform parent = Resolve(e.ParentRef, out bool sceneRoot);
+                Transform parent = Resolve(s, e.ParentRef, out bool sceneRoot);
                 if (!parent && !sceneRoot)
                     return false;   // o pai ainda não nasceu
                 t.SetParent(parent, false);
@@ -320,20 +402,20 @@ namespace Icaro.EditorTools
             t.localScale = e.Scale;
             if (t.gameObject.activeSelf == e.Hidden)
                 t.gameObject.SetActive(!e.Hidden);
-            s_Generic++;
+            s.Generic++;
             return true;
         }
 
         static bool IsCopyModel(string model) =>
             !string.IsNullOrEmpty(model) && (model.StartsWith(k_CloneTag) || model.StartsWith(k_AssetTag));
 
-        static bool TryClone(ManualAdjustments.Entry e)
+        static bool TryClone(Session s, ManualAdjustments.Entry e)
         {
-            Transform parent = Resolve(e.ParentRef, out bool sceneRoot);
+            Transform parent = Resolve(s, e.ParentRef, out bool sceneRoot);
             if (!parent && !sceneRoot && !string.IsNullOrEmpty(e.ParentRef))
                 return false;
             if (!parent && !sceneRoot)
-                parent = s_Root;
+                parent = s.Root;
 
             GameObject go;
             if (e.Model.StartsWith(k_AssetTag))
@@ -341,13 +423,13 @@ namespace Icaro.EditorTools
                 var asset = AssetDatabase.LoadAssetAtPath<GameObject>(e.Model.Substring(k_AssetTag.Length));
                 if (!asset)
                     return false;
-                go = (GameObject)PrefabUtility.InstantiatePrefab(asset, s_Scene);
+                go = (GameObject)PrefabUtility.InstantiatePrefab(asset, s.Scene);
                 go.transform.SetParent(parent, false);
             }
             else
             {
                 string source = e.Model.Substring(k_CloneTag.Length);
-                if (!s_ByRef.TryGetValue(source, out Transform original) || !original)
+                if (!s.ByRef.TryGetValue(source, out Transform original) || !original)
                     return false;
                 go = Object.Instantiate(original.gameObject, parent, false);
                 foreach (GeneratedPiece marker in go.GetComponentsInChildren<GeneratedPiece>(true))
@@ -357,22 +439,22 @@ namespace Icaro.EditorTools
             }
             if (!string.IsNullOrEmpty(e.Name))
                 go.name = e.Name;
-            PoseAdded(go, e);
-            s_Clones++;
+            PoseAdded(s, go, e);
+            s.Clones++;
             return true;
         }
 
-        static Transform AddedParent(ManualAdjustments.Entry e)
+        static Transform AddedParent(Session s, ManualAdjustments.Entry e)
         {
             if (e.Local)
             {
-                Transform p = Resolve(e.ParentRef, out bool sceneRoot);
-                return p || sceneRoot ? p : s_Root;
+                Transform p = Resolve(s, e.ParentRef, out bool sceneRoot);
+                return p || sceneRoot ? p : s.Root;
             }
-            return string.IsNullOrEmpty(e.ParentPath) ? s_Root : s_Root.Find(e.ParentPath) ?? s_Root;
+            return string.IsNullOrEmpty(e.ParentPath) ? s.Root : s.Root.Find(e.ParentPath) ?? s.Root;
         }
 
-        static void PoseAdded(GameObject go, ManualAdjustments.Entry e)
+        static void PoseAdded(Session s, GameObject go, ManualAdjustments.Entry e)
         {
             Transform t = go.transform;
             if (e.Local)
@@ -383,7 +465,7 @@ namespace Icaro.EditorTools
             }
             else
             {
-                t.SetPositionAndRotation(e.Position, e.Rotation);
+                t.SetPositionAndRotation(FromRegion(s.Root, s.RootRelative, e.Position), FromRegion(s.Root, s.RootRelative, e.Rotation));
                 t.localScale = e.Scale;
             }
             var piece = go.GetComponent<GeneratedPiece>();
@@ -391,6 +473,7 @@ namespace Icaro.EditorTools
                 piece = go.AddComponent<GeneratedPiece>();
             piece.Key = e.Key;
             piece.Model = e.Model;
+            piece.RegionSpace = false;
             piece.GeneratedPosition = t.position;
             piece.GeneratedRotation = t.rotation;
             piece.GeneratedScale = t.localScale;
@@ -398,9 +481,9 @@ namespace Icaro.EditorTools
                 go.SetActive(false);
             // Os filhos da cópia ganham referência própria ("@+chave/..."), para ajustes neles também valerem
             string reference = "@" + e.Key;
-            s_RefOf[t] = reference;
-            s_ByRef[reference] = t;
-            AssignUnder(t, reference, 0, s_RefOf, s_ByRef);
+            s.RefOf[t] = reference;
+            s.ByRef[reference] = t;
+            AssignUnder(t, reference, s.Scope, 0, s.RefOf, s.ByRef);
         }
 
         static int Depth(GeneratedPiece p)
@@ -428,25 +511,44 @@ namespace Icaro.EditorTools
         {
             public string Scene, Scope, Generation;
             public List<Record> Records = new List<Record>();
+            // Chaves das peças marcadas presentes no retrato (as cópias recriadas inclusive): uma cópia só sai do asset
+            // quando foi apagada nesta cena (pode faltar na outra cena da região por outro motivo)
+            public List<string> Pieces = new List<string>();
         }
 
-        // Depois de salvar a cena gerada: a identidade e a pose de cada objeto rastreado
+        // Depois de salvar a cena gerada: a identidade e a pose de cada objeto rastreado, em cada região dela
         public static void TakeSnapshot(Scene scene)
         {
-            if (s_Scope == null || s_RefOf == null)
-                return;
-            AssignRefs(scene, 2, s_RefOf, s_ByRef);
-            WriteSnapshot(scene, s_Scope, s_Generation, s_RefOf);
+            foreach (Session s in s_Sessions)
+            {
+                if (!s.Root || s.Scene != scene)
+                    continue;
+                AssignRefs(scene, s.Scope, s.Root, s.RootRelative, 2, s.RefOf, s.ByRef);
+                WriteSnapshot(scene, s.Scope, s.Generation, s.RefOf, PieceKeys(scene, s.Index));
+            }
         }
 
-        static void WriteSnapshot(Scene scene, string scope, string generation, Dictionary<Transform, string> refOf)
+        static List<string> PieceKeys(Scene scene, GeneratedPieceIndex index)
         {
-            var list = refOf.Where(p => p.Key && p.Key.gameObject.scene == scene && !IsPieceRoot(p.Key))
+            GeneratedPieceIndex[] all = SceneIndices(scene);
+            return Object.FindObjectsByType<GeneratedPiece>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(p => p.gameObject.scene == scene && !string.IsNullOrEmpty(p.Key) && RegionOf(p.transform, all) == index)
+                .Select(p => p.Key).Distinct().ToList();
+        }
+
+        static GeneratedPieceIndex[] SceneIndices(Scene scene) =>
+            Object.FindObjectsByType<GeneratedPieceIndex>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(i => i.gameObject.scene == scene).ToArray();
+
+        static void WriteSnapshot(Scene scene, string scope, string generation, Dictionary<Transform, string> refOf,
+            List<string> pieces)
+        {
+            var list = refOf.Where(p => p.Key && p.Key.gameObject.scene == scene && p.Value != "~" && !IsPieceRoot(p.Key))
                 .OrderBy(p => p.Value, System.StringComparer.Ordinal).ToList();
             var objects = list.Select(p => (Object)p.Key.gameObject).ToArray();
             var ids = new GlobalObjectId[objects.Length];
             GlobalObjectId.GetGlobalObjectIdsSlow(objects, ids);
-            var snapshot = new Snapshot { Scene = scene.path, Scope = scope, Generation = generation };
+            var snapshot = new Snapshot { Scene = scene.path, Scope = scope, Generation = generation, Pieces = pieces };
             for (int i = 0; i < list.Count; i++)
             {
                 Transform t = list[i].Key;
@@ -461,7 +563,7 @@ namespace Icaro.EditorTools
                     Active = t.gameObject.activeSelf,
                 });
             }
-            string path = SnapshotPath(scope);
+            string path = SnapshotPath(scope, scene.path);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, JsonUtility.ToJson(snapshot));
         }
@@ -483,9 +585,11 @@ namespace Icaro.EditorTools
             return refOf.TryGetValue(p, out string r) ? r : null;
         }
 
-        static Snapshot LoadSnapshot(string scope)
+        static Snapshot LoadSnapshot(string scope, string scenePath)
         {
-            string path = SnapshotPath(scope);
+            string path = SnapshotPath(scope, scenePath);
+            if (!File.Exists(path))
+                path = LegacySnapshotPath(scope);
             if (!File.Exists(path))
                 return null;
             try
@@ -507,7 +611,7 @@ namespace Icaro.EditorTools
             Scene scene = SceneManager.GetActiveScene();
             if (scene.path != scenePath)
                 return;
-            if (Object.FindObjectsByType<GeneratedPieceIndex>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0)
+            if (SceneIndices(scene).Length == 0)
                 return;
             Debug.Log("[Ícaro] Ajustes manuais: salvando o que foi mexido na cena antes de gerar de novo.");
             Save(true);
@@ -518,9 +622,29 @@ namespace Icaro.EditorTools
 
         static readonly Regex k_CopySuffix = new Regex(@"\s\(\d+\)$");
 
+        sealed class Counts
+        {
+            public int Moved, Hidden, Deleted, Restored, GenericChanged, GenericDeleted, Added, RemovedAdds, SkippedNew;
+            public bool NoSnapshot;
+        }
+
+        // Estado de uma região durante o salvamento
+        sealed class RegionSave
+        {
+            public GeneratedPieceIndex Index;
+            public string Scope;
+            public Transform Root;
+            public bool Rel;
+            public Snapshot Snapshot;
+            public Dictionary<Transform, Record> Tracked = new Dictionary<Transform, Record>();
+            public GameObject[] Resolved;
+            public Dictionary<Transform, string> RefOfNow = new Dictionary<Transform, string>();
+        }
+
         static void Save(bool auto)
         {
-            GeneratedPieceIndex[] indices = Object.FindObjectsByType<GeneratedPieceIndex>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Scene scene = SceneManager.GetActiveScene();
+            GeneratedPieceIndex[] indices = SceneIndices(scene);
             if (indices.Length == 0)
             {
                 if (!auto)
@@ -528,31 +652,96 @@ namespace Icaro.EditorTools
                         "entrou agora) e depois ajuste as peças.", "OK");
                 return;
             }
-            GeneratedPieceIndex mainIndex = indices[0];
-            string scope = mainIndex.Scope;
-            Transform root = mainIndex.transform;
-            Scene scene = root.gameObject.scene;
+            // Nada estragado (NaN, escala zerada) vira ajuste: volta para a pose gerada antes de comparar
+            SceneSanityTool.FixTransforms(scene, false);
 
             ManualAdjustments data = ManualAdjustments.Load(true);
             Backup();
             Undo.RecordObject(data, "Salvar ajustes manuais");
 
-            // Retrato da geração: só vale se for desta cena e desta geração
-            Snapshot snapshot = LoadSnapshot(scope);
-            if (snapshot != null && (snapshot.Scene != scene.path || string.IsNullOrEmpty(mainIndex.Generation) ||
-                snapshot.Generation != mainIndex.Generation))
+            var total = new Counts();
+            var regions = new List<RegionSave>();
+            foreach (GeneratedPieceIndex index in indices)
+                regions.Add(SaveRegion(scene, index, indices, data, total, auto));
+
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+
+            // Retrato novo: o estado salvo agora (com as cópias e os filhos delas), para o próximo salvamento comparar
+            if (!auto && !string.IsNullOrEmpty(scene.path) && regions.Any(r => r.Snapshot != null))
             {
-                Debug.LogWarning("[Ícaro] Ajustes manuais: o retrato guardado é de outra geração da cena; só as peças marcadas " +
-                    "entram neste salvamento. Gere a cena de novo para rastrear todos os objetos.");
+                EditorSceneManager.SaveScene(scene);
+                GeneratedPiece[] allPieces = Object.FindObjectsByType<GeneratedPiece>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                foreach (RegionSave r in regions)
+                {
+                    if (r.Snapshot == null)
+                        continue;
+                    foreach (GeneratedPiece piece in allPieces)
+                        if (piece.gameObject.scene == scene && !string.IsNullOrEmpty(piece.Key) &&
+                            RegionOf(piece.transform, indices) == r.Index)
+                        {
+                            string reference = "@" + piece.Key;
+                            r.RefOfNow[piece.transform] = reference;
+                            bool original = piece.transform.Cast<Transform>().Any(r.Tracked.ContainsKey);
+                            if (!original)
+                                AssignUnder(piece.transform, reference, r.Scope, 0, r.RefOfNow, new Dictionary<string, Transform>());
+                        }
+                    WriteSnapshot(scene, r.Scope, r.Index.Generation, r.RefOfNow, PieceKeys(scene, r.Index));
+                }
+            }
+
+            string scopes = string.Join(", ", indices.Select(i => i.Scope));
+            string message = $"Regiões: {scopes}. {total.Moved} peças movidas, {total.Hidden} desligadas, {total.Deleted} apagadas; " +
+                $"{total.GenericChanged} outros objetos mexidos, {total.GenericDeleted} apagados; {total.Added} adicionadas ou " +
+                $"copiadas ({total.RemovedAdds} apagadas depois); {total.Restored} voltaram ao lugar gerado" +
+                (total.SkippedNew > 0 ? $"; {total.SkippedNew} objetos novos sem origem ficaram de fora (veja os avisos)" : "") + ".";
+            Debug.Log($"[Ícaro] Ajustes manuais salvos em {ManualAdjustments.AssetPath}: {message} Valem na próxima geração.", data);
+            if (!auto)
+            {
+                string warn = total.NoSnapshot
+                    ? "\n\nATENÇÃO: uma região está sem o retrato desta geração; só as peças marcadas entraram. Gere a cena de " +
+                      "novo antes de ajustar filhos, malhas juntas e cópias."
+                    : "";
+                string lost = total.SkippedNew > 0
+                    ? $"\n\nATENÇÃO: {total.SkippedNew} objeto(s) novo(s) não são cópia de nada gerado nem prefab e NÃO foram " +
+                      "salvos (veja o Console)."
+                    : "";
+                EditorUtility.DisplayDialog("Ajustes manuais", "Ajustes salvos.\n\n" + message + warn + lost +
+                    "\n\nUma cópia do arquivo anterior fica em UserSettings/Icaro/Backups.", "OK");
+            }
+        }
+
+        static RegionSave SaveRegion(Scene scene, GeneratedPieceIndex index, GeneratedPieceIndex[] indices,
+            ManualAdjustments data, Counts total, bool auto)
+        {
+            var r = new RegionSave
+            {
+                Index = index,
+                Scope = index.Scope,
+                Root = index.transform,
+                Rel = index.RootRelative,
+            };
+            string scope = r.Scope;
+
+            // Retrato da geração: só vale se for desta cena e desta geração
+            Snapshot snapshot = LoadSnapshot(scope, scene.path);
+            if (snapshot != null && (snapshot.Scene != scene.path || string.IsNullOrEmpty(index.Generation) ||
+                snapshot.Generation != index.Generation))
+            {
+                Debug.LogWarning($"[Ícaro] Ajustes manuais ({scope}): o retrato guardado é de outra geração da cena; só as " +
+                    "peças marcadas entram neste salvamento. Gere a cena de novo para rastrear todos os objetos.");
                 snapshot = null;
             }
-            if (snapshot == null && !auto)
-                Debug.LogWarning("[Ícaro] Ajustes manuais: sem o retrato da geração, filhos, malhas juntas e cópias de objetos sem " +
-                    "marca não entram. Gere a cena de novo uma vez com esta versão.");
+            if (snapshot == null)
+            {
+                total.NoSnapshot = true;
+                if (!auto)
+                    Debug.LogWarning($"[Ícaro] Ajustes manuais ({scope}): sem o retrato da geração, filhos, malhas juntas e " +
+                        "cópias de objetos sem marca não entram. Gere a cena de novo uma vez com esta versão.");
+            }
+            r.Snapshot = snapshot;
 
             // Objetos do retrato, como estão agora (null = apagado)
-            var tracked = new Dictionary<Transform, Record>();
-            GameObject[] resolved = null;
             if (snapshot != null)
             {
                 var ids = new GlobalObjectId[snapshot.Records.Count];
@@ -560,10 +749,10 @@ namespace Icaro.EditorTools
                     GlobalObjectId.TryParse(snapshot.Records[i].Id, out ids[i]);
                 var objects = new Object[ids.Length];
                 GlobalObjectId.GlobalObjectIdentifiersToObjectsSlow(ids, objects);
-                resolved = objects.Select(o => o as GameObject).ToArray();
-                for (int i = 0; i < resolved.Length; i++)
-                    if (resolved[i] && resolved[i].scene == scene)
-                        tracked[resolved[i].transform] = snapshot.Records[i];
+                r.Resolved = objects.Select(o => o as GameObject).ToArray();
+                for (int i = 0; i < r.Resolved.Length; i++)
+                    if (r.Resolved[i] && r.Resolved[i].scene == scene)
+                        r.Tracked[r.Resolved[i].transform] = snapshot.Records[i];
             }
 
             // Cópias de peças marcadas levam a marca da original: a mais perto da pose gerada continua a original, as
@@ -571,9 +760,14 @@ namespace Icaro.EditorTools
             var present = new Dictionary<string, GeneratedPiece>();
             var addedPieces = new List<GeneratedPiece>();
             foreach (var group in Object.FindObjectsByType<GeneratedPiece>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                .Where(p => !string.IsNullOrEmpty(p.Key) && p.gameObject.scene == scene).GroupBy(p => p.Key))
+                .Where(p => !string.IsNullOrEmpty(p.Key) && p.gameObject.scene == scene && RegionOf(p.transform, indices) == index)
+                .GroupBy(p => p.Key))
             {
-                var list = group.OrderBy(p => (p.transform.position - p.GeneratedPosition).sqrMagnitude).ToList();
+                var list = group.OrderBy(p =>
+                {
+                    p.GeneratedWorld(out Vector3 gp, out Quaternion _);
+                    return (p.transform.position - gp).sqrMagnitude;
+                }).ToList();
                 if (group.Key.StartsWith("+"))
                     addedPieces.Add(list[0]);
                 else
@@ -583,22 +777,25 @@ namespace Icaro.EditorTools
                 {
                     Undo.RecordObject(copy, "Salvar ajustes manuais");
                     if (KitSource(copy.gameObject) == null && !IsBlock(copy.Model))
-                        copy.Model = k_CloneTag + "@" + group.Key;   // construção, montanha, cópia de cópia: clone da original
+                        copy.Model = k_CloneTag + "@" + group.Key;   // construção, montanha, árvore, cópia de cópia: clone da original
                     copy.Key = NewKey();
+                    copy.RegionSpace = false;
                     addedPieces.Add(copy);
                 }
             }
 
             // Objetos novos (sem marca e fora do retrato): peças do kit arrastadas, cópias de qualquer coisa, prefabs
-            var refOfNow = new Dictionary<Transform, string>();
-            foreach (var pair in tracked)
-                refOfNow[pair.Key] = pair.Value.Ref;
+            foreach (var pair in r.Tracked)
+                r.RefOfNow[pair.Key] = pair.Value.Ref;
+            if (r.Rel)
+                r.RefOfNow[r.Root] = "~";
             int skippedNew = 0;
             if (snapshot != null)
             {
-                Dictionary<string, List<Transform>> byName = KnownByName(tracked.Keys);
-                foreach (GameObject top in scene.GetRootGameObjects())
-                    FindNew(top.transform, tracked, byName, refOfNow, addedPieces, ref skippedNew);
+                Dictionary<string, List<Transform>> byName = KnownByName(r.Tracked.Keys, index, indices);
+                IEnumerable<Transform> tops = r.Rel ? r.Root.Cast<Transform>() : scene.GetRootGameObjects().Select(g => g.transform);
+                foreach (Transform top in tops.ToList())
+                    FindNew(top, scope, r.Tracked, byName, r.RefOfNow, addedPieces, ref skippedNew);
             }
             else
             {
@@ -606,89 +803,86 @@ namespace Icaro.EditorTools
                 {
                     GameObject go = t.gameObject;
                     if (go.scene != scene || go.GetComponent<GeneratedPiece>() || !PrefabUtility.IsOutermostPrefabInstanceRoot(go) ||
-                        KitSource(go) == null)
+                        KitSource(go) == null || RegionOf(t, indices) != index)
                         continue;
                     addedPieces.Add(MarkNew(go, null));
                 }
             }
+            total.SkippedNew += skippedNew;
 
             // Peças marcadas do índice
-            int moved = 0, hidden = 0, deleted = 0, restored = 0;
-            foreach (GeneratedPieceIndex index in indices)
+            Dictionary<string, ManualAdjustments.Entry> map = data.ForScope(scope);
+            foreach (string key in index.Keys)
             {
-                Dictionary<string, ManualAdjustments.Entry> map = data.ForScope(index.Scope);
-                foreach (string key in index.Keys)
+                map.TryGetValue(key, out ManualAdjustments.Entry entry);
+                if (!present.TryGetValue(key, out GeneratedPiece piece))
                 {
-                    map.TryGetValue(key, out ManualAdjustments.Entry entry);
-                    if (!present.TryGetValue(key, out GeneratedPiece piece))
-                    {
-                        entry ??= Add(data, index.Scope, key);
-                        entry.Deleted = true;
-                        deleted++;
-                        continue;
-                    }
-
-                    Transform t = piece.transform;
-                    bool off = !piece.gameObject.activeSelf;
-                    bool changed = (t.position - piece.GeneratedPosition).sqrMagnitude > 1e-6f ||
-                        Quaternion.Angle(t.rotation, piece.GeneratedRotation) > 0.05f ||
-                        (t.localScale - piece.GeneratedScale).sqrMagnitude > 1e-6f;
-                    if (!off && !changed)
-                    {
-                        if (entry != null)
-                        {
-                            data.Entries.Remove(entry);
-                            restored++;
-                        }
-                        continue;
-                    }
-
-                    entry ??= Add(data, index.Scope, key);
-                    entry.Deleted = false;
-                    entry.Hidden = off;
-                    entry.Position = t.position;
-                    entry.Rotation = t.rotation;
-                    entry.Scale = t.localScale;
-                    if (off)
-                        hidden++;
-                    else
-                        moved++;
+                    entry ??= Add(data, map, scope, key);
+                    entry.Deleted = true;
+                    total.Deleted++;
+                    continue;
                 }
+
+                Transform t = piece.transform;
+                piece.GeneratedWorld(out Vector3 genPos, out Quaternion genRot);
+                bool off = !piece.gameObject.activeSelf;
+                bool changed = (t.position - genPos).sqrMagnitude > 1e-6f ||
+                    Quaternion.Angle(t.rotation, genRot) > 0.05f ||
+                    (t.localScale - piece.GeneratedScale).sqrMagnitude > 1e-6f;
+                if (!off && !changed)
+                {
+                    if (entry != null)
+                    {
+                        data.Entries.Remove(entry);
+                        map.Remove(key);
+                        total.Restored++;
+                    }
+                    continue;
+                }
+
+                entry ??= Add(data, map, scope, key);
+                entry.Deleted = false;
+                entry.Hidden = off;
+                entry.Position = ToRegion(r.Root, r.Rel, t.position);
+                entry.Rotation = ToRegion(r.Root, r.Rel, t.rotation);
+                entry.Scale = t.localScale;
+                if (off)
+                    total.Hidden++;
+                else
+                    total.Moved++;
             }
 
             // Qualquer outro objeto do retrato: apagado, movido, desligado ou com outro pai
-            int genericChanged = 0, genericDeleted = 0;
             if (snapshot != null)
             {
-                Dictionary<string, ManualAdjustments.Entry> map = data.ForScope(scope);
                 var gone = new HashSet<string>();
                 for (int i = 0; i < snapshot.Records.Count; i++)
                 {
-                    Record r = snapshot.Records[i];
-                    GameObject go = resolved[i];
+                    Record rec = snapshot.Records[i];
+                    GameObject go = r.Resolved[i];
                     if (!go || go.scene != scene)
                     {
-                        gone.Add(r.Ref);
+                        gone.Add(rec.Ref);
                         // Apagado junto com o pai (ou com a peça): basta o do pai
-                        if (r.ParentRef != null && (gone.Contains(r.ParentRef) || PieceGone(r.ParentRef, present, indices)))
+                        if (rec.ParentRef != null && (gone.Contains(rec.ParentRef) || PieceGone(rec.ParentRef, present, index)))
                             continue;
-                        map.TryGetValue(r.Ref, out ManualAdjustments.Entry dead);
-                        dead ??= Add(data, scope, r.Ref);
+                        map.TryGetValue(rec.Ref, out ManualAdjustments.Entry dead);
+                        dead ??= Add(data, map, scope, rec.Ref);
                         dead.Deleted = true;
-                        genericDeleted++;
+                        total.GenericDeleted++;
                         continue;
                     }
 
                     Transform t = go.transform;
-                    string parentNow = ParentRefOf(t, refOfNow);
-                    bool reparented = parentNow != r.ParentRef;
-                    bool changed = reparented || go.activeSelf != r.Active ||
-                        (t.localPosition - r.P).sqrMagnitude > 1e-6f || Quaternion.Angle(t.localRotation, r.R) > 0.05f ||
-                        (t.localScale - r.S).sqrMagnitude > 1e-6f;
+                    string parentNow = ParentRefOf(t, r.RefOfNow);
+                    bool reparented = parentNow != rec.ParentRef;
+                    bool changed = reparented || go.activeSelf != rec.Active ||
+                        (t.localPosition - rec.P).sqrMagnitude > 1e-6f || Quaternion.Angle(t.localRotation, rec.R) > 0.05f ||
+                        (t.localScale - rec.S).sqrMagnitude > 1e-6f;
                     if (!changed)
                         continue;   // como no retrato: o ajuste já salvo (se houver) continua valendo
-                    map.TryGetValue(r.Ref, out ManualAdjustments.Entry entry);
-                    entry ??= Add(data, scope, r.Ref);
+                    map.TryGetValue(rec.Ref, out ManualAdjustments.Entry entry);
+                    entry ??= Add(data, map, scope, rec.Ref);
                     entry.Local = true;
                     entry.Deleted = false;
                     entry.Hidden = !go.activeSelf;
@@ -697,11 +891,11 @@ namespace Icaro.EditorTools
                     entry.Scale = t.localScale;
                     if (reparented)
                         entry.ParentRef = parentNow ?? "";
-                    genericChanged++;
+                    total.GenericChanged++;
                 }
             }
 
-            // Adicionadas: grava cada uma; as que sumiram da cena (apagadas) saem do asset
+            // Adicionadas: grava cada uma; as que foram apagadas nesta cena saem do asset
             var addedKeys = new HashSet<string>();
             foreach (GeneratedPiece piece in addedPieces)
             {
@@ -710,12 +904,13 @@ namespace Icaro.EditorTools
                 bool copy = source == null && !block && IsCopyModel(piece.Model);
                 if (source == null && !block && !copy)
                 {
+                    total.SkippedNew++;
                     Debug.LogWarning($"[Ícaro] Ajustes manuais: não sei recriar {piece.name} (não é peça do kit, bloco nem cópia " +
                         "de algo gerado); fica de fora.", piece);
                     continue;
                 }
                 addedKeys.Add(piece.Key);
-                ManualAdjustments.Entry entry = data.ForScope(scope).TryGetValue(piece.Key, out var found) ? found : Add(data, scope, piece.Key);
+                ManualAdjustments.Entry entry = map.TryGetValue(piece.Key, out var found) ? found : Add(data, map, scope, piece.Key);
                 Transform t = piece.transform;
                 entry.Added = true;
                 entry.Deleted = false;
@@ -724,63 +919,51 @@ namespace Icaro.EditorTools
                 entry.Folder = block ? PicosBuilder.BlockFolderTag : copy ? "" : Path.GetDirectoryName(source).Replace('\\', '/');
                 entry.Name = piece.name;
                 entry.Local = true;
-                entry.ParentRef = ParentRefOf(t, refOfNow) ?? "";
-                entry.ParentPath = t.parent && t.parent.IsChildOf(root) ? PathFrom(root, t.parent) : "";
+                entry.ParentRef = ParentRefOf(t, r.RefOfNow) ?? "";
+                entry.ParentPath = t.parent && t.parent.IsChildOf(r.Root) ? PathFrom(r.Root, t.parent) : "";
                 entry.Position = t.localPosition;
                 entry.Rotation = t.localRotation;
                 entry.Scale = t.localScale;
+                piece.RegionSpace = false;
                 piece.GeneratedPosition = t.position;
                 piece.GeneratedRotation = t.rotation;
                 piece.GeneratedScale = t.localScale;
             }
-            int removedAdds = data.Entries.RemoveAll(e => e.Added && e.Scope == scope && !addedKeys.Contains(e.Key));
+            total.Added += addedKeys.Count;
 
-            EditorUtility.SetDirty(data);
-            AssetDatabase.SaveAssets();
-
-            // Retrato novo: o estado salvo agora (com as cópias e os filhos delas), para o próximo salvamento comparar
-            if (snapshot != null && !auto && !string.IsNullOrEmpty(scene.path))
+            // Uma adicionada que falta só sai se estava nesta cena (no retrato); sem retrato, nada sai (nunca perder)
+            System.Func<string, bool> wasHere;
+            if (snapshot == null)
+                wasHere = _ => false;
+            else if (snapshot.Pieces == null || snapshot.Pieces.Count == 0)
+                wasHere = _ => true;   // retrato antigo (Picos): como antes
+            else
             {
-                EditorSceneManager.SaveScene(scene);
-                foreach (GeneratedPiece piece in Object.FindObjectsByType<GeneratedPiece>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                    if (piece.gameObject.scene == scene && !string.IsNullOrEmpty(piece.Key))
-                    {
-                        string reference = "@" + piece.Key;
-                        refOfNow[piece.transform] = reference;
-                        bool original = piece.transform.Cast<Transform>().Any(tracked.ContainsKey);
-                        if (!original)
-                            AssignUnder(piece.transform, reference, 0, refOfNow, new Dictionary<string, Transform>());
-                    }
-                WriteSnapshot(scene, scope, mainIndex.Generation, refOfNow);
+                var here = new HashSet<string>(snapshot.Pieces);
+                wasHere = here.Contains;
             }
-
-            string message = $"{moved} peças movidas, {hidden} desligadas, {deleted} apagadas; {genericChanged} outros objetos " +
-                $"mexidos, {genericDeleted} apagados; {addedKeys.Count} adicionadas ou copiadas ({removedAdds} apagadas depois); " +
-                $"{restored} voltaram ao lugar gerado" + (skippedNew > 0 ? $"; {skippedNew} objetos novos sem origem ficaram de fora (veja os avisos)" : "") + ".";
-            Debug.Log($"[Ícaro] Ajustes manuais salvos em {ManualAdjustments.AssetPath}: {message} Valem na próxima geração.", data);
-            if (!auto)
-                EditorUtility.DisplayDialog("Ajustes manuais", "Ajustes salvos.\n\n" + message + "\n\nUma cópia do arquivo anterior fica em " +
-                    "UserSettings/Icaro/Backups.", "OK");
+            total.RemovedAdds += data.Entries.RemoveAll(e => e.Added && e.Scope == scope && !addedKeys.Contains(e.Key) && wasHere(e.Key));
+            return r;
         }
 
-        static bool PieceGone(string parentRef, Dictionary<string, GeneratedPiece> present, GeneratedPieceIndex[] indices)
+        static bool PieceGone(string parentRef, Dictionary<string, GeneratedPiece> present, GeneratedPieceIndex index)
         {
             if (!parentRef.StartsWith("@"))
                 return false;
             string key = parentRef.Substring(1);
-            return !present.ContainsKey(key) && !key.StartsWith("+") && indices.Any(i => i.Keys.Contains(key));
+            return !present.ContainsKey(key) && !key.StartsWith("+") && index.Keys.Contains(key);
         }
 
-        // Desce pela cena achando o objeto mais alto de cada coisa nova
-        static void FindNew(Transform t, Dictionary<Transform, Record> tracked, Dictionary<string, List<Transform>> byName,
+        // Desce pela região achando o objeto mais alto de cada coisa nova
+        static void FindNew(Transform t, string scope, Dictionary<Transform, Record> tracked, Dictionary<string, List<Transform>> byName,
             Dictionary<Transform, string> refOfNow, List<GeneratedPiece> addedPieces, ref int skipped)
         {
-            if (t.hideFlags != HideFlags.None)
+            if (t.hideFlags != HideFlags.None || OtherRegion(t, scope))
                 return;
-            if (tracked.ContainsKey(t))
+            if (tracked.ContainsKey(t) || t.GetComponent<GeneratedPieceIndex>())
             {
                 foreach (Transform child in t)
-                    FindNew(child, tracked, byName, refOfNow, addedPieces, ref skipped);
+                    FindNew(child, scope, tracked, byName, refOfNow, addedPieces, ref skipped);
                 return;
             }
             var piece = t.GetComponent<GeneratedPiece>();
@@ -789,7 +972,7 @@ namespace Icaro.EditorTools
                 // Peça original: os filhos estão no retrato; cópia: tudo nela vem junto
                 if (t.Cast<Transform>().Any(tracked.ContainsKey))
                     foreach (Transform child in t)
-                        FindNew(child, tracked, byName, refOfNow, addedPieces, ref skipped);
+                        FindNew(child, scope, tracked, byName, refOfNow, addedPieces, ref skipped);
                 return;
             }
 
@@ -828,6 +1011,7 @@ namespace Icaro.EditorTools
             piece.Key = NewKey();
             if (model != null)
                 piece.Model = model;
+            piece.RegionSpace = false;
             piece.GeneratedPosition = go.transform.position;
             piece.GeneratedRotation = go.transform.rotation;
             piece.GeneratedScale = go.transform.localScale;
@@ -836,7 +1020,8 @@ namespace Icaro.EditorTools
 
         static string BaseName(string name) => k_CopySuffix.Replace(name, "");
 
-        static Dictionary<string, List<Transform>> KnownByName(IEnumerable<Transform> tracked)
+        static Dictionary<string, List<Transform>> KnownByName(IEnumerable<Transform> tracked, GeneratedPieceIndex index,
+            GeneratedPieceIndex[] indices)
         {
             var map = new Dictionary<string, List<Transform>>();
             void Put(Transform t)
@@ -848,7 +1033,8 @@ namespace Icaro.EditorTools
             foreach (Transform t in tracked)
                 Put(t);
             foreach (GeneratedPiece piece in Object.FindObjectsByType<GeneratedPiece>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                Put(piece.transform);
+                if (piece.gameObject.scene == index.gameObject.scene && RegionOf(piece.transform, indices) == index)
+                    Put(piece.transform);
             return map;
         }
 
@@ -928,10 +1114,11 @@ namespace Icaro.EditorTools
             return string.Join("/", names);
         }
 
-        static ManualAdjustments.Entry Add(ManualAdjustments data, string scope, string key)
+        static ManualAdjustments.Entry Add(ManualAdjustments data, Dictionary<string, ManualAdjustments.Entry> map, string scope, string key)
         {
             var e = new ManualAdjustments.Entry { Scope = scope, Key = key };
             data.Entries.Add(e);
+            map[key] = e;
             return e;
         }
 
@@ -951,7 +1138,8 @@ namespace Icaro.EditorTools
             foreach (GeneratedPiece p in pieces)
             {
                 Undo.RecordObject(p.transform, "Voltar peças ao lugar gerado");
-                p.transform.SetPositionAndRotation(p.GeneratedPosition, p.GeneratedRotation);
+                p.GeneratedWorld(out Vector3 position, out Quaternion rotation);
+                p.transform.SetPositionAndRotation(position, rotation);
                 p.transform.localScale = p.GeneratedScale;
                 if (data && !p.Key.StartsWith("+"))
                     data.Entries.RemoveAll(e => e.Key == p.Key);
@@ -972,10 +1160,12 @@ namespace Icaro.EditorTools
             var keys = data ? new HashSet<string>(data.Entries.Select(e => e.Key)) : new HashSet<string>();
             var found = Object.FindObjectsByType<GeneratedPiece>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .Where(p => keys.Contains(p.Key)).Select(p => p.gameObject).ToList();
-            GeneratedPieceIndex index = Object.FindFirstObjectByType<GeneratedPieceIndex>(FindObjectsInactive.Include);
-            Snapshot snapshot = index ? LoadSnapshot(index.Scope) : null;
-            if (snapshot != null && snapshot.Generation == index.Generation)
+            Scene scene = SceneManager.GetActiveScene();
+            foreach (GeneratedPieceIndex index in SceneIndices(scene))
             {
+                Snapshot snapshot = LoadSnapshot(index.Scope, scene.path);
+                if (snapshot == null || snapshot.Generation != index.Generation)
+                    continue;
                 var records = snapshot.Records.Where(r => keys.Contains(r.Ref)).ToList();
                 var ids = new GlobalObjectId[records.Count];
                 for (int i = 0; i < ids.Length; i++)
@@ -1001,8 +1191,9 @@ namespace Icaro.EditorTools
             ManualAdjustments data = ManualAdjustments.Load(false);
             if (!data || data.Entries.Count == 0)
                 return;
-            if (!EditorUtility.DisplayDialog("Ajustes manuais", $"Esquecer os {data.Entries.Count} ajustes salvos? A próxima " +
-                "geração põe tudo no lugar do código. (Uma cópia fica nos backups.)", "Esquecer", "Cancelar"))
+            if (!EditorUtility.DisplayDialog("Ajustes manuais", $"Esquecer os {data.Entries.Count} ajustes salvos (de todas as " +
+                "regiões: Picos, Bosque, Arquipélago)? A próxima geração põe tudo no lugar do código. (Uma cópia fica nos " +
+                "backups.)", "Esquecer", "Cancelar"))
                 return;
             Backup();
             Undo.RecordObject(data, "Esquecer ajustes manuais");

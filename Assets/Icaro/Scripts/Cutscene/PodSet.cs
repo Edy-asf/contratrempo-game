@@ -258,11 +258,14 @@ namespace Icaro
         {
             float u = Mathf.Clamp01(t / Mathf.Max(0.01f, duration));
             Camera.fieldOfView = m_Settings.FieldOfView;
+            // cena 1: a parte calma (Orbit) e, no fim, a cápsula ganhando velocidade (OrbitBuildUp, b de 0 a 1)
+            float calm = Mathf.Max(0.01f, m_Settings.Orbit), buildUp = m_Settings.OrbitBuildUp;
+            float b = scene == Orbit && buildUp > 0.01f ? Mathf.Clamp01((t - calm) / buildUp) : 0f;
 
             m_Space.SetActive(scene == Orbit);
             m_CloudSea.SetActive(scene == Reentry);
             m_Ground.SetActive(scene == Fall);
-            m_Plasma.SetActive(scene != Orbit);
+            m_Plasma.SetActive(scene != Orbit || b > 0f);
 
             Vector3 position;
             Quaternion rotation;
@@ -274,22 +277,28 @@ namespace Icaro
 
             if (scene == Orbit)
             {
-                rotation = Quaternion.Euler(15f - 1.2f * u, 2f * u, -14f + 3f * u);
-                position = new Vector3(0f, 262f - 9f * t, 82f * t);
-                shake = m_Settings.OrbitShake;
-                shakeRate = 1.6f;
-                plasma = 0f;
-                danger = 0f;
-                altitude = 41200 - (int)(t * 310f);
+                // a parte calma anda como antes; no fim, a velocidade sobe até 5x (a distância a mais é a integral)
+                float uc = Mathf.Clamp01(t / calm);
+                float b2 = b * b, extra = 4f * buildUp * b2 * b / 3f;
+                rotation = Quaternion.Euler(15f - 1.2f * uc + 7f * b2 + Noise(clock * 3f, 3f) * 0.8f * b2,
+                    2f * uc + Noise(clock * 2.3f, 5f) * 1.2f * b2, -14f + 3f * uc + Noise(clock * 1.7f, 7f) * 2f * b2);
+                position = new Vector3(0f, 262f - 9f * (t + extra), 82f * (t + extra));
+                shake = Vector2.Lerp(m_Settings.OrbitShake, m_Settings.OrbitBuildUpShake, b2);
+                shakeRate = Mathf.Lerp(1.6f, 13f, b);
+                // o atrito começa: fogo nas bordas da janela crescendo e tremulando
+                plasma = b2 * 0.55f + Noise(clock * 7f, 9f) * 0.08f * b;
+                danger = 0.25f * b;
+                altitude = 41200 - (int)((t + extra) * 310f);
 
-                // o sol sobe de trás da borda do planeta durante a cena
-                Vector3 sun = new Vector3(0.17f, Mathf.Lerp(-0.31f, -0.235f, Smooth(u * 1.15f)), 1f).normalized;
-                float rise = Smooth((u - 0.3f) / 0.5f);
+                // o sol sobe de trás da borda do planeta durante a parte calma
+                Vector3 sun = new Vector3(0.17f, Mathf.Lerp(-0.31f, -0.235f, Smooth(uc * 1.15f)), 1f).normalized;
+                float rise = Smooth((uc - 0.3f) / 0.5f);
                 ApplySpace(position, sun, t, rise);
                 m_SkyMaterial.SetFloat("_Atmos", 0f);
                 m_SkyMaterial.SetFloat("_Brightness", 1f);
-                windowColor = Color.Lerp(new Color(0.3f, 0.5f, 1f), new Color(1f, 0.72f, 0.45f), rise);
-                windowLight = Mathf.Lerp(0.1f, 0.42f, rise);
+                windowColor = Color.Lerp(Color.Lerp(new Color(0.3f, 0.5f, 1f), new Color(1f, 0.72f, 0.45f), rise),
+                    new Color(1f, 0.46f, 0.14f), b2 * 0.7f);
+                windowLight = Mathf.Lerp(0.1f, 0.42f, rise) + 0.35f * Mathf.Max(0f, plasma);
             }
             else if (scene == Reentry)
             {
@@ -378,7 +387,9 @@ namespace Icaro
             m_PlasmaMaterial.SetFloat("_PodTime", clock);
             float fire = m_Settings.Fire;
             m_PlasmaMaterial.SetFloat("_Intensity", Mathf.Max(0f, plasma) * fire);
-            ApplySparks(clock, scene == Orbit ? 0 : Mathf.RoundToInt((scene == Reentry ? k_Sparks : 14) * Mathf.Clamp01(fire * 1.5f)));
+            // na cena 1, as fagulhas aparecem uma a uma enquanto a cápsula acelera
+            float sparks = scene == Orbit ? k_Sparks * 0.55f * b * b : scene == Reentry ? k_Sparks : 14;
+            ApplySparks(clock, Mathf.RoundToInt(sparks * Mathf.Clamp01(fire * 1.5f)));
 
             // luzes de dentro
             Interior.SetSiren(sirenLevel, m_Settings.SirenLight);
@@ -389,7 +400,7 @@ namespace Icaro
             Interior.FillLight.intensity = scene == Orbit ? 0.16f : 0.1f;
             Interior.Glass.SetColor("_Reflect", new Color(1f, 0.1f, 0.05f) * (0.16f * sirenLevel) +
                                                 (scene == Orbit ? new Color(0.03f, 0.06f, 0.08f) : Color.black));
-            Interior.Glass.SetColor("_Heat", new Color(1f, 0.4f, 0.1f) * (scene == Orbit ? 0f : 0.55f * plasma * fire));
+            Interior.Glass.SetColor("_Heat", new Color(1f, 0.4f, 0.1f) * (0.55f * Mathf.Max(0f, plasma) * fire));
             Interior.Glass.SetFloat("_Crack", crack);
             Interior.ButtonsCalm.SetColor("_EmissionColor", new Color(1f, 0.6f, 0.15f) * (scene == Orbit ? 1.2f : 0.7f + 0.6f * Mathf.Max(0f, Noise(clock * 11f, 61f))));
 
@@ -403,7 +414,7 @@ namespace Icaro
             }
 
             // lente
-            m_Chromatic.intensity.Override(scene == Orbit ? 0.08f : Mathf.Lerp(0.25f, 0.7f, danger) + kick * 0.3f);
+            m_Chromatic.intensity.Override(scene == Orbit ? Mathf.Lerp(0.08f, 0.25f, b) : Mathf.Lerp(0.25f, 0.7f, danger) + kick * 0.3f);
             m_Vignette.intensity.Override(scene == Orbit ? 0.36f : 0.4f + 0.08f * sirenLevel);
             m_Vignette.color.Override(Color.Lerp(Color.black, new Color(0.25f, 0f, 0f), scene == Orbit ? 0f : sirenLevel * 0.6f));
             m_Lens.intensity.Override(-0.12f * kick - (scene == Fall ? 0.1f * u * u : 0f));

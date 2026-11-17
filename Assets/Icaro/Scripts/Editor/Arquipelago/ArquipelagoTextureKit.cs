@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using Paint = Icaro.EditorTools.GridTextureKit.Paint;
@@ -21,6 +22,7 @@ namespace Icaro.EditorTools
             public Material[] Pavings;       // lajes grandes limpas (variações), para os pisos do Cemitério e da Ponte
             public Material[] PavingMoss;    // transições laje-musgo (o musgo cresce em manchas de um passo ao outro)
             public Material MossPatch;       // placa de musgo de borda irregular (carta deitada no chão)
+            public Material MossDrape;       // musgo escorrendo pela beira das faces laterais (recortado)
             public Material Tuft, Flower, Vine;
             public Vector2 TuftSize, FlowerSize, VineSize;
             public Material Spores;
@@ -92,6 +94,7 @@ namespace Icaro.EditorTools
                 set.PavingMoss[k] = GridTextureKit.Blend($"Arquipelago_Laje_Musgo_{k + 1}", set.Pavings[0], set.Moss,
                     (k + 1) / 6f, 2424);
             set.MossPatch = GridTextureKit.Sprite("Arquipelago_Placa_Musgo", PaintMossPatch(), Color.black);
+            set.MossDrape = GridTextureKit.Sprite("Arquipelago_Musgo_Beira", PaintMossDrape(), Color.black);
 
             set.Silhouette = Silhouette(set.StoneDark.GetTexture("_BaseMap"));
             return set;
@@ -290,7 +293,8 @@ namespace Icaro.EditorTools
             return p;
         }
 
-        // Musgo espesso no topo das peças: tufos escuros e pontas claras
+        // Musgo espesso no topo das peças: tufos escuros e pontas claras (o de antes; as almofadas em Voronoi de
+        // 2026-11-16 foram recusadas pelo usuário em 2026-11-17)
         static Paint PaintMoss()
         {
             Paint p = GridTextureKit.Tile(32, 32, 631, k_Moss);
@@ -309,6 +313,38 @@ namespace Icaro.EditorTools
             return p;
         }
 
+        // Musgo escorrendo pela beira das faces laterais (2026-11-16): 32 x 16 px = 2 x 1 m, a beira de cima no alto da
+        // textura; a franja desce de 3 a 11 px por um ruído que dá a volta, com fios de 1 a 2 px descendo mais, a
+        // pixels no grão do musgo antigo e a fileira de baixo escura (sombra do musgo na pedra)
+        static Paint PaintMossDrape()
+        {
+            const int w = 32, h = 16;
+            Paint p = GridTextureKit.Transparent(w, h, 661);
+            float phaseA = p.Next * 6.28f, phaseB = p.Next * 6.28f, phaseC = p.Next * 6.28f;
+            var drips = new HashSet<int>();
+            for (int i = 0; i < 6; i++)
+                drips.Add(p.Range(0, w));
+            for (int x = 0; x < w; x++)
+            {
+                float a = x / (float)w * Mathf.PI * 2f;
+                float n = 0.5f + 0.25f * Mathf.Sin(a + phaseA) + 0.15f * Mathf.Sin(3f * a + phaseB) +
+                          0.1f * Mathf.Sin(7f * a + phaseC);
+                int depth = Mathf.Clamp(Mathf.RoundToInt(3f + n * 8f + (p.Next - 0.5f) * 1.6f), 2, 12);
+                if (drips.Contains(x))
+                    depth = Mathf.Min(h - 2, depth + 2 + p.Range(1, 4));
+                for (int k = 0; k < depth; k++)
+                {
+                    int y = h - 1 - k;
+                    // Mesmo grão do musgo do topo (pixels soltos escuros, claros e o tom do meio)
+                    float roll = p.Next;
+                    Color c = k == depth - 1 ? k_MossDark * 0.7f :
+                        roll < 0.25f ? k_MossDark : roll < 0.4f ? k_MossLight : k_Moss;
+                    p.Set(x, y, p.Vary(c, 0.06f));
+                }
+            }
+
+            return p;
+        }
         // Pedra molhada da linha d'água: blocos escuros, fios de alga escorrendo e cachos de cracas
         static Paint PaintWet()
         {

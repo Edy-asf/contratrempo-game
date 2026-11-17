@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Icaro
 {
-    // Sons da interface gerados em código (como a música do MusicComposer e o tiro silenciado do WeaponSounds), criados
+    // Sons da interface gerados em código (como o tiro silenciado do WeaponSounds), criados
     // na primeira vez que são pedidos. Tocam num AudioSource 2D próprio que ignora a pausa do áudio (os menus pausam o
     // AudioListener) e sai pelo grupo HUDObjective do mixer do Microgame, então o volume geral vale para eles.
     // - Hover: tique curto e agudo ao passar o mouse.

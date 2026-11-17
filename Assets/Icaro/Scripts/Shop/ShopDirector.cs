@@ -68,12 +68,13 @@ namespace Icaro
             if (!room)
                 return;
             bool listed = System.Array.IndexOf(Settings.MerchantRooms ?? new int[0], room.ArenaNumber) >= 0;
-            if (!room.IsBoss && !listed)
+            if (!room.IsBoss && !listed || !room.IsBoss && MerchantSpot.HasSpotFor(room.ArenaNumber))
                 return;
+            DialogueDefinition visit = Settings.VisitFor(room.ArenaNumber, room.IsBoss, room.BiomeIndex);
             if (room.IsBoss && room.RewardPoint)
-                MerchantNpc.SpawnAt(GroundPoint(room.RewardPoint.position));
+                MerchantNpc.SpawnAt(GroundPoint(room.RewardPoint.position), visit);
             else
-                MerchantNpc.SpawnNearPlayer();
+                MerchantNpc.SpawnNearPlayer(visit);
         }
 
         static Vector3 GroundPoint(Vector3 position)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Icaro
@@ -59,6 +60,48 @@ namespace Icaro
 
         [Tooltip("Distância na frente do jogador em que o Méton aparece (metros)")]
         public float MerchantDistance = 6f;
+
+        [Tooltip("Fala do Méton em cada encontro (depois da apresentação, que é a MerchantDialogue): por sala, pelo " +
+                 "chefe de um bioma ou por um ponto nomeado (MerchantSpot). Preenchida pelo menu dos diálogos.")]
+        public List<MerchantVisit> MerchantVisits = new List<MerchantVisit>();
+
+        [System.Serializable]
+        public class MerchantVisit
+        {
+            [Tooltip("Sala (índice global) depois da qual vale; 0 = nenhuma")]
+            public int Room;
+
+            [Tooltip("Depois do chefe deste bioma (0 Bosque, 1 Arquipélago...); -1 = nenhum")]
+            public int BossBiome = -1;
+
+            [Tooltip("Ponto nomeado (MerchantSpot.Key, ex.: \"picos\", \"basilica\"); vazio = nenhum")]
+            public string Key;
+
+            public DialogueDefinition Dialogue;
+        }
+
+        // A fala do encontro depois da sala (ou do chefe do bioma) ou do ponto nomeado; null = só a apresentação
+        public DialogueDefinition VisitFor(int room, bool boss, int biome)
+        {
+            foreach (MerchantVisit visit in MerchantVisits)
+            {
+                if (visit == null || !visit.Dialogue)
+                    continue;
+                if (boss ? visit.BossBiome == biome : visit.Room > 0 && visit.Room == room)
+                    return visit.Dialogue;
+            }
+            return null;
+        }
+
+        public DialogueDefinition VisitFor(string key)
+        {
+            foreach (MerchantVisit visit in MerchantVisits)
+            {
+                if (visit != null && visit.Dialogue && !string.IsNullOrEmpty(key) && visit.Key == key)
+                    return visit.Dialogue;
+            }
+            return null;
+        }
 
         [Header("Loja")]
         [Tooltip("Itens à venda em cada loja (sorteados pela raridade, diferentes entre si)")]

@@ -15,67 +15,40 @@ namespace Icaro
             {
                 case "Meton":
                     return Meton();
+                case "Condutor":
+                    return CondutorArt.Front();
                 default:
-                    return Pilgrim();
+                    return PilgrimArt.Front();
             }
         }
 
-        static readonly Px Outline = new Px(16, 14, 24);
-
-        // Peregrino aeônida: manto encapuzado violeta-acinzentado, rosto na sombra com dois olhos ciano, cajado com um
-        // cristal lilás e um pingente de cristal no peito. 24 x 32 px (1,5 x 2 m).
-        static (PixelCanvas, PixelCanvas) Pilgrim()
+        // Vista de costas (null quando o NPC só tem a de frente)
+        public static (PixelCanvas Color, PixelCanvas Glow)? PaintBack(string key)
         {
-            var c = new PixelCanvas(24, 32);
-            var g = new PixelCanvas(24, 32);
-            Px[] robe = { new Px(38, 32, 52), new Px(56, 48, 74), new Px(76, 66, 98), new Px(98, 88, 122) };
-            Px[] hood = { new Px(32, 27, 45), new Px(48, 41, 64), new Px(66, 57, 86), new Px(86, 76, 110) };
-            Px[] staff = { new Px(54, 44, 40), new Px(80, 66, 56), new Px(104, 88, 72) };
-            var lilac = new Px(206, 160, 255);
-            var lilacLight = new Px(240, 220, 255);
-            var cyan = new Px(130, 245, 255);
-
-            // Cajado atrás do corpo, à esquerda
-            c.Fill(Tube(4.5f, 5f, 4.5f, 31.5f, 0.9f), staff);
-            // Manto: do ombro até a barra, alargando
-            c.Fill(Poly(1.5f, 8f, 12f, 17f, 12f, 20f, 31.5f, 4.5f, 31.5f), robe, 0.1f);
-            // Faixa na cintura
-            c.Rect(7, 20, 11, 2, new Px(120, 86, 48));
-            c.Rect(7, 20, 11, 1, new Px(160, 116, 60));
-            // Braço segurando o cajado e a mão
-            c.Fill(Capsule(10f, 14f, 6f, 18f, 1.7f), robe, 0.2f);
-            c.Rect(4, 17, 2, 2, new Px(168, 168, 190));
-            // Capuz e o rosto na sombra
-            c.Fill(Ellipse(12.5f, 8.5f, 5.2f, 5.8f), hood, 0.15f);
-            c.FillFlat(Ellipse(12.8f, 9.6f, 3.1f, 3.3f), new Px(12, 10, 18));
-            // Barra rasgada
-            for (int x = 5; x <= 19; x += 3)
-                c.Erase(x, 31);
-
-            Outlined(c);
-
-            // Partes que brilham (desenhadas por cima do contorno)
-            Glow(c, g, 11, 9, cyan);
-            Glow(c, g, 14, 9, cyan);
-            // Cristal do cajado
-            Glow(c, g, 4, 1, lilacLight);
-            Glow(c, g, 3, 2, lilac);
-            Glow(c, g, 4, 2, lilacLight);
-            Glow(c, g, 5, 2, lilac);
-            Glow(c, g, 3, 3, lilac);
-            Glow(c, g, 4, 3, lilac);
-            Glow(c, g, 5, 3, lilac);
-            Glow(c, g, 4, 4, lilac);
-            // Pingente
-            Glow(c, g, 12, 16, lilacLight);
-            Glow(c, g, 12, 17, lilac);
-            Glow(c, g, 13, 17, lilac);
-            Glow(c, g, 12, 18, lilac);
-            return (c, g);
+            switch (key)
+            {
+                case "Meton":
+                    return null;
+                case "Condutor":
+                    return CondutorArt.Back();
+                default:
+                    return PilgrimArt.Back();
+            }
         }
 
-        // Méton, o mercador de instantes: alto e magro, casaco comprido de remendos de várias épocas, cachecol vermelho,
-        // cartola de aba larga, máscara de porcelana sorridente com olhos âmbar acesos atrás dela, e nas costas uma mochila
+        // Pixels por metro de cada desenho (o Peregrino e o Condutor são mais detalhados)
+        public static float Density(string key) => key switch
+        {
+            "Meton" => PixelsPerMeter,
+            "Condutor" => CondutorArt.PixelsPerMeter,
+            _ => PilgrimArt.PixelsPerMeter
+        };
+
+        static readonly Px Outline = new Px(16, 14, 24);
+
+        // Méton, o mercador de instantes: alto e magro, casaco comprido de remendos de várias épocas, cartola pequena justa
+        // na cabeça, rosto branco liso com dois olhos escuros de 2 px e o cachecol de tricô listrado enrolado até o nariz
+        // (pedido do usuário em 2026-11-15, no lugar da cartola grande e da máscara sorridente), e nas costas uma mochila
         // enorme de gavetas com relógios pendurados (cada um numa hora), um cobertor enrolado e uma lanterna no alto; na
         // mão, um relógio de bolso aceso na corrente. 32 x 44 px (2 x 2,75 m).
         static (PixelCanvas, PixelCanvas) Meton()
@@ -88,7 +61,6 @@ namespace Icaro
             Px[] hat = { new Px(22, 18, 28), new Px(36, 30, 44), new Px(54, 46, 62) };
             Px[] red = { new Px(90, 28, 34), new Px(130, 44, 48), new Px(164, 66, 62) };
             Px[] teal = { new Px(28, 66, 72), new Px(42, 96, 100), new Px(66, 128, 128) };
-            Px[] violet = { new Px(60, 44, 84), new Px(84, 62, 112), new Px(108, 84, 140) };
             Px[] brassRamp = { new Px(120, 84, 36), new Px(180, 136, 62), new Px(226, 186, 100) };
             var brass = new Px(196, 150, 70);
             var dark = new Px(24, 18, 24);
@@ -126,9 +98,8 @@ namespace Icaro
             c.Fill(Poly(0.1f, 11f, 15f, 21f, 15f, 23.5f, 38f, 8.5f, 38f), coat, 0.1f);
             c.Line(16, 27, 16, 37, coat[0]);
             Patch(c, 12, 22, 3, 3, red);
-            Patch(c, 18, 29, 3, 4, teal);
             Patch(c, 11, 32, 2, 3, brassRamp);
-            Patch(c, 19, 19, 2, 2, violet);
+            Patch(c, 13, 29, 3, 3, teal);
             // Cinto com fivela
             c.Rect(11, 26, 11, 1, new Px(46, 30, 24));
             c.Set(16, 26, brass);
@@ -141,38 +112,81 @@ namespace Icaro
             c.Line(19, 24, 23, 27, brass);
             c.Fill(Circle(24.5f, 28.5f, 1.7f), brassRamp);
 
-            // Cachecol
-            c.Fill(Plate(12.5f, 13.5f, 8f, 2.5f, 0.8f), red);
-            c.Fill(Plate(17.5f, 15.5f, 2f, 5f, 0.6f), red);
-
-            // Cabeça: máscara de porcelana sorridente
+            // Rosto branco liso com dois olhos escuros de 2 px (a parte de baixo fica atrás do cachecol)
             c.Fill(Ellipse(16.5f, 10f, 3.8f, 3.9f), mask, 0.1f);
-            c.Set(15, 12, dark);
-            c.Set(16, 13, dark);
-            c.Set(17, 13, dark);
-            c.Set(18, 12, dark);
-            c.Set(13, 11, new Px(222, 150, 150));
-            c.Set(20, 11, new Px(222, 150, 150));
 
-            // Cartola de aba larga com fita e um relógio miúdo
-            c.Fill(Plate(12f, 0.5f, 9f, 5.5f, 1f), hat);
-            c.Rect(12, 5, 9, 1, red[1]);
-            c.Rect(9, 6, 15, 1, hat[2]);
-            c.Rect(10, 5, 2, 1, hat[1]);
-            c.Rect(21, 5, 2, 1, hat[1]);
-            c.Set(19, 5, brass);
+            // Cachecol de tricô enrolado até o nariz
+            Scarf(c);
+
+            // Cartola pequena, justa na cabeça, com fita e um relógio miúdo
+            c.Fill(Plate(13f, 2.5f, 7f, 4.5f, 1f), hat);
+            c.Rect(13, 6, 7, 1, red[1]);
+            c.Rect(11, 7, 11, 1, hat[2]);
+            c.Rect(12, 6, 1, 1, hat[1]);
+            c.Rect(20, 6, 1, 1, hat[1]);
+            c.Set(18, 6, brass);
 
             Outlined(c);
 
-            // Partes acesas
-            Glow(c, g, 14, 9, amber);
-            Glow(c, g, 19, 9, amber);
+            // Olhos (por cima do contorno, sem brilho)
+            var ink = new Px(30, 22, 34);
+            c.Set(15, 9, ink);
+            c.Set(15, 10, ink);
+            c.Set(18, 9, ink);
+            c.Set(18, 10, ink);
+
+            // Partes acesas: a lanterna e o relógio de bolso
             Glow(c, g, 25, 1, amberLight);
             Glow(c, g, 25, 2, amber);
             Glow(c, g, 24, 28, amberLight);
             Glow(c, g, 25, 29, amber);
             Glow(c, g, 24, 29, amber);
             return (c, g);
+        }
+
+        // Cachecol do Méton: duas voltas (a de cima até o nariz) com listras creme, canelado e a dobra entre elas, nó do
+        // lado direito, ponta comprida listrada com franja caindo no peito e outra ponta voando sobre o ombro esquerdo
+        static void Scarf(PixelCanvas c)
+        {
+            Px[] r = { new Px(78, 22, 30), new Px(120, 38, 44), new Px(158, 58, 56), new Px(190, 86, 74) };
+            var cream = new Px(222, 200, 160);
+            var creamDark = new Px(176, 150, 112);
+
+            c.Fill(Poly(0.3f, 12.5f, 14f, 14f, 15.5f, 11f, 20f, 9.5f, 19.5f), r, 0.1f);
+            c.Set(10, 20, cream);
+            c.Set(11, 20, r[0]);
+            c.Fill(Plate(12f, 13.5f, 9f, 2.6f, 0.8f), r, 0.1f);
+            c.Fill(Plate(12.5f, 10.5f, 8f, 3.4f, 0.8f), r, 0.1f);
+            c.Line(13, 12, 20, 12, creamDark);
+            c.Line(13, 15, 20, 15, creamDark);
+            for (int x = 13; x <= 20; x += 2)
+            {
+                c.Set(x, 12, cream);
+                c.Set(x + 1, 15, cream);
+            }
+            for (int x = 14; x <= 20; x += 2)
+            {
+                c.Set(x, 13, r[1]);
+                c.Set(x - 1, 14, r[1]);
+            }
+            c.Line(13, 13, 15, 13, r[3]);
+            c.Line(13, 14, 15, 14, r[0]);
+            c.Line(13, 11, 20, 11, r[2]);
+            c.Set(16, 11, r[3]);
+            c.Set(17, 11, r[3]);
+            c.Fill(Circle(19.5f, 15f, 1.4f), r, 0.1f);
+            c.Set(19, 14, r[3]);
+            c.Fill(Plate(18f, 16f, 3f, 9f, 0.6f), r, 0.1f);
+            for (int y = 18; y <= 23; y += 3)
+            {
+                c.Line(18, y, 20, y, creamDark);
+                c.Set(19, y, cream);
+            }
+            c.Set(19, 16, r[0]);
+            for (int x = 18; x <= 20; x++)
+                c.Set(x, 25, x == 19 ? creamDark : cream);
+            c.Set(18, 26, creamDark);
+            c.Set(20, 26, creamDark);
         }
 
         // Relógio pendurado: aro de latão, mostrador claro e os ponteiros (direção do ponteiro das horas em dx, dy)

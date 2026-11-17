@@ -12,44 +12,64 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96966963609b55145b336a68b8459422, type: 3}
   m_Name: Dialogo_Oren
   m_EditorClassIdentifier: Assembly-CSharp::Icaro.DialogueDefinition
-  Speaker: "Oren, o \xFAltimo sineiro"
+  Speaker: Oren, o sineiro
   SpeakerColor: {r: 0.5, g: 0.92, b: 1, a: 1}
   IgnoreWithoutTranslator: 1
+  WithoutTranslator: []
   Repeat: {fileID: 0}
   Nodes:
   - Id: 
-    Text: "Shh... Ou\xE7a. Ainda est\xE1 ecoando. A \xFAltima badalada."
+    Text: "Ei... a\xED na n\xE9voa. N\xE3o d\xEA mais nenhum passo... por favor."
     Next: 
     Event: 
     Choices: []
   - Id: 
-    Text: "Fui eu que toquei o sino \xE0s 11h58. O Conselho mandou avisar a cidade. Ent\xE3o o sino caiu."
+    Text: "(Ele respira com dificuldade, o som dos pulm\xF5es lembrando vidro mo\xEDdo. Ergue o rosto p\xE1lido para a silhueta met\xE1lica, mas a vis\xE3o j\xE1 est\xE1 turva demais para entender o que voc\xEA \xE9.)"
     Next: 
     Event: 
     Choices: []
   - Id: 
-    Text: "Espero a pr\xF3xima badalada desde ent\xE3o. Ela nunca vem. Por que veio at\xE9 aqui, m\xE1quina?"
-    Next: 
-    Event: 
-    Choices:
-    - Label: "Vim destruir o Cora\xE7\xE3o."
-      Next: fim_do_tempo
-      Event: 
-    - Label: "S\xF3 estou de passagem."
-      Next: passagem
-      Event: 
-  - Id: passagem
-    Text: "Ningu\xE9m est\xE1 de passagem num instante. Volte quando souber o que veio fazer."
-    Next: fim
-    Event: 
-    Choices: []
-  - Id: fim_do_tempo
-    Text: "Ent\xE3o... voc\xEA \xE9 a pr\xF3xima badalada."
+    Text: "Uma sombra de ferro... Voc\xEA n\xE3o veio das profundezas, veio? N\xE3o tem a fome deles nos olhos."
     Next: 
     Event: 
     Choices: []
   - Id: 
-    Text: "Mas um sino n\xE3o toca sozinho. Ele precisa ser batido. Mostre que voc\xEA \xE9 forte o bastante."
+    Text: "Escute... eu sou Oren. Eu tocava o sino da torre antes de o c\xE9u partir. Eu juro... eu tentei me manter inteiro."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "(Oren solta um gemido abafado e cai de joelhos, agarrando o peito com a m\xE3o humana que lhe resta. Veias escuras e cristalinas pulsam violentamente no pesco\xE7o.)"
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "O p\xF3 l\xE1 de baixo n\xE3o chegou forte o bastante no campan\xE1rio. Foi o suficiente para me manter acordado por eras... mas n\xE3o para parar a podrid\xE3o."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Ela foi subindo... devagar... devorando meus ossos por dentro enquanto eu s\xF3 podia assistir."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "(Ele ergue os olhos lacrimejantes para voc\xEA, a voz falhando entre a s\xFAplica e o terror.)"
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Eu segurei a porta. Eu tranquei o sino para n\xE3o chamar as coisas l\xE1 de baixo. Mas o som... o badalar n\xE3o sai da minha cabe\xE7a. Est\xE1 rachando o meu cr\xE2nio..."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "(Um estalo seco de ossos ecoa no p\xE1tio. O manto rasga quando o bra\xE7o de Oren cresce, deformado, fundindo-se aos destro\xE7os de metal e pedra em volta.)"
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: Saia... corra enquanto ainda resta algo de mim... antes que eu... ARGH!
     Next: fim
     Event: chefe_secreto
     Choices: []

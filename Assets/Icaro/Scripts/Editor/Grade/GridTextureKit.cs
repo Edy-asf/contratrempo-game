@@ -117,6 +117,9 @@ namespace Icaro.EditorTools
                 Path = Surface("Bosque_Trilha", PaintPath(), Color.black),
                 Door = Surface("Bosque_Portao", PaintGate(), k_NeonCyan),
             };
+            // A rocha tem 64 px (4 m): as malhas repetem a textura a cada 2 m (BlockMesh.Tile), então metade da escala
+            set.Rock.mainTextureScale = Vector2.one * 0.5f;
+            EditorUtility.SetDirty(set.Rock);
 
             // Bosque: espécies da mesma família (tronco índigo, copas verde-azuladas), misturadas na mesma proporção.
             // Chorão, Lanterna e as variantes delas (Chorão Largo, Lanterna Alta) brilham em ciano; Salgueiro, Galhada e
@@ -332,7 +335,8 @@ namespace Icaro.EditorTools
         internal static Paint Tile(int w, int h, int seed, Color background) => new Paint(w, h, seed, background, true);
         internal static Paint Transparent(int w, int h, int seed) => new Paint(w, h, seed, new Color(0f, 0f, 0f, 0f), false);
 
-        // Musgo azul-petróleo com pintas violeta e alguns esporos que brilham; borda da célula mais escura
+        // Musgo azul-petróleo com pintas violeta e alguns esporos que brilham. Sem a borda escura da célula (pedido do
+        // usuário em 2026-11-15: marcava um quadriculado no chão); o sorteio de cada pixel continua o mesmo
         static Paint PaintGrass()
         {
             Paint p = Tile(32, 32, 31, k_Moss);
@@ -340,7 +344,7 @@ namespace Icaro.EditorTools
             for (int x = 0; x < 32; x++)
             {
                 float roll = p.Next;
-                Color c = x == 0 || y == 0 ? k_MossDark : roll < 0.18f ? k_MossDark : roll < 0.26f ? k_MossLight : k_Moss;
+                Color c = roll < 0.18f ? k_MossDark : roll < 0.26f ? k_MossLight : k_Moss;
                 p.Set(x, y, p.Vary(c, 0.05f));
             }
 
@@ -351,13 +355,22 @@ namespace Icaro.EditorTools
             return p;
         }
 
+        // Valor de 0 a 1 fixo por pixel, sem gastar o sorteio da textura
+        static float Hash01(int x, int y)
+        {
+            float v = Mathf.Sin(x * 12.9898f + y * 78.233f) * 43758.5453f;
+            return v - Mathf.Floor(v);
+        }
+
+        // Terra da trilha com pedrinhas de ardósia. Sem a borda escura da célula (pedido do usuário em 2026-11-15); a
+        // borda leva um valor fixo por pixel, sem gastar o sorteio, para as pedrinhas continuarem nos mesmos lugares
         static Paint PaintPath()
         {
             Paint p = Tile(32, 32, 37, k_Soil);
             for (int y = 0; y < 32; y++)
             for (int x = 0; x < 32; x++)
             {
-                Color c = x == 0 || y == 0 ? k_SoilDark : p.Next < 0.15f ? k_SoilDark : k_Soil;
+                Color c = x == 0 || y == 0 ? (Hash01(x, y) < 0.15f ? k_SoilDark : k_Soil) : p.Next < 0.15f ? k_SoilDark : k_Soil;
                 p.Set(x, y, p.Vary(c, 0.06f));
             }
 
@@ -371,25 +384,141 @@ namespace Icaro.EditorTools
             return p;
         }
 
-        // Rochedos de ardósia empilhados (três pedras de 2 m) com musgo, sem brilho
-        static Paint PaintRock()
+        // Rocha do Bosque (refeita em 2026-11-17, pedido do usuário: as três pedras empilhadas pareciam tijolos):
+        // arenito violeta em camadas horizontais de alturas variadas (4 a 11 px), com a divisa entre elas ondulando
+        // (senos de frequência inteira: emenda sem costura dos dois lados), a beira de cima de cada camada clara (a
+        // saliência pega luz) e a de baixo escura (sombra da camada de cima), fendas verticais tortas que cruzam uma ou
+        // duas camadas e saltam de lugar entre elas, cavidades de erosão, grão e um pouco de musgo nas saliências.
+        // 64 x 64 px: 4 m no chão orgânico (16 px/m) e, com a escala 0,5 do material, 4 m nas malhas de rocha.
+        internal static Paint PaintRock()
         {
-            Paint p = Tile(32, 96, 17, k_SlateDark);
-            for (int block = 0; block < 3; block++)
+            const int size = 64;
+            Paint p = Tile(size, size, 17, k_Slate);
+            Color[] tones =
             {
-                int y0 = block * 32, shift = block % 2 == 0 ? 0 : 9;
-                for (int y = 1; y < 31; y++)
-                for (int x = 1; x < 31; x++)
+                k_Slate, k_Slate * 0.9f, new Color(0.38f, 0.33f, 0.47f), new Color(0.3f, 0.3f, 0.44f),
+                k_Slate * 1.06f, new Color(0.31f, 0.27f, 0.41f),
+            };
+            Color light = new Color(0.47f, 0.44f, 0.6f), dark = k_SlateDark, deep = k_SlateDark * 0.7f;
+            deep.a = 1f;
+
+            // Camadas: alturas que somam exatamente 64 (a textura emenda em cima e embaixo)
+            var bottoms = new List<int>();
+            int y0 = 0;
+            while (y0 < size)
+            {
+                bottoms.Add(y0);
+                int h = p.Range(4, 12);
+                if (size - (y0 + h) < 4)
+                    h = size - y0;
+                y0 += h;
+            }
+
+            int layers = bottoms.Count;
+            var tone = new int[layers];
+            var waveA = new float[layers];
+            var waveB = new float[layers];
+            for (int l = 0; l < layers; l++)
+            {
+                tone[l] = p.Range(0, tones.Length);
+                waveA[l] = p.Next * Mathf.PI * 2f;
+                waveB[l] = p.Next * Mathf.PI * 2f;
+            }
+
+            // Divisa de baixo da camada l em x (ondula até ±1,6 px)
+            float Boundary(int l, int x)
+            {
+                float a = x / (float)size * Mathf.PI * 2f;
+                return bottoms[l] + 0.9f * Mathf.Sin(a * 2f + waveA[l]) + 0.7f * Mathf.Sin(a * 5f + waveB[l]);
+            }
+
+            int LayerAt(int x, int y, out float fromBottom, out float toTop)
+            {
+                for (int l = layers - 1; l >= 0; l--)
                 {
-                    float edge = Mathf.Min(Mathf.Min(x, 31 - x), Mathf.Min(y, 31 - y));
-                    if (edge < 2 && p.Next < 0.5f)
-                        continue;
-                    Color c = edge < 3 ? k_SlateDark * 1.2f : y > 24 ? k_Slate * 1.12f : k_Slate;
-                    if ((x * 7 + y * 3) % 23 == 0)
-                        c = k_SlateDark;
-                    if (y > 26 - (x * 5 % 4) && p.Next < 0.8f)
-                        c = k_Moss;
-                    p.Set(x + shift, y0 + y, p.Vary(c, 0.07f));
+                    float b = Boundary(l, x);
+                    float t = l + 1 < layers ? Boundary(l + 1, x) : size + Boundary(0, x);
+                    // y e y + 64 (a camada 0 também ocupa o alto, depois da última)
+                    foreach (float yy in new[] { (float)y, y + size })
+                    {
+                        if (yy >= b && yy < t)
+                        {
+                            fromBottom = yy - b;
+                            toTop = t - yy;
+                            return l;
+                        }
+                    }
+                }
+
+                fromBottom = toTop = 99f;
+                return 0;
+            }
+
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int l = LayerAt(x, y, out float fromBottom, out float toTop);
+                Color c = tones[tone[l]];
+                // Manchas suaves de tom dentro da camada
+                float patch = Mathf.Sin(x * (Mathf.PI * 6f / size) + l * 1.7f) *
+                    Mathf.Sin(y * (Mathf.PI * 10f / size) + l) * 0.5f + 0.5f;   // sem emenda
+                c *= 0.94f + 0.1f * patch;
+                if (toTop < 1f)
+                    c = Color.Lerp(c, light, 0.75f);   // a saliência
+                else if (toTop < 2f && p.Next < 0.45f)
+                    c = Color.Lerp(c, light, 0.4f);
+                else if (fromBottom < 1f)
+                    c = dark;                         // sombra da camada de cima
+                else if (fromBottom < 2f && p.Next < 0.35f)
+                    c = Color.Lerp(c, dark, 0.5f);
+                float grain = p.Next;
+                if (grain < 0.05f)
+                    c *= 0.84f;
+                else if (grain > 0.96f)
+                    c *= 1.12f;
+                c.a = 1f;
+                p.Set(x, y, p.Vary(c, 0.03f));
+            }
+
+            // Fendas verticais tortas: cada uma desce uma ou duas camadas e para; a borda da direita pega luz
+            for (int i = 0; i < 16; i++)
+            {
+                int x = p.Range(0, size), top = p.Range(0, size), length = p.Range(5, 17);
+                for (int k = 0; k < length; k++)
+                {
+                    int y = ((top - k) % size + size) % size;
+                    if (p.Next < 0.22f)
+                        x += p.Next < 0.5f ? 1 : -1;
+                    p.Set(x, y, k == 0 || k == length - 1 ? dark : deep);
+                    if (p.Next < 0.6f)
+                        p.Set(x + 1, y, Color.Lerp(light, tones[0], 0.4f));
+                }
+            }
+
+            // Cavidades de erosão: buraquinhos de 2 a 3 px com a beira de cima escura e a de baixo clara
+            for (int i = 0; i < 14; i++)
+            {
+                int cx = p.Range(0, size), cy = p.Range(0, size), w = p.Range(2, 4);
+                for (int dx = 0; dx < w; dx++)
+                {
+                    p.Set(cx + dx, (cy + 1) % size, deep);
+                    p.Set(cx + dx, cy, dark);
+                    if (cy > 0)
+                        p.Set(cx + dx, cy - 1, light);
+                }
+            }
+
+            // Musgo, pouco: tufinhos em cima das saliências mais largas
+            for (int i = 0; i < 10; i++)
+            {
+                int l = p.Range(0, layers), x = p.Range(0, size);
+                int y = Mathf.RoundToInt(l + 1 < layers ? Boundary(l + 1, x) : size + Boundary(0, x)) % size;
+                int w = p.Range(2, 6);
+                for (int dx = 0; dx < w; dx++)
+                {
+                    p.Set(x + dx, y, p.Next < 0.4f ? k_MossLight : k_Moss);
+                    if (p.Next < 0.4f)
+                        p.Set(x + dx, (y + 1) % size, k_Moss);
                 }
             }
 
@@ -1045,6 +1174,10 @@ namespace Icaro.EditorTools
         // multiplicador de tempo, pelo material de sprite; os outros ficam parados (_Frames 1)
         internal static readonly Dictionary<Material, Vector3> SpriteAnimation = new Dictionary<Material, Vector3>();
 
+        // Vento dos sprites do lote (balanço do alto, fração da altura), pelo material de sprite; os outros ficam
+        // parados (_Wind 0)
+        internal static readonly Dictionary<Material, float> SpriteWind = new Dictionary<Material, float>();
+
         // Variante do material de sprite para o shader Icaro/BillboardSprite (giro na placa de vídeo), com a mesma
         // textura, cor, recorte e brilho
         internal static Material BillboardMaterial(Material lit)
@@ -1073,6 +1206,7 @@ namespace Icaro.EditorTools
             material.SetFloat("_Frames", animation.x);
             material.SetFloat("_FrameRate", animation.y);
             material.SetFloat("_TimeFollow", animation.z);
+            material.SetFloat("_Wind", SpriteWind.TryGetValue(lit, out float wind) ? wind : 0f);
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
             material.enableInstancing = true;
             EditorUtility.SetDirty(material);

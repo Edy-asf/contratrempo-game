@@ -32,6 +32,39 @@ MonoBehaviour:
   MerchantDialogue: {fileID: 11400000, guid: 2af103dc50fdf284d92e0d82f2ea3381, type: 2}
   MerchantRooms: 03000000060000000b0000000e000000i
   MerchantDistance: 6
+  MerchantVisits:
+  - Room: 3
+    BossBiome: -1
+    Key: 
+    Dialogue: {fileID: 11400000, guid: 2af103dc50fdf284d92e0d82f2ea3381, type: 2}
+  - Room: 6
+    BossBiome: -1
+    Key: 
+    Dialogue: {fileID: 11400000, guid: bc975addb24f5dd4ca4f3088b951d3c2, type: 2}
+  - Room: 0
+    BossBiome: 0
+    Key: 
+    Dialogue: {fileID: 11400000, guid: 2424e90816789494b8d40f501cad132e, type: 2}
+  - Room: 11
+    BossBiome: -1
+    Key: 
+    Dialogue: {fileID: 11400000, guid: 4dd26f7529d271a498489a7082344f3c, type: 2}
+  - Room: 14
+    BossBiome: -1
+    Key: 
+    Dialogue: {fileID: 11400000, guid: d31dace6caeb0df4b9be9631f293ae98, type: 2}
+  - Room: 0
+    BossBiome: 1
+    Key: 
+    Dialogue: {fileID: 11400000, guid: 9b02dc71a6559c9459b36b60a223c470, type: 2}
+  - Room: 0
+    BossBiome: -1
+    Key: picos
+    Dialogue: {fileID: 11400000, guid: fbd1e7d8e45c10347b4c7758cd1b49ad, type: 2}
+  - Room: 0
+    BossBiome: -1
+    Key: basilica
+    Dialogue: {fileID: 11400000, guid: ed711ca2af4f3f7488838dd73ceb54f4, type: 2}
   ItemOffers: 3
   WeaponOffers: 2
   InteractRadius: 3.5

@@ -41,9 +41,9 @@ namespace Icaro
         public float HudFadeTime = 0.35f;
 
         [Header("Tradutor")]
-        public string TranslatorName = "Tradutor Aeônida";
+        public string TranslatorName = "Matriz de Idioma Morto";
         [TextArea(2, 4)]
-        public string TranslatorDescription = "Decifra a escrita e a fala dos antigos habitantes de Kairós. Sem ele, as conversas são só hieróglifos.";
+        public string TranslatorDescription = "Decifra a língua morta de Kairós, que os seus criadores esqueceram com as eras. Sem ela, as conversas são só hieróglifos.";
         public int TranslatorPrice = 90;
 
         static DialogueSettings s_Current;

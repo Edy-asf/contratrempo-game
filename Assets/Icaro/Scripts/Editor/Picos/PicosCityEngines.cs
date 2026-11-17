@@ -180,7 +180,7 @@ namespace Icaro.EditorTools
                 triangles.AddRange(new[] { a, a + 1, b + 1, a, b + 1, b });
             }
 
-            mesh.Clear();
+            mesh.Clear(false);   // false: sem guardar o formato antigo (um canal de cor sem dados ficava com lixo)
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);

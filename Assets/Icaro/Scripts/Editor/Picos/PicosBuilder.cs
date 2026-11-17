@@ -3514,7 +3514,7 @@ namespace Icaro.EditorTools
                 AssetDatabase.CreateAsset(mesh, path);
             }
 
-            mesh.Clear();
+            mesh.Clear(false);   // false: sem guardar o formato antigo (um canal de cor sem dados ficava com lixo)
             mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(vertices);
             mesh.SetUVs(0, corners);

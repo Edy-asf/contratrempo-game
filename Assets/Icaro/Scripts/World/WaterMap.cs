@@ -22,6 +22,10 @@ namespace Icaro
         [HideInInspector] public int Depth;
         [HideInInspector] public bool[] Shallow;
 
+        // Leito de cada célula (a partir de Origin.y), para mapas com a água em alturas diferentes; vazio = o leito
+        // é o próprio Origin.y em todo o mapa
+        [HideInInspector] public float[] Bed;
+
         void OnEnable() => Instance = this;
 
         void OnDisable()
@@ -32,11 +36,14 @@ namespace Icaro
 
         public bool IsShallow(Vector3 position)
         {
-            if (Shallow == null || position.y > Origin.y + MaxHeight)
+            if (Shallow == null)
                 return false;
             int x = Mathf.FloorToInt((position.x - Origin.x) / CellSize);
             int z = Mathf.FloorToInt((position.z - Origin.z) / CellSize);
-            return x >= 0 && z >= 0 && x < Width && z < Depth && Shallow[z * Width + x];
+            if (x < 0 || z < 0 || x >= Width || z >= Depth || !Shallow[z * Width + x])
+                return false;
+            float bed = Bed != null && Bed.Length == Shallow.Length ? Bed[z * Width + x] : 0f;
+            return position.y <= Origin.y + bed + MaxHeight;
         }
 
         // Multiplicador de velocidade nesta posição (1 fora da água ou sem mapa na cena)

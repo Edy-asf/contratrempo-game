@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96966963609b55145b336a68b8459422, type: 3}
+  m_Name: Dialogo_Condutor
+  m_EditorClassIdentifier: Assembly-CSharp::Icaro.DialogueDefinition
+  Speaker: O Condutor
+  SpeakerColor: {r: 1, g: 0.55, b: 0.32, a: 1}
+  IgnoreWithoutTranslator: 1
+  WithoutTranslator: []
+  Repeat: {fileID: 0}
+  Nodes:
+  - Id: 
+    Text: "Quem est\xE1 a\xED...? O que \xE9 esse som? E esse zumbido..."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "N\xE3o... n\xE3o h\xE1 fome no seu caminhar. Voc\xEA n\xE3o \xE9 uma daquelas aberra\xE7\xF5es famintas."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "N\xE3o sei que coisa voc\xEA \xE9, ou como consegue andar enquanto o resto do mundo engasga no pr\xF3prio tempo. Mas o som do seu motor \xE9 limpo. Calmo. Diferente do gemido agonizante das minhas fornalhas."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Antes de o c\xE9u rachar, a fuma\xE7a do cristal puro j\xE1 havia derretido os meus olhos. Eu achei que minha vida tinha acabado naquela escurid\xE3o."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Que ing\xEAnuo... Foi aquela mesma fuligem incrustada na minha carne que me impediu de virar p\xF3 ou fera quando a onda atingiu."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Essas m\xE1quinas que suportam a cidade continuam ligadas e funcionando porque s\xE3o burras demais para perceber que todos morreram."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "E eu continuo aqui, ouvindo o mesmo ranger h\xE1 eras. Sem ver o sol, sem sentir o frio, sem poder fechar os olhos para dormir."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "N\xE3o me importo com o que voc\xEA veio fazer aqui em cima, estranho de metal. Se houver qualquer chance de o rel\xF3gio voltar a correr... de essa pris\xE3o finalmente se desfazer..."
+    Next: 
+    Event: 
+    Choices: []
+  - Id: 
+    Text: "Eu s\xF3 quero que o sil\xEAncio chegue. Eu s\xF3 quero poder apodrecer em paz."
+    Next: fim
+    Event: 
+    Choices: []

@@ -11,14 +11,14 @@ Mesh:
   m_SubMeshes:
   - serializedVersion: 2
     firstByte: 0
-    indexCount: 12
+    indexCount: 6
     topology: 0
     baseVertex: 0
     firstVertex: 0
-    vertexCount: 8
+    vertexCount: 4
     localAABB:
-      m_Center: {x: 223.30507, y: 5.797313, z: 819.8467}
-      m_Extent: {x: 0.8032074, y: 0.5688567, z: 1.0625916}
+      m_Center: {x: 239.67068, y: 6.4724836, z: 829.5653}
+      m_Extent: {x: 0.4724884, y: 0.47248387, z: 0}
   m_Shapes:
     vertices: []
     shapes: []
@@ -35,10 +35,10 @@ Mesh:
   m_KeepVertices: 0
   m_KeepIndices: 0
   m_IndexFormat: 1
-  m_IndexBuffer: 000000000100000002000000000000000200000003000000040000000500000006000000040000000600000007000000y
+  m_IndexBuffer: 000000000100000002000000000000000200000003000000y
   m_VertexData:
     serializedVersion: 3
-    m_VertexCount: 8
+    m_VertexCount: 4
     m_Channels:
     - stream: 0
       offset: 0
@@ -96,8 +96,8 @@ Mesh:
       offset: 0
       format: 0
       dimension: 0
-    m_DataSize: 320
-    _typelessdata: b81b6043844fa7402eb24c440000000000000000d6ec033f00000000cb975f43844fa7402eb24c44b81b6043ba4ac8402eb24c44000000000000803fd6ec033fd6ec833fcb975f43844fa7402eb24c44de135f43ba4ac8402eb24c440000803f0000803fd6ec03bfd6ec833fcb975f43844fa7402eb24c44de135f43844fa7402eb24c440000803f00000000d6ec03bf00000000cb975f43844fa7402eb24c447a805e43844fa740313a4d44000000000000000097a011bf000000001b125f43844fa740313a4d447a805e43aab7cb40313a4d44000000000000803f97a011bf97a0913f1b125f43844fa740313a4d44bca35f43aab7cb40313a4d440000803f0000803f97a0113f97a0913f1b125f43844fa740313a4d44bca35f43844fa740313a4d440000803f0000000097a0113f000000001b125f43844fa740313a4d44
+    m_DataSize: 160
+    _typelessdata: bd326f430000c0402e644f4400000000000000006ae9f1be00000000b2ab6f430000c0402e644f44bd326f432d3dde402e644f44000000000000803f6ae9f1be6ae9713fb2ab6f430000c0402e644f44a72470432d3dde402e644f440000803f0000803f6ae9f13e6ae9713fb2ab6f430000c0402e644f44a72470430000c0402e644f440000803f000000006ae9f13e00000000b2ab6f430000c0402e644f44
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 0
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 0
     m_UVInfo: 0
   m_LocalAABB:
-    m_Center: {x: 223.30507, y: 5.797313, z: 819.8734}
-    m_Extent: {x: 0.8032074, y: 0.5688567, z: 1.6047058}
+    m_Center: {x: 239.67068, y: 6.472484, z: 829.5653}
+    m_Extent: {x: 0.47248077, y: 0.4724841, z: 0.47244263}
   m_CookingOptions: 30
   m_PreBakeConvexCollisionMesh: 0
   m_PreBakeTriangleCollisionMesh: 0

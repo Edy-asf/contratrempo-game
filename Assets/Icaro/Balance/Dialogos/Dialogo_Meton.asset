@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96966963609b55145b336a68b8459422, type: 3}
   m_Name: Dialogo_Meton
   m_EditorClassIdentifier: Assembly-CSharp::Icaro.DialogueDefinition
-  Speaker: "Méton"
+  Speaker: "M\xE9ton"
   SpeakerColor: {r: 1, g: 0.74, b: 0.35, a: 1}
   IgnoreWithoutTranslator: 1
   WithoutTranslator:
@@ -22,36 +22,28 @@ MonoBehaviour:
   Repeat: {fileID: 11400000, guid: 9115cf0c749c6564092bab8ea1b889a9, type: 2}
   Nodes:
   - Id: 
-    Text: "Ah! Agora sim nos entendemos. Eu sabia que esse tradutor ia servir direitinho em você."
+    Text: Ah, excelente! Consegue processar o que eu digo agora? Eu imaginei que precisaria disso.
     Next: 
     Event: 
     Choices: []
   - Id: 
-    Text: "Méton, mercador de instantes. Eu não acredito em coincidências. Eu as vendo."
+    Text: "Faz mil\xEAnios que os seus criadores fugiram daqui. \xC9 natural que tenham esquecido a pr\xF3pria l\xEDngua com o passar das eras, trocando poesia por c\xF3digos frios."
     Next: 
     Event: 
     Choices: []
   - Id: 
-    Text: "Você passou um bom tempo apontando para a minha mochila. Ótimo cliente, mesmo sem uma palavra."
+    Text: "Mas onde est\xE3o os meus modos? M\xE9ton, mercador de instantes. Eu n\xE3o acredito em coincid\xEAncias. Eu as vendo."
     Next: 
     Event: 
     Choices: []
   - Id: 
-    Text: "E não se preocupe com o preço. Ele sobe com a pressa do mundo, então compre cedo."
+    Text: "Bem-vindo de volta ao lar dos seus ancestrais, m\xE1quina. S\xF3 n\xE3o se preocupe com a saudade. Preocupe-se com os pre\xE7os... eles sobem com a pressa do mundo, ent\xE3o compre cedo."
     Next: 
     Event: 
     Choices:
     - Label: Mostre o que tem.
       Next: fim
       Event: abrir_loja
-    - Label: "De onde você vem?"
-      Next: origem
-      Event: 
     - Label: Depois.
       Next: fim
       Event: 
-  - Id: origem
-    Text: De onde? Que pergunta antiga. Digamos que vendi o primeiro cristal deste planeta.
-    Next: fim
-    Event: 
-    Choices: []

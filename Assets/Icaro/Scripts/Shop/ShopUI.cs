@@ -104,7 +104,7 @@ namespace Icaro
         const string k_SoldOut = "Levou tudo! Volto a encher a mochila depois.";
         const string k_FullHealth = "Seu casco está inteiro. Guarde as Cronitas.";
         const string k_TranslatorBought =
-            "Ah! Agora você me entende. Méton, mercador de instantes, a seu dispor.";
+            "Ah, excelente! Consegue processar o que eu digo agora? Méton, mercador de instantes.";
 
         // ---------- peças ----------
 
@@ -526,7 +526,7 @@ namespace Icaro
                     PlayerAbilities abilities = PlayerAbilities.Instance;
                     return !abilities || abilities.Owns(offer.Ability) ? "Você já tem esta habilidade" : null;
                 case ShopOffer.OfferKind.Translator:
-                    return !PlayerTranslator.Instance || PlayerTranslator.Owned ? "Você já tem o tradutor" : null;
+                    return !PlayerTranslator.Instance || PlayerTranslator.Owned ? "Você já tem a Matriz" : null;
                 default:
                     return null;
             }

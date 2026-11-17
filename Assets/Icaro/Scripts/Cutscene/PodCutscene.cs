@@ -179,7 +179,7 @@ namespace Icaro
         int SceneAt(float t, out float local, out float duration)
         {
             PodCutsceneSettings s = m_Settings;
-            float[] parts = { s.BlackStart, s.Orbit, s.BlackBetween, s.Reentry, s.BlackBetween, s.Fall, s.BlackEnd };
+            float[] parts = { s.BlackStart, s.OrbitTotal, s.BlackBetween, s.Reentry, s.BlackBetween, s.Fall, s.BlackEnd };
             int[] scenes = { 0, PodSet.Orbit, 0, PodSet.Reentry, 0, PodSet.Fall, 0 };
             for (int i = 0; i < parts.Length; i++)
             {
@@ -291,6 +291,22 @@ namespace Icaro
                 At(0, t, 1.1f, CutsceneSounds.ConsoleBeep, 0.5f * master);
                 At(1, t, 2.6f, CutsceneSounds.Creak(0), 0.18f * master);
                 At(2, t, 3.4f, CutsceneSounds.ConsoleBeep, 0.4f * master, 1.2f);
+
+                // fim da cena: a cápsula ganha velocidade, o ruído do atrito entra baixo e cresce, o zumbido sobe e a
+                // estrutura range; o corte seco para tudo
+                float calm = m_Settings.Orbit, buildUp = m_Settings.OrbitBuildUp;
+                if (buildUp <= 0.01f || t < calm)
+                    return;
+                float b = Mathf.Clamp01((t - calm) / buildUp);
+                if (!m_Roar.isPlaying)
+                    Loop(m_Roar, CutsceneSounds.Roar, 0f);
+                m_Roar.volume = m_Settings.Roar * master * 0.5f * b * b;
+                m_Roar.pitch = Mathf.Lerp(0.8f, 1f, b);
+                m_Hum.volume = m_Settings.Hum * master * Mathf.Lerp(0.6f, 0.9f, b);
+                m_Hum.pitch = 1f + 0.15f * b * b;
+                At(3, t, calm + buildUp * 0.25f, CutsceneSounds.Creak(1), 0.25f * master, 0.9f);
+                At(4, t, calm + buildUp * 0.55f, CutsceneSounds.Creak(2), 0.35f * master);
+                At(5, t, calm + buildUp * 0.8f, CutsceneSounds.Jolt, 0.4f * master);
                 return;
             }
 

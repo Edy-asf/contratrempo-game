@@ -90,7 +90,7 @@ namespace Icaro.EditorTools
                 AssetDatabase.CreateAsset(mesh, path);
             }
 
-            mesh.Clear();
+            mesh.Clear(false);   // false: sem guardar o formato antigo (um canal de cor sem dados ficava com lixo)
             mesh.SetVertices(data.Vertices);
             mesh.SetNormals(data.Normals);
             mesh.SetUVs(0, data.Uvs);

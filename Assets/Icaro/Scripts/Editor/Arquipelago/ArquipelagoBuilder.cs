@@ -48,14 +48,15 @@ namespace Icaro.EditorTools
     // Cobertura de ruínas facetadas nas ilhas; no mar, anéis gigantes quebrados, torres e palácios afundados
     // (silhuetas na névoa). Mar: quem cai volta ao último ponto seguro perdendo vida (SeaHazard); inimigos que caem
     // morrem. Peças sem curvas nem esferas (BlockMesh). Rodar de novo refaz a cena.
-    public static class ArquipelagoBuilder
+    public static partial class ArquipelagoBuilder
     {
         const string k_ScenePath = IcaroAssetUtility.ScenesFolder + "/Arquipelago.unity";
         const string k_NavMeshFolder = IcaroAssetUtility.ScenesFolder + "/Arquipelago_NavMesh";
         const string k_Prefix = "Arquipelago";
 
         const float k_Cell = GridSceneKit.Cell;
-        const int k_Size = 640;            // células de cada lado do mapa de ilhas
+        const int k_SizeX = 400;           // células do mapa de ilhas de oeste a leste
+        const int k_SizeZ = 1180;          // e de sul a norte (as fases seguem para o norte, até o Cemitério)
         const int k_CoastEast = 400;       // até onde o continente (e as pedras da costa) vai para o leste
         const int k_SouthSize = 270;       // sorteio de cobertura e spawns (as arenas do norte têm os próprios pontos)
         const int k_WestCoast = 200;       // o continente continua 200 células a oeste do mapa (fora da grade)
@@ -71,7 +72,7 @@ namespace Icaro.EditorTools
             public float PlateauHeight;
             public Terrace[] Terraces;     // níveis mais altos, um dentro do outro (o último vale)
             public int Arena;              // 0 = fora de combate; 1 Anel Partido, 2 Enseada, 3 Farol, 4 Ilhotas,
-                                           // 5 Cemitério, 6 Cratera, 7 Estaleiro
+                                           // 5 Cemitério, 6 Ilha Rachada, 7 Palácio Afogado
             public int Seed;
         }
 
@@ -84,116 +85,98 @@ namespace Icaro.EditorTools
 
         static readonly Island[] k_Islands =
         {
-            // Chegada
+            // 0 Chegada
             new Island { Center = new Vector2(52, 75), RadiusX = 7, RadiusZ = 6, Height = 2f, Seed = 1 },
-            // Anel Partido: metade oeste e metade leste (o canal é aberto depois, em CarveChannel)
-            new Island { Center = new Vector2(54, 110), RadiusX = 20, RadiusZ = 16, Height = 3f, Arena = 1,
-                PlateauCenter = new Vector2(47, 116), PlateauRadiusX = 6, PlateauRadiusZ = 5, PlateauHeight = 4f, Seed = 2 },
-            new Island { Center = new Vector2(90, 110), RadiusX = 20, RadiusZ = 16, Height = 3f, Arena = 1,
-                PlateauCenter = new Vector2(98, 104), PlateauRadiusX = 6, PlateauRadiusZ = 6, PlateauHeight = 4f, Seed = 3 },
-            // Ilhotas de pedra (cenário)
-            new Island { Center = new Vector2(16, 146), RadiusX = 4, RadiusZ = 4, Height = 9f, Seed = 4 },
-            new Island { Center = new Vector2(126, 80), RadiusX = 3, RadiusZ = 3, Height = 12f, Seed = 5 },
-            new Island { Center = new Vector2(58, 200), RadiusX = 6, RadiusZ = 5, Height = 5f, Seed = 6 },
-            // Travessia do Anel Partido ao Farol: ilhota da ponte quebrada e ilhota do primeiro destroço
-            new Island { Center = new Vector2(114, 132), RadiusX = 4, RadiusZ = 3.5f, Height = 3f, Seed = 7 },
-            new Island { Center = new Vector2(146, 172), RadiusX = 3, RadiusZ = 3, Height = 2f, Seed = 8 },
-            // Farol: rochedo em três terraços (praia, platô do meio e topo com o farol)
+            // 1, 2 Anel Partido: metade oeste e metade leste (o canal é aberto depois, em CarveChannel), cada uma com
+            // dois terraços (5,5 e 8 m) ligados por escadarias
             new Island
             {
-                Center = new Vector2(148, 300), RadiusX = 24, RadiusZ = 19, Height = 2f, Arena = 3, Seed = 9,
+                Center = new Vector2(50, 124), RadiusX = 26, RadiusZ = 22, Height = 3f, Arena = 1, Seed = 2,
                 Terraces = new[]
                 {
-                    new Terrace { Center = new Vector2(149, 303), RadiusX = 16, RadiusZ = 12.5f, Height = 5f },
-                    new Terrace { Center = new Vector2(150, 305), RadiusX = 7, RadiusZ = 6, Height = 8f },
+                    new Terrace { Center = new Vector2(38, 130), RadiusX = 11, RadiusZ = 8, Height = 5.5f },
+                    new Terrace { Center = new Vector2(34, 133), RadiusX = 5, RadiusZ = 4, Height = 8f },
                 },
             },
-            // Enseada: ilha média com um paredão de rocha mais alto e uma baía (terraço no fundo do mar = água)
             new Island
             {
-                Center = new Vector2(134, 150), RadiusX = 17, RadiusZ = 13, Height = 2.5f, Arena = 2, Seed = 10,
+                Center = new Vector2(98, 124), RadiusX = 26, RadiusZ = 22, Height = 3f, Arena = 1, Seed = 3,
                 Terraces = new[]
                 {
-                    new Terrace { Center = new Vector2(140, 156), RadiusX = 8, RadiusZ = 6, Height = 5f },
-                    new Terrace { Center = new Vector2(149, 147), RadiusX = 5, RadiusZ = 4.5f, Height = k_SeaBed },
+                    new Terrace { Center = new Vector2(110, 117), RadiusX = 11, RadiusZ = 8, Height = 5.5f },
+                    new Terrace { Center = new Vector2(114, 114), RadiusX = 5, RadiusZ = 4, Height = 8f },
                 },
             },
-            // Continente (a forma vem da linha da costa, em BuildHeights; a elipse fica fora do mapa)
+            // 3 a 5 Ilhotas de pedra (cenário)
+            new Island { Center = new Vector2(6, 162), RadiusX = 4, RadiusZ = 4, Height = 9f, Seed = 4 },
+            new Island { Center = new Vector2(132, 82), RadiusX = 3, RadiusZ = 3, Height = 12f, Seed = 5 },
+            new Island { Center = new Vector2(52, 182), RadiusX = 6, RadiusZ = 5, Height = 5f, Seed = 6 },
+            // 6, 7 Travessia 1 (Anel > Bairro): a ilhota da ponte quebrada e a do mirante com a estátua afundada
+            new Island { Center = new Vector2(122, 160), RadiusX = 4, RadiusZ = 3.5f, Height = 3f, Seed = 7 },
+            new Island { Center = new Vector2(138, 180), RadiusX = 7, RadiusZ = 6, Height = 3f, Seed = 8 },
+            // 8 Farol (sala 12): rochedo em três terraços (praia com a vila do faroleiro, platô e topo com o farol)
+            new Island
+            {
+                Center = new Vector2(210, 590), RadiusX = 33, RadiusZ = 28, Height = 2f, Arena = 3, Seed = 9,
+                Terraces = new[]
+                {
+                    new Terrace { Center = new Vector2(214, 596), RadiusX = 21, RadiusZ = 16, Height = 5f },
+                    new Terrace { Center = new Vector2(216, 600), RadiusX = 8, RadiusZ = 7, Height = 8f },
+                },
+            },
+            // 9 Bairro Inclinado (sala 10): o chão das ruas, baixo (os prédios tortos são ruínas, BuildBairro)
+            new Island { Center = new Vector2(190, 260), RadiusX = 31, RadiusZ = 27, Height = 1.4f, Arena = 2, Seed = 10 },
+            // 10 Continente (a forma vem da linha da costa, em BuildHeights; a elipse fica fora do mapa)
             new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 2f, Seed = 11 },
-            // Ilhotas da costa, da praia até a chegada
+            // 11 a 13 Ilhotas da costa, da praia até a chegada
             new Island { Center = new Vector2(60, 35), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 12 },
             new Island { Center = new Vector2(46, 46), RadiusX = 4, RadiusZ = 4, Height = 3f, Seed = 13 },
             new Island { Center = new Vector2(59, 54), RadiusX = 3.5f, RadiusZ = 3.5f, Height = 2.5f, Seed = 14 },
-            // Cemitério de Anéis: a ilha central (os anéis são ruínas em volta dela), ao norte das Ilhotas
-            new Island { Center = new Vector2(160, 553), RadiusX = 11f, RadiusZ = 11f, Height = 2f, Arena = 5, Seed = 15 },
-            // (sobras da travessia antiga do Farol às Ilhotas: fora do mapa, mantêm os índices)
-            new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 2.5f, Seed = 21 },
-            new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 2.5f, Seed = 22 },
-            // Ilhotas: quatro fileiras de sul a norte (a segunda do sul é a entrada; a segunda do norte, a saída)
-            new Island { Center = new Vector2(143, 430), RadiusX = 4.6f, RadiusZ = 4.1f, Height = 2.4f, Arena = 4, Seed = 30 },
-            new Island { Center = new Vector2(156, 428), RadiusX = 5.1f, RadiusZ = 4.6f, Height = 2.4f, Arena = 4, Seed = 31 },
-            new Island { Center = new Vector2(171, 430), RadiusX = 4.6f, RadiusZ = 4.3f, Height = 2f, Arena = 4, Seed = 32 },
-            new Island { Center = new Vector2(135, 441), RadiusX = 5.1f, RadiusZ = 4.9f, Height = 2.8f, Arena = 4, Seed = 33 },
-            new Island { Center = new Vector2(148, 441), RadiusX = 4.1f, RadiusZ = 4.1f, Height = 2f, Arena = 4, Seed = 34 },
-            new Island { Center = new Vector2(161, 441), RadiusX = 6.2f, RadiusZ = 5.7f, Height = 3.2f, Arena = 4, Seed = 35 },
-            new Island { Center = new Vector2(176, 442), RadiusX = 5.1f, RadiusZ = 5.4f, Height = 2.4f, Arena = 4, Seed = 36 },
-            new Island { Center = new Vector2(141, 454), RadiusX = 5.4f, RadiusZ = 4.9f, Height = 2.4f, Arena = 4, Seed = 37 },
-            new Island { Center = new Vector2(154, 455), RadiusX = 4.6f, RadiusZ = 4.3f, Height = 2.8f, Arena = 4, Seed = 38 },
-            new Island { Center = new Vector2(169, 454), RadiusX = 5.4f, RadiusZ = 5.1f, Height = 2f, Arena = 4, Seed = 39 },
-            new Island { Center = new Vector2(148, 467), RadiusX = 4.6f, RadiusZ = 4.3f, Height = 2f, Arena = 4, Seed = 40 },
-            new Island { Center = new Vector2(162, 468), RadiusX = 5.4f, RadiusZ = 4.9f, Height = 2.4f, Arena = 4, Seed = 41 },
-            // Travessia das Ilhotas ao Cemitério
-            new Island { Center = new Vector2(161, 480), RadiusX = 2.6f, RadiusZ = 2.4f, Height = 2.5f, Seed = 50 },
-            new Island { Center = new Vector2(159, 491), RadiusX = 2.8f, RadiusZ = 2.6f, Height = 2.5f, Seed = 51 },
-            // Travessia da Enseada à Cratera, depois da ilhota das pedras: três ilhotas para o norte, com curvas leves
-            new Island { Center = new Vector2(153, 182), RadiusX = 3.2f, RadiusZ = 3f, Height = 2.5f, Seed = 60 },
-            new Island { Center = new Vector2(148, 192), RadiusX = 3f, RadiusZ = 3.2f, Height = 3f, Seed = 61 },
-            new Island { Center = new Vector2(154, 199), RadiusX = 3.4f, RadiusZ = 2.8f, Height = 2.2f, Seed = 62 },
-            // Travessia da Cratera ao Farol: três ilhotas para o norte até a praia sul do Farol
-            new Island { Center = new Vector2(150, 249), RadiusX = 3f, RadiusZ = 3f, Height = 2.6f, Seed = 67 },
-            new Island { Center = new Vector2(146, 260), RadiusX = 3.2f, RadiusZ = 3f, Height = 2.6f, Seed = 68 },
-            new Island { Center = new Vector2(151, 271), RadiusX = 3f, RadiusZ = 3f, Height = 2.4f, Seed = 69 },
-            // Ilhas avulsas (cenário, sem acesso): sorteadas em PlaceFarIslands; a elipse fica fora do mapa
+            // 14 Cemitério de Anéis: a ilha central (os anéis são ruínas em volta dela)
+            new Island { Center = new Vector2(170, 1095), RadiusX = 11f, RadiusZ = 11f, Height = 2f, Arena = 5, Seed = 15 },
+            // 15 Ilha Rachada (sala 11): partida em três pedaços pelas fendas (ShapeRachada dá as alturas)
+            new Island { Center = new Vector2(150, 425), RadiusX = 33, RadiusZ = 28, Height = 3f, Arena = 6, Seed = 16 },
+            // 16 Palácio Afogado (sala 13): o chão do palácio (pátio, galerias, trono e torres são ruínas)
+            new Island { Center = new Vector2(150, 760), RadiusX = 36, RadiusZ = 31, Height = 2f, Arena = 7, Seed = 17 },
+            // 17 Santuário dos Guardiões (sala 14): o claustro em volta da bacia (ShapeSantuario abre a bacia)
+            new Island { Center = new Vector2(180, 920), RadiusX = 33, RadiusZ = 33, Height = 2f, Arena = 4, Seed = 18 },
+            // 18 Ilhas avulsas (cenário, sem acesso): sorteadas em PlaceFarIslands; a elipse fica fora do mapa
             new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 4f, Seed = 70 },
-            // (sobra da rota antiga: fora do mapa)
-            new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 2.6f, Seed = 66 },
-            // Ilha da Cratera (sala 11): anel com a borda alta (o terraço) em volta de uma lagoa funda; a forma da borda
-            // e da lagoa segue o contorno da ilha (ShapeCrater), o terraço daqui só dá a altura e o centro das escadas
-            new Island
-            {
-                Center = new Vector2(152, 225), RadiusX = 24, RadiusZ = 18, Height = 2.5f, Arena = 6, Seed = 80,
-                Terraces = new[] { new Terrace { Center = new Vector2(152, 225), RadiusX = 16f, RadiusZ = 12f, Height = 6f } },
-            },
-            // Estaleiro de Anéis (sala 13): pátio plano com uma rampa de lançamento mais alta a oeste
-            new Island
-            {
-                Center = new Vector2(160, 375), RadiusX = 17, RadiusZ = 13, Height = 2.5f, Arena = 7, Seed = 81,
-                Terraces = new[] { new Terrace { Center = new Vector2(150, 377), RadiusX = 5, RadiusZ = 6.5f, Height = 5f } },
-            },
-            // Travessia do Farol ao Estaleiro: três ilhotas para o norte (a quarta entrada sobrou: fora do mapa)
-            new Island { Center = new Vector2(152, 330), RadiusX = 3f, RadiusZ = 3f, Height = 2.5f, Seed = 70 },
-            new Island { Center = new Vector2(158, 340), RadiusX = 3.2f, RadiusZ = 3f, Height = 2.8f, Seed = 71 },
-            new Island { Center = new Vector2(153, 350), RadiusX = 3f, RadiusZ = 3.2f, Height = 2.5f, Seed = 72 },
-            new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 2.4f, Seed = 73 },
-            // Travessia do Estaleiro às Ilhotas: três ilhotas para o norte até a ilhota do sudoeste das Ilhotas (as outras
-            // duas entradas sobraram: fora do mapa)
-            new Island { Center = new Vector2(162, 397), RadiusX = 3f, RadiusZ = 3f, Height = 2.5f, Seed = 74 },
-            new Island { Center = new Vector2(156, 410), RadiusX = 3.2f, RadiusZ = 3f, Height = 2.6f, Seed = 75 },
-            new Island { Center = new Vector2(150, 419), RadiusX = 3f, RadiusZ = 3f, Height = 2.4f, Seed = 76 },
-            new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 2.6f, Seed = 77 },
-            new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 2.5f, Seed = 78 },
+            // 19, 20 Travessia 1 (o resto)
+            new Island { Center = new Vector2(156, 198), RadiusX = 3.5f, RadiusZ = 3f, Height = 2.5f, Seed = 60 },
+            new Island { Center = new Vector2(171, 214), RadiusX = 3.5f, RadiusZ = 3.5f, Height = 2.5f, Seed = 61 },
+            // 21 a 24 Travessia 2 (Bairro > Rachada): passa por dentro de um anel em pé
+            new Island { Center = new Vector2(178, 302), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 62 },
+            new Island { Center = new Vector2(166, 326), RadiusX = 5, RadiusZ = 4, Height = 2.5f, Seed = 63 },
+            new Island { Center = new Vector2(168, 352), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 64 },
+            new Island { Center = new Vector2(160, 376), RadiusX = 3.5f, RadiusZ = 3, Height = 2.5f, Seed = 65 },
+            // 25 a 27 Travessia 3 (Rachada > Farol): o recife dos barcos de pedra
+            new Island { Center = new Vector2(166, 470), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 66 },
+            new Island { Center = new Vector2(180, 522), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 67 },
+            new Island { Center = new Vector2(196, 546), RadiusX = 3.5f, RadiusZ = 3, Height = 2.5f, Seed = 68 },
+            // 28 a 30 Travessia 4 (Farol > Palácio): a ponte comprida partida
+            new Island { Center = new Vector2(196, 634), RadiusX = 4, RadiusZ = 3.5f, Height = 3f, Seed = 69 },
+            new Island { Center = new Vector2(184, 684), RadiusX = 4, RadiusZ = 4, Height = 3f, Seed = 71 },
+            new Island { Center = new Vector2(166, 708), RadiusX = 3.5f, RadiusZ = 3, Height = 2.5f, Seed = 72 },
+            // 31, 32 Travessia 5 (Palácio > Santuário): a rua submersa
+            new Island { Center = new Vector2(156, 808), RadiusX = 3.5f, RadiusZ = 3, Height = 2f, Seed = 73 },
+            new Island { Center = new Vector2(168, 850), RadiusX = 4, RadiusZ = 3.5f, Height = 2f, Seed = 74 },
+            // 33 a 35 Travessia 6 (Santuário > Cemitério): a calçada até os anéis gigantes
+            new Island { Center = new Vector2(172, 970), RadiusX = 3.5f, RadiusZ = 3, Height = 2.5f, Seed = 75 },
+            new Island { Center = new Vector2(168, 994), RadiusX = 3.5f, RadiusZ = 3, Height = 2.5f, Seed = 76 },
+            new Island { Center = new Vector2(170, 1022), RadiusX = 3, RadiusZ = 3, Height = 2.5f, Seed = 77 },
         };
 
-        const int k_CrossingA = 6, k_CrossingB = 7, k_FarolIsland = 8, k_Enseada = 9, k_Mainland = 10,
-            k_CoastIslets = 11, k_Cemetery = 14, k_FarolToIslets = 15, k_IsletArena = 17, k_IsletCount = 12,
-            k_IsletsToCemetery = 29, k_FarolRoute = 31, k_FarIslands = 37,
-            k_Crater = 39, k_Shipyard = 40;
+        const int k_FarolIsland = 8, k_Bairro = 9, k_Mainland = 10, k_CoastIslets = 11, k_Cemetery = 14,
+            k_Rachada = 15, k_Palacio = 16, k_Santuario = 17, k_FarIslands = 18;
 
         // Ilhotas das travessias, na ordem
-        static readonly int[] k_CraterRoute = { 31, 32, 33 };
-        static readonly int[] k_FarolRoute2 = { 34, 35, 36 };
-        static readonly int[] k_ShipyardRoute = { 41, 42, 43 };
-        static readonly int[] k_IsletsRoute = { 45, 46, 47 };
+        static readonly int[] k_Route1 = { 6, 7, 19, 20 };
+        static readonly int[] k_Route2 = { 21, 22, 23, 24 };
+        static readonly int[] k_Route3 = { 25, 26, 27 };
+        static readonly int[] k_Route4 = { 28, 29, 30 };
+        static readonly int[] k_Route5 = { 31, 32 };
+        static readonly int[] k_Route6 = { 33, 34, 35 };
 
         // Rampas invisíveis das escadas (só colisores), dentro do bioma
         static Transform s_StairRamps;
@@ -211,14 +194,14 @@ namespace Icaro.EditorTools
 
         // Deslocamento do bioma na cena (zero na cena própria; na Via, para o topo do penhasco encostar no desfiladeiro)
         static Vector3 s_Offset;
-        static readonly Vector2 k_CoveCenter = new Vector2(149, 147);
 
         // Anel Partido: canal entre as metades (células) e o anel em pé sobre ele (metros)
         const float k_ChannelX = 72f;
         const float k_ChannelHalfWidth = 3.5f;
-        static readonly Vector3 k_RingCenter = new Vector3(k_ChannelX * k_Cell, -14f, 220f);
+        static readonly Vector3 k_RingCenter = new Vector3(k_ChannelX * k_Cell, -14f, 248f);
         const float k_RingRadius = 42f;
-        const float k_BridgeZ = 111f;
+        const float k_BridgeZ = 114f;      // ponte do canal ao sul do anel (a segunda, ao norte, em k_BridgeZ2)
+        const float k_BridgeZ2 = 136f;
 
         // Linha d'água das ruínas: abaixo dela a pedra fica molhada, com cracas
         const float k_WaterLine = 0.8f;
@@ -234,6 +217,7 @@ namespace Icaro.EditorTools
         [MenuItem("Ícaro/Arquipélago/Gerar Arquipélago", priority = 47)]
         static void Generate()
         {
+            ManualAdjustmentsTool.AutoSave(k_ScenePath);
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
@@ -254,6 +238,7 @@ namespace Icaro.EditorTools
                 PlacePlayer(scene);
                 EditorSceneManager.SaveScene(scene, k_ScenePath);
                 string report = BuildContent(world, Vector3.zero, k_NavMeshFolder);
+                ManualAdjustmentsTool.ApplyLate();
                 GridSceneKit.AddDistanceCulling(world, 300f, "Mar", "Gigantes_Fundo", "Feixe_Farol", "Destroco_",
                     "AnelGirando");
 
@@ -262,11 +247,13 @@ namespace Icaro.EditorTools
                 EditorUtility.DisplayProgressBar("Arquipélago", "Oclusão (alguns minutos)", 0.97f);
                 GridSceneKit.BakeOcclusion();
                 EditorSceneManager.SaveScene(scene);
+                ManualAdjustmentsTool.TakeSnapshot(scene);
                 AssetDatabase.SaveAssets();
                 Debug.Log($"[Ícaro] Arquipélago gerado em {k_ScenePath}: {report}. Dê Play nessa cena.");
             }
             finally
             {
+                ManualAdjustmentsTool.End();
                 EditorUtility.ClearProgressBar();
             }
         }
@@ -287,6 +274,9 @@ namespace Icaro.EditorTools
         static string BuildContent(Transform world, Vector3 offset, string navMeshFolder)
         {
             s_Offset = offset;
+            ResetPhaseKit();
+            // Região própria dos ajustes manuais, pela raiz do bioma: vale sozinho e dentro da Via
+            ManualAdjustmentsTool.Begin("Arquipelago", rootRelative: true);
             GridTheme theme = Theme();
             BuildHeights();
             BuildTerrain(world);
@@ -309,22 +299,31 @@ namespace Icaro.EditorTools
             BuildCoast(ruins, rocks, shoreRocks, world);
             BuildChannelBridge(ruins);
             var crossing = new Crossing();
-            BuildEnseadaCrossing(ruins, ref crossing);
-            BuildCraterCrossings(ruins, ref crossing);
-            BuildShipyardCrossings(ruins, ref crossing);
-            BuildIsletCrossings(ruins, ref crossing);
-            BuildCrater(ruins);
-            BuildShipyard(ruins);
+            // As seis travessias longas, cada uma com o seu momento (ArquipelagoRoutes)
+            var routes = new RuinMesh(3030);
+            BuildRoutes(routes, rocks, world, ref crossing);
             var colossal = new RuinMesh(1616);
             s_TempleStairs = new RuinMesh(1618);
             BuildColossalBridge(colossal, world, ref crossing);
-            List<Vector3> isletSpawns = BuildIsletArena(ruins);
+            // As fases novas, cada uma numa malha própria (sorteios próprios)
+            var bairro = new RuinMesh(2020);
+            BuildBairro(bairro);
+            var rachada = new RuinMesh(2121);
+            BuildRachada(rachada, rocks);
+            var palacio = new RuinMesh(2222);
+            BuildPalacio(palacio, world);
+            var santuario = new RuinMesh(2323);
+            BuildSantuario(santuario, world);
             var cemetery = new RuinMesh(707);
             List<Vector3> cemeterySpawns = BuildCemetery(cemetery);
             BuildCemeteryArcs(world);
-            BuildEnseada(ruins);
             BuildTerraceStairs(ruins);
             BuildLighthouse(lighthouse, world);
+            // O Anel Partido e o Farol cresceram: a segunda ponte do canal, a vila do faroleiro, a segunda torre e as
+            // grutas (ArquipelagoGrowth)
+            var farolVillage = new RuinMesh(2424);
+            BuildAnelExtras(ruins);
+            BuildFarolExtras(farolVillage, rocks, world);
             BuildBrokenRing(ring);
             BuildLookouts(ruins);
             List<Vector3> cover = BuildCover(ruins);
@@ -336,6 +335,13 @@ namespace Icaro.EditorTools
             var piles = new RuinMesh(1417);
             BuildCemeteryGiants(giants, piles, world);
             CreateRuin("Ruinas", ruins, s_Materials.StoneTones, world, true);
+            CreateRuin("Travessias", routes, s_Materials.StoneTones, world, true);
+            CreateRuin("Bairro", bairro, s_Materials.StoneTones, world, true, mossMask: BairroMoss, maskSmall: true);
+            CreateRuin("IlhaRachada", rachada, s_Materials.StoneTones, world, true);
+            CreateRuin("Palacio", palacio, s_Materials.StoneTones, world, true, mossMask: PalacioMoss, maskSmall: true);
+            CreateRuin("Santuario", santuario, s_Materials.StoneTones, world, true, mossMask: SantuarioMoss, maskSmall: true);
+            CreateRuin("VilaFaroleiro", farolVillage, s_Materials.StoneTones, world, true, mossMask: RubbleMoss,
+                maskSmall: true);
             CreateRuin("Rochas", rocks, new[] { s_Materials.Cliff }, world, true, -100f);
             CreateRuin("Rochas_Costa", shoreRocks, new[] { s_Materials.Cliff }, world, true);
             CreateRuin("AnelColossal", ring, s_Materials.StoneDarkTones, world, true);
@@ -357,6 +363,7 @@ namespace Icaro.EditorTools
             GridSceneKit.BillboardBatch outer = GridSceneKit.ActiveBatch;
             GridSceneKit.ActiveBatch = new GridSceneKit.BillboardBatch(world);
             PlaceDecor(world, cover);
+            ManualAdjustmentsTool.Apply(world, null);
             GridSceneKit.ActiveBatch.Build(k_Prefix + "_Sprite");
             GridSceneKit.ActiveBatch = outer;
 
@@ -365,18 +372,19 @@ namespace Icaro.EditorTools
 
             RoomManager room = BuildRoom(world, "Arena_AnelPartido", "Anel Partido", 1, 9, doorPoint, doorForward,
                 crossing.AnelExit, crossing.AnelExitForward, out NavMeshSurface surface);
-            RoomManager enseadaRoom = BuildRoom(world, "Arena_Enseada", "Enseada", 2, 10, crossing.EnseadaDoor,
-                crossing.EnseadaForward, crossing.EnseadaExit, crossing.EnseadaExitForward,
-                out NavMeshSurface enseadaSurface);
-            RoomManager craterRoom = BuildRoom(world, "Arena_Cratera", "Ilha da Cratera", 6, 11, crossing.CraterDoor,
-                crossing.CraterForward, crossing.CraterExit, crossing.CraterExitForward, out NavMeshSurface craterSurface);
+            RoomManager bairroRoom = BuildRoom(world, "Arena_Bairro", "Bairro Inclinado", 2, 10, crossing.BairroDoor,
+                crossing.BairroForward, crossing.BairroExit, crossing.BairroExitForward, out NavMeshSurface bairroSurface);
+            RoomManager rachadaRoom = BuildRoom(world, "Arena_Rachada", "Ilha Rachada", 6, 11, crossing.RachadaDoor,
+                crossing.RachadaForward, crossing.RachadaExit, crossing.RachadaExitForward,
+                out NavMeshSurface rachadaSurface);
             RoomManager farolRoom = BuildRoom(world, "Arena_Farol", "Farol", 3, 12, crossing.FarolDoor,
                 crossing.FarolForward, crossing.FarolExit, crossing.FarolExitForward, out NavMeshSurface farolSurface);
-            RoomManager shipyardRoom = BuildRoom(world, "Arena_Estaleiro", "Estaleiro de Anéis", 7, 13,
-                crossing.ShipyardDoor, crossing.ShipyardForward, crossing.ShipyardExit, crossing.ShipyardExitForward,
-                out NavMeshSurface shipyardSurface);
-            RoomManager isletsRoom = BuildRoom(world, "Arena_Ilhotas", "Ilhotas", 4, 14, crossing.IsletsDoor,
-                crossing.IsletsForward, crossing.IsletsExit, crossing.IsletsExitForward, out NavMeshSurface isletsSurface);
+            RoomManager palacioRoom = BuildRoom(world, "Arena_Palacio", "Palácio Afogado", 7, 13, crossing.PalacioDoor,
+                crossing.PalacioForward, crossing.PalacioExit, crossing.PalacioExitForward,
+                out NavMeshSurface palacioSurface);
+            RoomManager santuarioRoom = BuildRoom(world, "Arena_Santuario", "Santuário dos Guardiões", 4, 14,
+                crossing.SantuarioDoor, crossing.SantuarioForward, crossing.SantuarioExit,
+                crossing.SantuarioExitForward, out NavMeshSurface santuarioSurface);
             // O Cemitério é quase todo ruína sobre o mar: a área da sala é o quadrado em volta dos anéis
             Vector3 cemeteryCenter = CemeteryCenter;
             float cemeteryReach = k_CemeteryRings[0].radius + k_CemeteryRings[0].width * 0.5f + 4f;
@@ -395,13 +403,13 @@ namespace Icaro.EditorTools
             RoomManager bridgeRoom = BuildBridgeRoom(world, out NavMeshSurface bridgeSurface,
                 out List<Vector3> bridgeSpawnPoints);
 
-            // Onde a câmera pode estar (oclusão): as ilhas do sul, a costa e o alto do farol; ao norte, só a faixa das
-            // Ilhotas e do Cemitério (o resto é mar)
+            // Onde a câmera pode estar (oclusão): a costa e o Anel Partido ao sul; ao norte, a faixa das fases até o
+            // Cemitério (o resto é mar)
             GridSceneKit.AddOcclusionArea("Oclusao_Arquipelago", world,
                 new Vector3(k_SouthSize * k_Cell * 0.5f, 12f, k_SouthSize * k_Cell * 0.5f),
                 new Vector3(k_SouthSize * k_Cell, 40f, k_SouthSize * k_Cell));
-            GridSceneKit.AddOcclusionArea("Oclusao_Arquipelago_Norte", world, new Vector3(310f, 12f, 780f),
-                new Vector3(240f, 40f, 960f));
+            GridSceneKit.AddOcclusionArea("Oclusao_Arquipelago_Norte", world, new Vector3(365f, 14f, 1420f),
+                new Vector3(320f, 44f, 1780f));
             GridSceneKit.AddOcclusionArea("Oclusao_Ponte_Colossal", world,
                 new Vector3(CemeteryCenter.x, 30f, (BridgeStartZ + TempleFrontZ + 80f) * 0.5f),
                 new Vector3(140f, 60f, TempleFrontZ + 80f - BridgeStartZ + 20f));
@@ -425,24 +433,24 @@ namespace Icaro.EditorTools
             Physics.SyncTransforms();
             BuildWaterMask(world);
             GridSceneKit.BakeNavMesh(surface, navMeshFolder, "Arena_1");
-            GridSceneKit.BakeNavMesh(enseadaSurface, navMeshFolder, "Arena_2");
+            GridSceneKit.BakeNavMesh(bairroSurface, navMeshFolder, "Arena_2");
             GridSceneKit.BakeNavMesh(farolSurface, navMeshFolder, "Arena_3");
-            GridSceneKit.BakeNavMesh(isletsSurface, navMeshFolder, "Arena_4");
+            GridSceneKit.BakeNavMesh(santuarioSurface, navMeshFolder, "Arena_4");
             GridSceneKit.BakeNavMesh(cemeterySurface, navMeshFolder, "Arena_5");
-            GridSceneKit.BakeNavMesh(craterSurface, navMeshFolder, "Arena_6");
-            GridSceneKit.BakeNavMesh(shipyardSurface, navMeshFolder, "Arena_7");
+            GridSceneKit.BakeNavMesh(rachadaSurface, navMeshFolder, "Arena_6");
+            GridSceneKit.BakeNavMesh(palacioSurface, navMeshFolder, "Arena_7");
             GridSceneKit.BakeNavMesh(bridgeSurface, navMeshFolder, "Arena_8");
             int spawns = PlaceSpawns(room, doorPoint + offset, 1);
-            int enseadaSpawns = PlaceSpawns(enseadaRoom, crossing.EnseadaDoor + offset, 2);
-            int farolSpawns = PlaceSpawns(farolRoom, crossing.FarolDoor + offset, 3);
-            int isletSpawnCount = PlaceSpawns(isletsRoom, crossing.IsletsDoor + offset, 4, isletSpawns);
+            int bairroSpawns = PlaceSpawns(bairroRoom, crossing.BairroDoor + offset, 2, ExtraSpawns(2));
+            int farolSpawns = PlaceSpawns(farolRoom, crossing.FarolDoor + offset, 3, ExtraSpawns(3));
+            int santuarioSpawns = PlaceSpawns(santuarioRoom, crossing.SantuarioDoor + offset, 4, ExtraSpawns(4));
             int cemeterySpawnCount = PlaceSpawns(cemeteryRoom, crossing.CemeteryDoor + offset, 5, cemeterySpawns);
-            int craterSpawns = PlaceSpawns(craterRoom, crossing.CraterDoor + offset, 6);
-            int shipyardSpawns = PlaceSpawns(shipyardRoom, crossing.ShipyardDoor + offset, 7);
+            int rachadaSpawns = PlaceSpawns(rachadaRoom, crossing.RachadaDoor + offset, 6, ExtraSpawns(6));
+            int palacioSpawns = PlaceSpawns(palacioRoom, crossing.PalacioDoor + offset, 7, ExtraSpawns(7));
             int bridgeSpawns = PlaceSpawns(bridgeRoom, bridgeRoom.Doors[0].transform.position, 8, bridgeSpawnPoints);
-            return $"Anel Partido ({spawns} pontos de spawn), Enseada ({enseadaSpawns}), Cratera ({craterSpawns}), " +
-                   $"Farol ({farolSpawns}), Estaleiro ({shipyardSpawns}), Ilhotas ({isletSpawnCount}) e Cemitério " +
-                   $"({cemeterySpawnCount}), Ponte Colossal ({bridgeSpawns}), " +
+            return $"Anel Partido ({spawns} pontos de spawn), Bairro Inclinado ({bairroSpawns}), Ilha Rachada " +
+                   $"({rachadaSpawns}), Farol ({farolSpawns}), Palácio Afogado ({palacioSpawns}), Santuário " +
+                   $"({santuarioSpawns}), Cemitério ({cemeterySpawnCount}), Ponte Colossal ({bridgeSpawns}), " +
                    $"{cover.Count} ruínas de cobertura";
         }
 
@@ -452,10 +460,12 @@ namespace Icaro.EditorTools
         internal static void UseMaterials(ArquipelagoTextureKit.Set set) => s_Materials = set;
 
         internal static void CreateRuin(string name, RuinMesh mesh, Material[] tones, Transform parent, bool collider,
-            float waterLine = k_WaterLine, float mossSlope = 0.7f, System.Func<Vector3, float> mossMask = null)
+            float waterLine = k_WaterLine, float mossSlope = 0.7f, System.Func<Vector3, float> mossMask = null,
+            float maskArea = 6f, bool maskSmall = false)
         {
             RuinMesh.Layers layers = mesh.SplitMasked(waterLine, mossSlope, mossMask, s_Materials.Pavings.Length,
-                s_Materials.PavingMoss.Length + 1);
+                s_Materials.PavingMoss.Length + 1, minArea: maskArea, drape: s_Materials.MossDrape != null,
+                binarySmall: maskSmall);
             var root = new GameObject(name).transform;
             root.SetParent(parent, false);
             for (int i = 0; i < layers.Tones.Length; i++)
@@ -465,6 +475,10 @@ namespace Icaro.EditorTools
             GridSceneKit.CreateObject($"{k_Prefix}_{name}_Molhada", "Molhada", layers.Wet, s_Materials.Wet, root,
                 collider);
             GridSceneKit.CreateObject($"{k_Prefix}_{name}_Vaos", "Vaos", layers.Dark, s_Materials.Shadow, root, collider);
+            // Musgo escorrendo pela beira das faces (sem colisão nem sombra)
+            if (s_Materials.MossDrape != null)
+                GridSceneKit.CreateObject($"{k_Prefix}_{name}_MusgoBeira", "Musgo_Beira", layers.MossSide, s_Materials.MossDrape,
+                    root, false, false);
             // Topos grandes pela máscara de musgo: lajes limpas (variações), transições e musgo
             int pavings = s_Materials.Pavings.Length, blends = s_Materials.PavingMoss.Length;
             for (int i = 0; i < layers.Masked.Length; i++)
@@ -517,12 +531,12 @@ namespace Icaro.EditorTools
 
         static void BuildHeights()
         {
-            s_Height = new float[k_Size, k_Size];
-            s_Island = new int[k_Size, k_Size];
-            s_Ramp = new bool[k_Size, k_Size];
-            s_RampDir = new Vector2Int[k_Size, k_Size];
-            for (int x = 0; x < k_Size; x++)
-            for (int z = 0; z < k_Size; z++)
+            s_Height = new float[k_SizeX, k_SizeZ];
+            s_Island = new int[k_SizeX, k_SizeZ];
+            s_Ramp = new bool[k_SizeX, k_SizeZ];
+            s_RampDir = new Vector2Int[k_SizeX, k_SizeZ];
+            for (int x = 0; x < k_SizeX; x++)
+            for (int z = 0; z < k_SizeZ; z++)
             {
                 s_Height[x, z] = k_SeaBed;
                 var cell = new Vector2(x + 0.5f, z + 0.5f);
@@ -560,7 +574,9 @@ namespace Icaro.EditorTools
             }
 
             CarveChannel();
-            ShapeCrater();
+            ShapeRachada();
+            ShapePalacio();
+            ShapeSantuario();
             PrepareTerraceStairs();
             PlaceFarIslands();
 
@@ -573,8 +589,8 @@ namespace Icaro.EditorTools
                 var random = new System.Random(90 + i);
                 var candidates = new List<(Vector2Int cell, Vector2Int dir)>();
                 Vector2Int[] dirs = { V(1, 0), V(-1, 0), V(0, 1), V(0, -1) };
-                for (int x = 2; x < k_Size - 2; x++)
-                for (int z = 2; z < k_Size - 2; z++)
+                for (int x = 2; x < k_SizeX - 2; x++)
+                for (int z = 2; z < k_SizeZ - 2; z++)
                 {
                     if (s_Island[x, z] != i + 1 || !Mathf.Approximately(s_Height[x, z], island.Height))
                         continue;
@@ -611,8 +627,8 @@ namespace Icaro.EditorTools
         // Canal do Anel Partido: abre o mar entre as duas metades, com a margem irregular
         static void CarveChannel()
         {
-            for (int x = 0; x < k_Size; x++)
-            for (int z = 0; z < k_Size; z++)
+            for (int x = 0; x < k_SizeX; x++)
+            for (int z = 0; z < k_SizeZ; z++)
             {
                 int island = s_Island[x, z];
                 if (island == 0 || k_Islands[island - 1].Arena != 1)
@@ -628,7 +644,7 @@ namespace Icaro.EditorTools
 
         static float HeightAt(int x, int z)
         {
-            if (x >= 0 && z >= 0 && x < k_Size && z < k_Size)
+            if (x >= 0 && z >= 0 && x < k_SizeX && z < k_SizeZ)
                 return s_Height[x, z];
             // A oeste da grade, o continente continua
             return x < 0 && x >= -k_WestCoast && z >= 0 ? MainlandHeight(x, z) : k_SeaBed;
@@ -642,7 +658,7 @@ namespace Icaro.EditorTools
             return z + 0.5f < CoastCliff(x + 0.5f) ? k_CliffTop : k_Islands[k_Mainland].Height;
         }
 
-        static bool InGrid(int x, int z) => x >= 0 && z >= 0 && x < k_Size && z < k_Size;
+        static bool InGrid(int x, int z) => x >= 0 && z >= 0 && x < k_SizeX && z < k_SizeZ;
 
         static bool IsLand(int x, int z) => HeightAt(x, z) > 0f;
 
@@ -652,8 +668,8 @@ namespace Icaro.EditorTools
             var top = new MeshData();
             var cliffs = new MeshData();
             Vector2Int[] dirs = { V(1, 0), V(-1, 0), V(0, 1), V(0, -1) };
-            for (int x = -k_WestCoast; x < k_Size; x++)
-            for (int z = 0; z < k_Size; z++)
+            for (int x = -k_WestCoast; x < k_SizeX; x++)
+            for (int z = 0; z < k_SizeZ; z++)
             {
                 if (!IsLand(x, z))
                     continue;
@@ -670,7 +686,7 @@ namespace Icaro.EditorTools
                     int nx = x + d.x, nz = z + d.y;
                     float neighbor = HeightAt(nx, nz);
                     // A rampa vizinha cuida do próprio lado
-                    if (neighbor < h && !(nx >= 0 && nz >= 0 && nx < k_Size && nz < k_Size && s_Ramp[nx, nz] &&
+                    if (neighbor < h && !(nx >= 0 && nz >= 0 && nx < k_SizeX && nz < k_SizeZ && s_Ramp[nx, nz] &&
                                           s_RampDir[nx, nz] == -d))
                         cliffs.AddSideRange(x, z, d, neighbor, h);
                 }
@@ -701,7 +717,7 @@ namespace Icaro.EditorTools
             var sea = new MeshData();
             // Vai bem além do portal, ao norte (o mar aberto com as ruínas de BuildNorthExpanse)
             float size = 5200f;
-            Vector3 center = new Vector3(k_Size * k_Cell * 0.5f, 0f, k_Size * k_Cell * 0.5f + 1300f);
+            Vector3 center = new Vector3(k_SizeX * k_Cell * 0.5f, 0f, k_SizeZ * k_Cell * 0.5f + 1300f);
             Vector3 a = center + new Vector3(-size, 0f, -size) * 0.5f;
             sea.AddQuadAuto(a, a + Vector3.forward * size, a + new Vector3(size, 0f, size), a + Vector3.right * size,
                 Vector3.up);
@@ -856,9 +872,9 @@ namespace Icaro.EditorTools
             // Beira do penhasco em cada coluna da praça (z do lado de fora da última célula do topo)
             float EdgeAt(float worldX)
             {
-                int cx = Mathf.Clamp(Mathf.FloorToInt(worldX / k_Cell), 0, k_Size - 1);
+                int cx = Mathf.Clamp(Mathf.FloorToInt(worldX / k_Cell), 0, k_SizeX - 1);
                 int z = 0;
-                while (z < k_Size - 1 && HeightAt(cx, z + 1) >= k_CliffTop - 0.01f)
+                while (z < k_SizeZ - 1 && HeightAt(cx, z + 1) >= k_CliffTop - 0.01f)
                     z++;
                 return (z + 1) * k_Cell;
             }
@@ -1022,7 +1038,7 @@ namespace Icaro.EditorTools
 
         // Parapeito de balaústres de 'a' a 'b' (pontos do chão; pode descer junto com uma escada): balaústres a cada
         // ~2 m, corrimão e soleira (na escada, mais alta, para cobrir os degraus)
-        static void Balusters(RuinMesh mesh, Vector3 a, Vector3 b)
+        internal static void Balusters(RuinMesh mesh, Vector3 a, Vector3 b)
         {
             Vector3 d = b - a;
             float length = d.magnitude;
@@ -1353,8 +1369,8 @@ namespace Icaro.EditorTools
         {
             float top = k_Islands[1].Height;
             var random = new System.Random(909);
-            RuneLookout(mesh, new Vector2(52f, 106f), -90f, top, random);
-            RuneLookout(mesh, new Vector2(93f, 116f), 90f, top, random);
+            RuneLookout(mesh, new Vector2(56f, 112f), -90f, top, random);
+            RuneLookout(mesh, new Vector2(92f, 137f), 90f, top, random);
         }
 
         // Mirante de runas (ponto alto): pirâmide de três degraus largos de pedra, 1,5 m cada (topo a 4,5 m do chão;
@@ -1416,38 +1432,19 @@ namespace Icaro.EditorTools
 
         struct Crossing
         {
-            public Vector3 AnelExit, AnelExitForward;        // saída do Anel Partido
-            public Vector3 EnseadaDoor, EnseadaForward;      // entrada da Enseada (no fim da ponte)
-            public Vector3 EnseadaExit, EnseadaExitForward;  // saída da Enseada (para as pedras)
-            public Vector3 CraterDoor, CraterForward;        // entrada da Cratera (costa oeste)
-            public Vector3 CraterExit, CraterExitForward;    // saída da Cratera (costa norte)
-            public Vector3 FarolDoor, FarolForward;          // entrada do Farol (praia leste)
-            public Vector3 FarolExit, FarolExitForward;      // saída do Farol (praia oeste)
-            public Vector3 ShipyardDoor, ShipyardForward;    // entrada do Estaleiro (costa leste)
-            public Vector3 ShipyardExit, ShipyardExitForward; // saída do Estaleiro (costa norte)
-            public Vector3 IsletsDoor, IsletsForward;        // entrada das Ilhotas
-            public Vector3 IsletsExit, IsletsExitForward;    // saída das Ilhotas
-            public Vector3 CemeteryDoor, CemeteryForward;    // entrada do Cemitério (na ponte, antes do anel de fora)
-            public Vector3 CemeteryExit, CemeteryExitForward; // saída do Cemitério (anel de fora, para a Ponte Colossal)
-        }
-
-        // Do Anel Partido à Enseada: ponte quebrada (vão no meio: pular ou dash) da metade leste até uma ilhota e ponte
-        // inteira da ilhota até o portão da Enseada
-        static void BuildEnseadaCrossing(RuinMesh mesh, ref Crossing crossing)
-        {
-            Island islet = k_Islands[k_CrossingA], enseada = k_Islands[k_Enseada];
-            (Vector3 a, Vector3 b) = EdgePoints(new Vector2(96f, 116f), islet.Center);
-            Bridge(mesh, a, b, 3f, 41);
-            Vector3 flat = Vector3.ProjectOnPlane(b - a, Vector3.up).normalized;
-            crossing.AnelExit = a - flat * 1.5f;
-            crossing.AnelExitForward = flat;
-
-            (Vector3 c, Vector3 d) = EdgePoints(islet.Center, enseada.Center);
-            Bridge(mesh, c, d, 0f, 43);
-            Vector3 into = Vector3.ProjectOnPlane(d - c, Vector3.up).normalized;
-            crossing.EnseadaDoor = d + into * 1.5f;
-            crossing.EnseadaForward = into;
-            s_ConnectionPoints.AddRange(new[] { a, b, c, d });
+            public Vector3 AnelExit, AnelExitForward;            // saída do Anel Partido (metade leste)
+            public Vector3 BairroDoor, BairroForward;            // entrada do Bairro Inclinado (sul)
+            public Vector3 BairroExit, BairroExitForward;        // saída do Bairro (norte)
+            public Vector3 RachadaDoor, RachadaForward;          // entrada da Ilha Rachada (sul)
+            public Vector3 RachadaExit, RachadaExitForward;      // saída da Ilha Rachada (norte)
+            public Vector3 FarolDoor, FarolForward;              // entrada do Farol (praia sul)
+            public Vector3 FarolExit, FarolExitForward;          // saída do Farol (praia norte)
+            public Vector3 PalacioDoor, PalacioForward;          // entrada do Palácio Afogado (sul)
+            public Vector3 PalacioExit, PalacioExitForward;      // saída do Palácio (norte)
+            public Vector3 SantuarioDoor, SantuarioForward;      // entrada do Santuário (sul)
+            public Vector3 SantuarioExit, SantuarioExitForward;  // saída do Santuário (norte)
+            public Vector3 CemeteryDoor, CemeteryForward;        // entrada do Cemitério (na ponte, antes do anel de fora)
+            public Vector3 CemeteryExit, CemeteryExitForward;    // saída do Cemitério (anel de fora, para a Ponte Colossal)
         }
 
         // ---------- travessias longas (Enseada > Cratera > Farol > Estaleiro > Ilhotas) ----------
@@ -1485,74 +1482,6 @@ namespace Icaro.EditorTools
             }
 
             return last;
-        }
-
-        // Da Enseada à Cratera (pedras até a primeira ilhota, ponte, anel caído deitado e pedras) e da Cratera ao Farol
-        // (ponte, cais comprido, ponte quebrada e a ponte até a praia leste do Farol)
-        static void BuildCraterCrossings(RuinMesh mesh, ref Crossing crossing)
-        {
-            var random = new System.Random(515);
-            Island enseada = k_Islands[k_Enseada], first = k_Islands[k_CrossingB], crater = k_Islands[k_Crater];
-            Island farol = k_Islands[k_FarolIsland];
-
-            (Vector3 s0, Vector3 s1) = EdgePoints(enseada.Center, first.Center);
-            Vector3 outward = Vector3.ProjectOnPlane(s1 - s0, Vector3.up).normalized;
-            crossing.EnseadaExit = s0 - outward * 1.5f;
-            crossing.EnseadaExitForward = outward;
-            Link(mesh, 2, 0f, s0, s1, 510, random);
-
-            (Vector3 c0, Vector3 c1) = Chain(mesh, first.Center, k_CraterRoute,
-                new[] { (0, 0f), (4, 0f), (2, 0f), (0, 0f) }, crater.Center, 520, random);
-            Vector3 into = Vector3.ProjectOnPlane(c1 - c0, Vector3.up).normalized;
-            crossing.CraterDoor = c1 + into * 1.5f;
-            crossing.CraterForward = into;
-
-            (Vector3 x0, Vector3 x1) = EdgePoints(CraterPoint(90f, 0.5f),
-                k_Islands[k_FarolRoute2[0]].Center);
-            Vector3 onward = Vector3.ProjectOnPlane(x1 - x0, Vector3.up).normalized;
-            crossing.CraterExit = x0 - onward * 1.5f;
-            crossing.CraterExitForward = onward;
-            Link(mesh, 0, 0f, x0, x1, 530, random);
-            int[] rest = { k_FarolRoute2[1], k_FarolRoute2[2] };
-            (Vector3 f0, Vector3 f1) = Chain(mesh, k_Islands[k_FarolRoute2[0]].Center, rest,
-                new[] { (5, 0f), (1, 2.5f), (0, 0f) }, farol.Center, 540, random);
-            Vector3 toFarol = Vector3.ProjectOnPlane(f1 - f0, Vector3.up).normalized;
-            crossing.FarolDoor = f1 + toFarol * 1.5f;
-            crossing.FarolForward = toFarol;
-        }
-
-        // Do Farol ao Estaleiro (ponte quebrada, torre tombada, pedras e ponte) e do Estaleiro às Ilhotas (coluna
-        // tombada, calçada de blocos, ponte, ponte quebrada e a ponte até a ilhota do sudoeste das Ilhotas)
-        static void BuildShipyardCrossings(RuinMesh mesh, ref Crossing crossing)
-        {
-            var random = new System.Random(616);
-            Island farol = k_Islands[k_FarolIsland], yard = k_Islands[k_Shipyard];
-
-            (Vector3 f0, Vector3 f1) = EdgePoints(farol.Center + new Vector2(0f, 6f), k_Islands[k_ShipyardRoute[0]].Center);
-            Vector3 west = Vector3.ProjectOnPlane(f1 - f0, Vector3.up).normalized;
-            crossing.FarolExit = f0 - west * 1.5f;
-            crossing.FarolExitForward = west;
-            Link(mesh, 1, 3f, f0, f1, 610, random);
-            int[] rest = new int[k_ShipyardRoute.Length - 1];
-            System.Array.Copy(k_ShipyardRoute, 1, rest, 0, rest.Length);
-            (Vector3 y0, Vector3 y1) = Chain(mesh, k_Islands[k_ShipyardRoute[0]].Center, rest,
-                new[] { (6, 0f), (2, 0f), (0, 0f) }, yard.Center, 620, random);
-            Vector3 into = Vector3.ProjectOnPlane(y1 - y0, Vector3.up).normalized;
-            crossing.ShipyardDoor = y1 + into * 1.5f;
-            crossing.ShipyardForward = into;
-
-            (Vector3 e0, Vector3 e1) = EdgePoints(yard.Center, k_Islands[k_IsletsRoute[0]].Center);
-            Vector3 onward = Vector3.ProjectOnPlane(e1 - e0, Vector3.up).normalized;
-            crossing.ShipyardExit = e0 - onward * 1.5f;
-            crossing.ShipyardExitForward = onward;
-            Link(mesh, 0, 0f, e0, e1, 630, random);
-            rest = new int[k_IsletsRoute.Length - 1];
-            System.Array.Copy(k_IsletsRoute, 1, rest, 0, rest.Length);
-            (Vector3 i0, Vector3 i1) = Chain(mesh, k_Islands[k_IsletsRoute[0]].Center, rest,
-                new[] { (3, 0f), (7, 0f), (0, 0f) }, Islet(0).Center, 640, random);
-            Vector3 toIslets = Vector3.ProjectOnPlane(i1 - i0, Vector3.up).normalized;
-            crossing.IsletsDoor = i1 + toIslets * 1.5f;
-            crossing.IsletsForward = toIslets;
         }
 
         // Anel caído deitado como ponte: um arco de passarela larga em curva de 'a' até 'b', apoiado em pilares
@@ -1683,165 +1612,6 @@ namespace Icaro.EditorTools
             }
         }
 
-        // ---------- Ilha da Cratera ----------
-
-        // Ilha em anel: borda alta de 6 m em volta de uma lagoa funda (mar: só se cruza pela ponte ou dando a volta pela
-        // borda), terreno de 2,5 m por fora e escadarias para a borda nos quatro lados. A lagoa e a beira da borda alta
-        // seguem o contorno ondulado da ilha (frações do raio dela em cada direção), então a borda alta (10 a 35 m de
-        // largura) e a faixa de fora (10 a 20 m) nunca afinam.
-        const float k_CraterLagoonX = 0.32f, k_CraterLagoonZ = 0.37f, k_CraterRim = 0.66f;
-
-        // Posição de uma célula na ilha da Cratera: 0 no centro, 1 na costa (em cada direção)
-        static float CraterRadial(Vector2 cell, out Vector2 q, out float limit)
-        {
-            Island crater = k_Islands[k_Crater];
-            Vector2 d = cell - crater.Center;
-            q = new Vector2(d.x / crater.RadiusX, d.y / crater.RadiusZ);
-            float angle = Mathf.Atan2(q.y, q.x);
-            limit = 1f + 0.12f * Mathf.Sin(3f * angle + crater.Seed) + 0.07f * Mathf.Sin(5f * angle + crater.Seed * 2f);
-            return q.magnitude / limit;
-        }
-
-        // Célula da Cratera a uma fração 'radial' do caminho do centro à costa, na direção 'angle' (graus)
-        static Vector2 CraterPoint(float angle, float radial)
-        {
-            Island crater = k_Islands[k_Crater];
-            float t = angle * Mathf.Deg2Rad;
-            var dir = new Vector2(Mathf.Cos(t) * crater.RadiusX, Mathf.Sin(t) * crater.RadiusZ);
-            float limit = 1f + 0.12f * Mathf.Sin(3f * t + crater.Seed) + 0.07f * Mathf.Sin(5f * t + crater.Seed * 2f);
-            return crater.Center + dir * (radial * limit);
-        }
-
-        static void ShapeCrater()
-        {
-            Island crater = k_Islands[k_Crater];
-            float high = crater.Terraces[0].Height;
-            for (int x = 0; x < k_Size; x++)
-            for (int z = 0; z < k_Size; z++)
-            {
-                if (s_Island[x, z] != k_Crater + 1)
-                    continue;
-                float radial = CraterRadial(new Vector2(x + 0.5f, z + 0.5f), out Vector2 q, out float limit);
-                // Lagoa: elipse própria (frações do raio da ilha), ondulando com a costa e um pouco mais
-                float lagoon = new Vector2(q.x / k_CraterLagoonX, q.y / k_CraterLagoonZ).magnitude / limit;
-                if (lagoon < 1f + 0.06f * Mathf.Sin(3f * Mathf.Atan2(q.y, q.x) + 1f))
-                {
-                    s_Island[x, z] = 0;
-                    s_Height[x, z] = k_SeaBed;
-                }
-                else
-                    s_Height[x, z] = radial < k_CraterRim ? high : crater.Height;
-            }
-        }
-
-        // A ponte sobre a lagoa (de borda a borda, na altura da borda) e ruínas em cima da borda
-        static void BuildCrater(RuinMesh mesh)
-        {
-            var random = new System.Random(808);
-            float midRim = (k_CraterLagoonX + k_CraterRim) * 0.5f;
-            (Vector3 p0, Vector3 p1) = EdgePoints(CraterPoint(180f, midRim), CraterPoint(0f, midRim));
-            Bridge(mesh, p0, p1, 0f, 811);
-            s_ConnectionPoints.AddRange(new[] { p0, p1 });
-            foreach (float angle in new[] { 40f, 135f, 220f, 315f })
-            {
-                Vector2 cell = CraterPoint(angle, midRim);
-                int x = Mathf.FloorToInt(cell.x), z = Mathf.FloorToInt(cell.y);
-                if (!IsLand(x, z))
-                    continue;
-                Vector3 spot = CellToWorld(cell, HeightAt(x, z));
-                if (NearConnection(spot))
-                    continue;
-                if (angle < 180f)
-                    ArquipelagoRuinKit.Column(mesh, spot, 2.5f + (float)random.NextDouble() * 3f, 0.8f, random, true);
-                else
-                    ArquipelagoRuinKit.AshlarWall(mesh, spot, Quaternion.Euler(0f, angle + 90f, 0f), 5f, 2.4f, 1f,
-                        random);
-                s_ConnectionPoints.Add(spot);
-            }
-        }
-
-        // ---------- Estaleiro de Anéis ----------
-
-        // Pátio de pedra onde se constroem anéis colossais (cenário): um anel grande em pé sobre andaimes de pedra na
-        // costa oeste, metade em cima do mar, com um guindaste; pelo pátio, pilhas de blocos de anel, aduelas curvas
-        // apoiadas em calços, um segundo guindaste e uma rampa de lançamento (o terraço) descendo para o mar
-        static void BuildShipyard(RuinMesh mesh)
-        {
-            var random = new System.Random(909);
-            Island yard = k_Islands[k_Shipyard];
-            float top = yard.Height;
-
-            // Anel em pé em construção (falta um trecho), com andaimes
-            Vector3 ring = CellToWorld(yard.Center + new Vector2(-yard.RadiusX - 4f, 0f), 9f);
-            BlockMesh.Tile = k_Cell * 1.6f;
-            ArquipelagoRuinKit.RichRing(mesh, ring, Vector3.right, Vector3.forward, 15f, 2.6f, 3.2f, -40f, 220f, random,
-                false, true, 0f, 3);
-            BlockMesh.Tile = k_Cell;
-            for (int k = -2; k <= 2; k++)
-            {
-                float dz = k * 6f;
-                float h = 9f + Mathf.Sqrt(Mathf.Max(0f, 15f * 15f - dz * dz)) - 1.5f;
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    Vector3 foot = ring + new Vector3(s * 2.4f, 0f, dz);
-                    float height = h - k_SeaBed;
-                    ArquipelagoRuinKit.Pillar(mesh.Pick(), new Vector3(foot.x, k_SeaBed + height * 0.5f, foot.z),
-                        new Vector2(0.8f, 0.8f), height, Quaternion.identity, 0.1f);
-                }
-
-                for (float y = 3f; y < h; y += 4f)
-                    BlockMesh.ChamferBox(mesh.Pick(), new Vector3(ring.x, y, ring.z + dz), new Vector3(5.6f, 0.5f, 0.6f),
-                        Quaternion.identity, 0.05f);
-            }
-
-            // Guindastes: mastro, braço e um bloco pendurado
-            void Crane(Vector3 foot, float yaw, float height)
-            {
-                Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
-                ArquipelagoRuinKit.Pillar(mesh.Pick(), foot + Vector3.up * (height * 0.5f), new Vector2(1.4f, 1.4f),
-                    height, turn, 0.15f);
-                Vector3 jib = foot + Vector3.up * (height - 0.6f) + turn * Vector3.forward * 5f;
-                BlockMesh.ChamferBox(mesh.Pick(), jib, new Vector3(0.9f, 0.9f, 12f), turn, 0.1f);
-                Vector3 hook = foot + turn * Vector3.forward * 10f;
-                BlockMesh.Box(mesh.Pick(), hook + Vector3.up * (height - 4f), new Vector3(0.15f, 6f, 0.15f), turn);
-                BlockMesh.ChamferBox(mesh.Pick(), hook + Vector3.up * (height - 8f), new Vector3(2.4f, 1.6f, 1.6f),
-                    turn * Quaternion.Euler(0f, 0f, 8f), 0.12f);
-            }
-
-            Crane(ring + new Vector3(4f, k_SeaBed - 9f, -18f), 20f, 24f);
-            Crane(CellToWorld(yard.Center + new Vector2(9f, 6f), top), 200f, 16f);
-
-            // Pilhas de blocos de anel e aduelas curvas em calços (cobertura do pátio)
-            for (int i = 0; i < 5; i++)
-            {
-                float angle = i * 72f + (float)random.NextDouble() * 20f;
-                float t = angle * Mathf.Deg2Rad;
-                Vector2 cell = yard.Center + new Vector2(Mathf.Cos(t) * yard.RadiusX, Mathf.Sin(t) * yard.RadiusZ) * 0.5f;
-                Vector3 spot = CellToWorld(cell, top);
-                if (NearConnection(spot))
-                    continue;
-                Quaternion yaw = Quaternion.Euler(0f, angle, 0f);
-                if (i % 2 == 0)
-                {
-                    for (int k = 0; k < 3; k++)
-                        BlockMesh.ChamferBox(mesh.Pick(), spot + Vector3.up * (0.6f + k * 1.15f) + yaw * new Vector3(
-                                (float)random.NextDouble() * 0.6f - 0.3f, 0f, 0f), new Vector3(3.2f, 1.1f, 1.8f),
-                            yaw * Quaternion.Euler(0f, k * 12f, 0f), 0.15f);
-                }
-                else
-                {
-                    ArquipelagoRuinKit.Pillar(mesh.Pick(), spot + Vector3.up * 0.4f + yaw * Vector3.right * 2f,
-                        new Vector2(1f, 1.6f), 0.8f, yaw, 0.1f);
-                    ArquipelagoRuinKit.Pillar(mesh.Pick(), spot + Vector3.up * 0.4f - yaw * Vector3.right * 2f,
-                        new Vector2(1f, 1.6f), 0.8f, yaw, 0.1f);
-                    ArquipelagoRuinKit.RichRing(mesh, spot + Vector3.up * 0.8f + yaw * Vector3.forward * 6f,
-                        Vector3.up, yaw * Vector3.right, 6f, 1.2f, 1.4f, 60f, 120f, random, false, false, top, 0);
-                }
-
-                s_ConnectionPoints.Add(spot);
-            }
-        }
-
         // ---------- Cemitério de Anéis ----------
 
         // Três anéis colossais deitados sobre o mar, um dentro do outro, descendo em degraus até a ilha central
@@ -1960,6 +1730,48 @@ namespace Icaro.EditorTools
                 }
             }
 
+            // Mais cobertura no meio (pedido do usuário): uma segunda volta de peças mais baixas e largas entre as de
+            // cima, do outro lado da passarela, e um círculo de colunas partidas e blocos na ilha central (sorteio
+            // próprio: o resto do Cemitério nasce igual)
+            var extra = new System.Random(1011);
+            for (int i = 0; i < k_CemeteryRings.Length; i++)
+            {
+                (float radius, float width, float top) = k_CemeteryRings[i];
+                float step = i == 0 ? 30f : i == 1 ? 40f : 60f;
+                for (float angle = step * 0.5f + extra.Next(0, 8); angle < 360f; angle += step)
+                {
+                    if (NearStair(angle, i))
+                        continue;
+                    float side = extra.NextDouble() < 0.5 ? -1f : 1f;
+                    Vector3 spot = OnCemetery(angle, radius + side * width * 0.18f, top);
+                    Quaternion along = Quaternion.LookRotation(Vector3.Cross(Vector3.up, spot - center).normalized);
+                    if (extra.NextDouble() < 0.5)
+                    {
+                        ArquipelagoRuinKit.FallenDrums(mesh, spot, along, 0.9f, extra);
+                    }
+                    else
+                    {
+                        BlockMesh.ChamferBox(mesh.Pick(), spot + Vector3.up * 0.6f, new Vector3(3.2f, 1.2f, 1.4f),
+                            along * Quaternion.Euler(0f, (float)extra.NextDouble() * 20f - 10f, 0f), 0.15f);
+                        BlockMesh.ChamferBox(mesh.Pick(), spot + along * new Vector3(0.4f, 1.55f, 0f),
+                            new Vector3(1.6f, 0.7f, 1.1f), along * Quaternion.Euler(0f, 30f, 6f), 0.1f);
+                    }
+                }
+            }
+
+            Island middle = k_Islands[k_Cemetery];
+            float isleRadius = Mathf.Min(middle.RadiusX, middle.RadiusZ) * k_Cell;
+            for (int k = 0; k < 6; k++)
+            {
+                float angle = k * 60f + 30f + (float)extra.NextDouble() * 12f - 6f;
+                Vector3 spot = OnCemetery(angle, isleRadius * (0.45f + (float)extra.NextDouble() * 0.15f), middle.Height);
+                if (k % 2 == 0)
+                    ArquipelagoRuinKit.Column(mesh, spot, 2.2f + (float)extra.NextDouble() * 2f, 0.9f, extra, true);
+                else
+                    ArquipelagoRuinKit.AshlarWall(mesh, spot,
+                        Quaternion.LookRotation(Vector3.Cross(Vector3.up, spot - center).normalized), 4f, 2f, 1f, extra);
+            }
+
             // Parapeito de balaústres na borda de fora de cada anel, igual ao da ponte: o de fora abre nas duas pontes
             // (entrada ao sul, Ponte Colossal ao norte); o do meio abre a cada 30° para pular nos arcos que giram e na
             // quebra; o de dentro abre onde chegam as escadas do anel do meio
@@ -2064,20 +1876,6 @@ namespace Icaro.EditorTools
             }
         }
 
-        // ---------- Ilhotas ----------
-
-        // Ligações entre as ilhotas da arena (índices dentro de k_IsletArena..) e o tipo de cada uma: 0 ponte, 1 ponte
-        // quebrada (pular ou dash), 2 pedras, 3 coluna tombada
-        static readonly (int a, int b, int kind)[] k_IsletLinks =
-        {
-            (0, 1, 0), (1, 2, 1), (0, 3, 2), (1, 5, 0), (2, 6, 3), (3, 4, 0), (4, 5, 2), (5, 6, 0), (3, 7, 1),
-            (5, 9, 0), (6, 9, 2), (7, 8, 0), (8, 10, 3), (9, 11, 0), (10, 11, 1),
-        };
-
-        const int k_IsletExit = 11;
-
-        static Island Islet(int index) => k_Islands[k_IsletArena + index];
-
         // Último ponto de terra de uma ilha andando do centro na direção 'dir' (células), já em metros
         static Vector3 ShorePoint(Island island, Vector2 dir)
         {
@@ -2115,92 +1913,6 @@ namespace Icaro.EditorTools
                     BlockMesh.Prism(mesh.Pick(), new Vector3(foot.x, k_SeaBed, foot.z), Vector3.up, height, 1.5f, 8,
                         22.5f + (float)random.NextDouble() * 20f);
             }
-        }
-
-        // Do Farol às Ilhotas (portão de saída na costa norte do Farol; duas ilhotas com pontes, a segunda quebrada)
-        // e das Ilhotas ao Cemitério (portão de saída na ilhota do norte; duas ilhotas e uma rampa de ponte subindo
-        // até o anel de fora, onde fica o portão do Cemitério)
-        static void BuildIsletCrossings(RuinMesh mesh, ref Crossing crossing)
-        {
-            Island exit = Islet(k_IsletExit);
-            Island u1 = k_Islands[k_IsletsToCemetery], u2 = k_Islands[k_IsletsToCemetery + 1];
-
-            (Vector3 k0, Vector3 k1) = EdgePoints(exit.Center, u1.Center);
-            Bridge(mesh, k0, k1, 0f, 94);
-            Vector3 onward = Vector3.ProjectOnPlane(k1 - k0, Vector3.up).normalized;
-            crossing.IsletsExit = k0 - onward * 1.5f;
-            crossing.IsletsExitForward = onward;
-            (Vector3 m0, Vector3 m1) = EdgePoints(u1.Center, u2.Center);
-            Bridge(mesh, m0, m1, 2.5f, 95);
-
-            // Rampa de ponte da última ilhota até o topo do anel de fora (a ponta do tabuleiro chega na beira do anel,
-            // na altura do topo); o portão fica no tabuleiro, logo antes do anel
-            (float outerRadius, float outerWidth, float outerTop) = k_CemeteryRings[0];
-            float outerEdge = outerRadius + outerWidth * 0.5f;
-            Vector3 shore = ShorePoint(u2, Vector2.up);
-            Vector3 ring = OnCemetery(270f, outerEdge + 1.5f, outerTop + 0.05f);
-            Bridge(mesh, shore, ring, 0f, 96);
-            Vector3 door = OnCemetery(270f, outerEdge + 1f, 0f);
-            door.y = Mathf.Lerp(shore.y, ring.y, Mathf.InverseLerp(shore.z - 1.5f, ring.z + 1.5f, door.z));
-            crossing.CemeteryDoor = door;
-            crossing.CemeteryForward = Vector3.forward;
-            s_ConnectionPoints.AddRange(new[] { k0, k1, m0, m1, shore, ring });
-        }
-
-        // A arena das Ilhotas: as ligações entre as ilhotas (pontes, pontes quebradas, pedras e colunas tombadas) e
-        // uma ruína de cobertura em cada ilhota. Devolve os candidatos a spawn.
-        static List<Vector3> BuildIsletArena(RuinMesh mesh)
-        {
-            var random = new System.Random(1212);
-            foreach ((int a, int b, int kind) in k_IsletLinks)
-            {
-                (Vector3 p0, Vector3 p1) = EdgePoints(Islet(a).Center, Islet(b).Center);
-                switch (kind)
-                {
-                    case 0: Bridge(mesh, p0, p1, 0f, 200 + a * 16 + b); break;
-                    case 1: Bridge(mesh, p0, p1, 2.5f, 200 + a * 16 + b); break;
-                    case 2: Stones(mesh, p0, p1, random); break;
-                    default: FallenColumn(mesh.Pick(), p0, p1); break;
-                }
-
-                s_ConnectionPoints.AddRange(new[] { p0, p1 });
-            }
-
-            var spawns = new List<Vector3>();
-            for (int i = 0; i < k_IsletCount; i++)
-            {
-                Island islet = Islet(i);
-                Vector3 center = CellToWorld(islet.Center, islet.Height);
-                float reach = Mathf.Min(islet.RadiusX, islet.RadiusZ) * k_Cell;
-                Vector3 dir = Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f) * Vector3.forward;
-                Vector3 spot = center + dir * (reach * 0.25f);
-                Quaternion yaw = Quaternion.Euler(0f, (float)random.NextDouble() * 180f, 0f);
-                switch (random.Next(4))
-                {
-                    case 0:
-                        ArquipelagoRuinKit.Column(mesh, spot, 2.2f + (float)random.NextDouble() * 2.5f, 0.8f, random,
-                            true);
-                        break;
-                    case 1:
-                        ArquipelagoRuinKit.AshlarWall(mesh, spot, yaw, Mathf.Min(reach * 0.8f, 5.5f),
-                            1.8f + (float)random.NextDouble(), 1f, random);
-                        break;
-                    case 2:
-                        ArquipelagoRuinKit.FallenDrums(mesh, spot, yaw, 0.85f, random);
-                        break;
-                    default:
-                        BlockMesh.ChamferBox(mesh.Pick(), spot + Vector3.up * 0.8f, new Vector3(2.2f, 1.6f, 1.8f), yaw,
-                            0.2f);
-                        BlockMesh.ChamferBox(mesh.Pick(), spot + yaw * new Vector3(1.6f, 0.35f, 0.8f),
-                            new Vector3(0.9f, 0.7f, 0.8f), yaw * Quaternion.Euler(10f, 30f, 6f), 0.1f);
-                        break;
-                }
-
-                spawns.Add(center - dir * (reach * 0.45f));
-                s_ConnectionPoints.Add(center);
-            }
-
-            return spawns;
         }
 
         // ---------- Cemitério: arcos girando e anéis gigantes ----------
@@ -2346,10 +2058,10 @@ namespace Icaro.EditorTools
         // Distância (em células, contando em 8 direções) de cada célula do mapa até a terra mais próxima
         static int[,] LandDistance()
         {
-            var distance = new int[k_Size, k_Size];
+            var distance = new int[k_SizeX, k_SizeZ];
             var queue = new Queue<Vector2Int>();
-            for (int x = 0; x < k_Size; x++)
-            for (int z = 0; z < k_Size; z++)
+            for (int x = 0; x < k_SizeX; x++)
+            for (int z = 0; z < k_SizeZ; z++)
             {
                 if (s_Height[x, z] > 0f)
                 {
@@ -2434,7 +2146,7 @@ namespace Icaro.EditorTools
                 double size = random.NextDouble();
                 float rx = size < 0.35 ? R(2f, 3.5f) : size < 0.85 ? R(3.5f, 6.5f) : R(6.5f, 10f);
                 float rz = rx * R(0.7f, 1.3f);
-                var center = new Vector2(R(12f, k_Size - 12f), R(45f, k_Size - 12f));
+                var center = new Vector2(R(12f, k_SizeX - 12f), R(45f, k_SizeZ - 12f));
                 float reach = Mathf.Max(rx, rz) * 1.25f;
                 if (!Free(center, reach))
                     continue;
@@ -2547,13 +2259,13 @@ namespace Icaro.EditorTools
             Vector2 cemetery = k_Islands[k_Cemetery].Center;
             for (int attempt = 0; attempt < 8000 && s_SeaRuinSpots.Count < 90; attempt++)
             {
-                var cell = new Vector2(R(2f, k_Size - 2f), R(28f, k_Size - 2f));
+                var cell = new Vector2(R(2f, k_SizeX - 2f), R(28f, k_SizeZ - 2f));
                 int d = distance[Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y)];
                 if (d < 5 || d > 35 || Vector2.Distance(cell, cemetery) < 130f)
                     continue;
                 Vector3 p = CellToWorld(cell, 0f);
                 if (s_SeaRuinSpots.Exists(q => Vector3.Distance(q, p) < 14f) ||
-                    s_Crossings.Exists(c => DistanceToSegment(p, c.a, c.b) < 12f))
+                    s_Crossings.Exists(c => DistanceToSegment(p, c.a, c.b) < 12f) || IsReserved(p, 8f))
                     continue;
 
                 float yawDeg = R(0f, 360f);
@@ -2599,14 +2311,14 @@ namespace Icaro.EditorTools
             int next = 0;
             for (int attempt = 0; attempt < 6000 && next < kinds.Length; attempt++)
             {
-                var cell = new Vector2(R(10f, k_Size - 10f), R(40f, k_Size - 10f));
+                var cell = new Vector2(R(10f, k_SizeX - 10f), R(40f, k_SizeZ - 10f));
                 int d = distance[Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y)];
                 if (d < 20 || d > 45 || Vector2.Distance(cell, cemetery) < 140f)
                     continue;
                 Vector3 p = CellToWorld(cell, 0f);
                 if (s_NearGiantSpots.Exists(q => Vector3.Distance(q, p) < 90f) ||
                     s_SeaRuinSpots.Exists(q => Vector3.Distance(q, p) < 22f) ||
-                    s_Crossings.Exists(c => DistanceToSegment(p, c.a, c.b) < 45f))
+                    s_Crossings.Exists(c => DistanceToSegment(p, c.a, c.b) < 45f) || IsReserved(p, 30f))
                     continue;
 
                 float scale = R(0.45f, 0.7f);
@@ -3126,48 +2838,24 @@ namespace Icaro.EditorTools
 
         // Colunata em volta da baía (umas inteiras, outras partidas, tambores caídos) e um arco
         // partido no meio da ilha
-        static void BuildEnseada(RuinMesh mesh)
-        {
-            var random = new System.Random(626);
-            Island enseada = k_Islands[k_Enseada];
-
-            Vector3 cove = CellToWorld(k_CoveCenter, enseada.Height);
-            for (float angle = 105f; angle <= 255f; angle += 18f)
-            {
-                var dir = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad));
-                Vector3 spot = cove + dir * 15f;
-                int x = Mathf.FloorToInt(spot.x / k_Cell), z = Mathf.FloorToInt(spot.z / k_Cell);
-                if (!IsLand(x, z) || !Mathf.Approximately(HeightAt(x, z), enseada.Height) || !Interior(x, z, 1))
-                    continue;
-                spot.y = enseada.Height;
-                bool broken = random.NextDouble() < 0.45;
-                ArquipelagoRuinKit.Column(mesh, spot, broken ? 2.5f + (float)random.NextDouble() * 2f : 6.5f, 0.85f,
-                    random, broken);
-                s_ConnectionPoints.Add(spot);
-            }
-
-            Vector3 arch = CellToWorld(new Vector2(126f, 148f), enseada.Height);
-            ArquipelagoRuinKit.Arch(mesh, arch, 35f, 0.35f, random);
-            s_ConnectionPoints.Add(arch);
-        }
-
         // Escadas dos terraços (ilha, terraço, direção da descida, largura): o paredão da Enseada (para o oeste) e,
         // no Farol, da praia ao platô (sul e leste, para o portão) e do platô ao topo (sul e oeste)
         // (ilha, terraço, direção da descida, largura, de onde andar até a beira em relação ao centro do terraço)
         static readonly (int island, int terrace, Vector2Int dir, float width, Vector2 from)[] k_TerraceStairs =
         {
-            (k_Enseada, 0, new Vector2Int(-1, 0), 4f, Vector2.zero),
-            (k_FarolIsland, 0, new Vector2Int(0, -1), 4f, Vector2.zero),
-            (k_FarolIsland, 0, new Vector2Int(1, 0), 4f, Vector2.zero),
+            // Anel Partido: do terraço de 5,5 m para o canal e para o sul; do de 8 m para o de 5,5 m
+            (1, 0, new Vector2Int(1, 0), 4f, Vector2.zero),
+            (1, 0, new Vector2Int(0, -1), 4f, new Vector2(2f, 0f)),
+            (1, 1, new Vector2Int(1, 0), 3.5f, Vector2.zero),
+            (2, 0, new Vector2Int(-1, 0), 4f, Vector2.zero),
+            (2, 0, new Vector2Int(0, 1), 4f, new Vector2(-2f, 0f)),
+            (2, 1, new Vector2Int(-1, 0), 3.5f, Vector2.zero),
+            // Farol: da praia ao platô (sul, oeste e norte) e do platô ao topo (sul e oeste)
+            (k_FarolIsland, 0, new Vector2Int(0, -1), 4f, new Vector2(-4f, 0f)),
+            (k_FarolIsland, 0, new Vector2Int(-1, 0), 4f, Vector2.zero),
+            (k_FarolIsland, 0, new Vector2Int(0, 1), 4f, new Vector2(-6f, 0f)),
             (k_FarolIsland, 1, new Vector2Int(0, -1), 3.5f, Vector2.zero),
             (k_FarolIsland, 1, new Vector2Int(-1, 0), 3.5f, Vector2.zero),
-            // Borda da Cratera: descendo para fora nos quatro lados (o centro é a lagoa: começa no meio da borda)
-            (k_Crater, 0, new Vector2Int(-1, 0), 4f, new Vector2(-13f, 0f)),
-            (k_Crater, 0, new Vector2Int(1, 0), 4f, new Vector2(10.5f, 0f)),
-            (k_Crater, 0, new Vector2Int(0, 1), 4f, new Vector2(0f, 8.8f)),
-            (k_Crater, 0, new Vector2Int(0, -1), 4f, new Vector2(0f, -9.8f)),
-            // Rampa de lançamento do Estaleiro, descendo para o pátio
-            (k_Shipyard, 0, new Vector2Int(1, 0), 4f, Vector2.zero),
         };
 
         // Onde cada escada dos terraços fica: a última célula alta da faixa do meio, a direção da descida, os dois
@@ -3286,6 +2974,7 @@ namespace Icaro.EditorTools
             Vector3 along = top - bottom;
             Vector3 right = Vector3.Cross(Vector3.up, along).normalized;
             Vector3 normal = Vector3.Cross(along, right).normalized;
+            RuinMesh.AddNoMoss(top, bottom, width);
             var ramp = new GameObject("Rampa_Escada");
             ramp.transform.SetParent(s_StairRamps, false);
             ramp.transform.SetPositionAndRotation((top + bottom) * 0.5f - normal * (thickness * 0.5f),
@@ -3346,6 +3035,35 @@ namespace Icaro.EditorTools
                 angle += stepRun / r * Mathf.Rad2Deg;
             }
 
+            // A torre partida do platô (BuildFarolExtras) fica do lado oposto à chegada da escada, a 20 m, no primeiro
+            // ângulo em que o chão é o platô livre; o parapeito da varanda abre para a passarela até ela
+            s_FarolTowerAngle = float.NaN;
+            float platform = farol.Terraces[0].Height;
+            for (int n = 0; n < 24 && float.IsNaN(s_FarolTowerAngle); n++)
+            {
+                float a = lastAngle + 180f + (n % 2 == 0 ? 1f : -1f) * ((n + 1) / 2) * 15f;
+                Vector3 p = c + Quaternion.Euler(0f, a, 0f) * Vector3.forward * k_FarolTowerDistance;
+                int px = Mathf.FloorToInt(p.x / k_Cell), pz = Mathf.FloorToInt(p.z / k_Cell);
+                if (Mathf.Approximately(HeightAt(px, pz), platform) && Interior(px, pz, 2) &&
+                    !s_StairSites.Exists(site => Vector2.Distance(site.edge, new Vector2(px, pz)) < 8f))
+                    s_FarolTowerAngle = Mathf.Repeat(a, 360f);
+            }
+
+            void Parapet(float a0, float a1)
+            {
+                if (float.IsNaN(s_FarolTowerAngle))
+                {
+                    BlockMesh.SweepArc(mesh.Pick(), c + Vector3.up * (balcony + 0.5f), Vector3.up, Vector3.forward,
+                        6.2f - 0.15f, BlockMesh.Chamfered(0.3f, 1f, 0.05f), a0, a1, 2);
+                    return;
+                }
+
+                for (float b0 = a0; b0 < a1 - 0.01f; b0 += 7.5f)
+                    if (Mathf.Abs(Mathf.DeltaAngle(b0 + 3.75f, s_FarolTowerAngle)) > 13f)
+                        BlockMesh.SweepArc(mesh.Pick(), c + Vector3.up * (balcony + 0.5f), Vector3.up, Vector3.forward,
+                            6.2f - 0.15f, BlockMesh.Chamfered(0.3f, 1f, 0.05f), b0, b0 + 7.5f, 1);
+            }
+
             // Rampa invisível em trechos retos de quina em quina, a partir de um degrau antes do primeiro (na base)
             noses.Insert(0, noses[0] * 2f - noses[1]);
             for (int k = 0; k + 1 < noses.Count; k++)
@@ -3384,15 +3102,13 @@ namespace Icaro.EditorTools
 
                     BlockMesh.SweepArc(mesh.Pick(), c + Vector3.up * (balcony - 0.25f), Vector3.up, Vector3.forward,
                         (slot + outer) * 0.5f, BlockMesh.Chamfered(outer - slot, 0.5f, 0.08f), a0, a1, 2);
-                    BlockMesh.SweepArc(mesh.Pick(), c + Vector3.up * (balcony + 0.5f), Vector3.up, Vector3.forward,
-                        outer - 0.15f, BlockMesh.Chamfered(0.3f, 1f, 0.05f), a0, a1, 2);
+                    Parapet(a0, a1);
                     continue;
                 }
 
                 BlockMesh.SweepArc(mesh.Pick(), c + Vector3.up * (balcony - 0.25f), Vector3.up, Vector3.forward,
                     (inner + outer) * 0.5f, BlockMesh.Chamfered(outer - inner, 0.5f, 0.08f), a0, a1, 2);
-                BlockMesh.SweepArc(mesh.Pick(), c + Vector3.up * (balcony + 0.5f), Vector3.up, Vector3.forward,
-                    outer - 0.15f, BlockMesh.Chamfered(0.3f, 1f, 0.05f), a0, a1, 2);
+                Parapet(a0, a1);
                 Quaternion around = Quaternion.Euler(0f, (a0 + a1) * 0.5f, 0f);
                 BlockMesh.ChamferBox(mesh.Pick(), c + around * Vector3.forward * 4.3f + Vector3.up * (balcony - 1f),
                     new Vector3(0.6f, 1f, 2.2f), around, 0.1f);
@@ -3497,7 +3213,7 @@ namespace Icaro.EditorTools
                 }
             }
 
-            mesh.Clear();
+            mesh.Clear(false);   // false: sem guardar o formato antigo (um canal de cor sem dados ficava com lixo)
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
@@ -3527,7 +3243,7 @@ namespace Icaro.EditorTools
             var placed = new List<Vector3>();
             for (int attempt = 0; attempt < 40000 && placed.Count < 40; attempt++)
             {
-                int x = random.Next(0, k_Size), z = random.Next(0, k_Size);
+                int x = random.Next(0, k_SizeX), z = random.Next(0, k_SizeZ);
                 int island = s_Island[x, z];
                 // As Ilhotas e o Cemitério montam a própria cobertura
                 if (island == 0 || k_Islands[island - 1].Arena == 0 || k_Islands[island - 1].Arena == 4 ||
@@ -3536,7 +3252,8 @@ namespace Icaro.EditorTools
                     !Interior(x, z, 3))
                     continue;
                 Vector3 position = GridSceneKit.CellCenter(x, z) + Vector3.up * s_Height[x, z];
-                if (placed.Exists(p => Vector3.Distance(p, position) < 8f) || NearConnection(position))
+                if (placed.Exists(p => Vector3.Distance(p, position) < 8f) || NearConnection(position) ||
+                    IsReserved(position, 2.5f))
                     continue;
 
                 Quaternion yaw = Quaternion.Euler(0f, random.Next(0, 4) * 90f + (float)random.NextDouble() * 20f - 10f, 0f);
@@ -3579,7 +3296,7 @@ namespace Icaro.EditorTools
             for (int dz = -margin; dz <= margin; dz++)
             {
                 int nx = x + dx, nz = z + dz;
-                if (!Mathf.Approximately(HeightAt(nx, nz), h) || s_Ramp[Mathf.Clamp(nx, 0, k_Size - 1), Mathf.Clamp(nz, 0, k_Size - 1)])
+                if (!Mathf.Approximately(HeightAt(nx, nz), h) || s_Ramp[Mathf.Clamp(nx, 0, k_SizeX - 1), Mathf.Clamp(nz, 0, k_SizeZ - 1)])
                     return false;
             }
 
@@ -3613,34 +3330,25 @@ namespace Icaro.EditorTools
         static void BuildGiants(RuinMesh near, RuinMesh far)
         {
             var random = new System.Random(4321);
-            // Contadas do meio das ilhas (sem o continente), a partir da borda delas
-            Vector2 low = new Vector2(float.MaxValue, float.MaxValue), high = new Vector2(float.MinValue, float.MinValue);
-            for (int x = 0; x < k_Size; x++)
-            for (int z = 0; z < k_Size; z++)
+            // As fases vão em fila para o norte: as distâncias contam da linha que passa pelo meio de cada uma
+            Vector3[] line =
             {
-                // Só as ilhas do sul (as Ilhotas e o Cemitério ficam de fora: têm os próprios gigantes)
-                if (s_Island[x, z] == 0 || s_Island[x, z] == k_Mainland + 1 || s_Island[x, z] > k_Cemetery)
-                    continue;
-                low = Vector2.Min(low, new Vector2(x, z));
-                high = Vector2.Max(high, new Vector2(x + 1, z + 1));
-            }
-
-            Vector3 middle = CellToWorld((low + high) * 0.5f, 0f);
-            float reach = Vector2.Distance(low, high) * 0.5f * k_Cell;
-            // As Ilhotas e o Cemitério (com os gigantes dele) também afastam os gigantes
-            var placed = new List<(Vector3 position, float radius)>
-            {
-                (CellToWorld(new Vector2(155f, 450f), 0f), 140f), (CemeteryCenter, 420f),
+                CellToWorld(new Vector2(k_ChannelX, k_Islands[1].Center.y), 0f), CellToWorld(k_Islands[k_Bairro].Center, 0f),
+                CellToWorld(k_Islands[k_Rachada].Center, 0f), CellToWorld(k_Islands[k_FarolIsland].Center, 0f),
+                CellToWorld(k_Islands[k_Palacio].Center, 0f), CellToWorld(k_Islands[k_Santuario].Center, 0f),
+                CemeteryCenter,
             };
-            // As fases e travessias ao norte (as ilhas do sul já contam pela distância mínima)
-            for (int i = k_Cemetery + 1; i < k_Islands.Length; i++)
+            const float reach = 90f;   // meia largura de uma fase com folga
+            var placed = new List<(Vector3 position, float radius)> { (CemeteryCenter, 420f) };
+            // As fases, as travessias e as ilhas de cenário afastam os gigantes
+            for (int i = 0; i < k_Islands.Length; i++)
             {
                 Island island = k_Islands[i];
                 if (island.Center.x > -900f && i != k_FarIslands)
-                    placed.Add((CellToWorld(island.Center, 0f), Mathf.Max(island.RadiusX, island.RadiusZ) * k_Cell + 70f));
+                    placed.Add((CellToWorld(island.Center, 0f), Mathf.Max(island.RadiusX, island.RadiusZ) * k_Cell +
+                                                               (island.Arena > 0 ? 70f : 20f)));
             }
 
-            placed.Add((CellToWorld(k_Islands[k_FarolIsland].Center, 0f), 120f));
             for (float z = BridgeStartZ; z <= TempleFrontZ + 60f; z += 40f)
                 placed.Add((new Vector3(CemeteryCenter.x, 0f, z), 90f));
             placed.Add((new Vector3(CemeteryCenter.x, 0f, TempleFrontZ + k_PortalBehind), 330f));
@@ -3650,14 +3358,37 @@ namespace Icaro.EditorTools
                 placed.Add((spot, 12f));
             foreach (Vector3 spot in s_NearGiantSpots)
                 placed.Add((spot, 50f));
+
+            // Um ponto ao longo da linha (0 a 1) e a direção para o lado dela (leste ou oeste)
+            float total = 0f;
+            for (int i = 1; i < line.Length; i++)
+                total += Vector3.Distance(line[i - 1], line[i]);
+            (Vector3 point, Vector3 side) Along(float t)
+            {
+                float left = t * total;
+                for (int i = 1; i < line.Length; i++)
+                {
+                    float length = Vector3.Distance(line[i - 1], line[i]);
+                    if (left <= length || i == line.Length - 1)
+                    {
+                        Vector3 dir = (line[i] - line[i - 1]).normalized;
+                        return (Vector3.Lerp(line[i - 1], line[i], Mathf.Clamp01(left / length)),
+                            Vector3.Cross(Vector3.up, dir));
+                    }
+
+                    left -= length;
+                }
+
+                return (line[0], Vector3.right);
+            }
             GridSceneKit.Cards vines = ArquipelagoRuinKit.Vines;
 
             // (malha, distância mínima, máxima, escala, quantidade de cada peça: anéis, torres, arcos, escadas, palácios)
             var bands = new (RuinMesh mesh, float min, float max, float scale, int rings, int towers, int arches, int stairs, int palaces)[]
             {
-                (near, reach + 40f, reach + 140f, 0.8f, 6, 4, 3, 2, 2),
-                (far, reach + 140f, reach + 410f, 1.3f, 8, 7, 4, 2, 2),
-                (far, reach + 410f, reach + 880f, 2.4f, 7, 6, 3, 0, 2),
+                (near, reach + 40f, reach + 140f, 0.8f, 9, 6, 5, 3, 3),
+                (far, reach + 140f, reach + 410f, 1.3f, 12, 10, 6, 3, 3),
+                (far, reach + 410f, reach + 880f, 2.4f, 10, 8, 4, 0, 3),
             };
 
             foreach (var band in bands)
@@ -3677,7 +3408,8 @@ namespace Icaro.EditorTools
                     (kinds[i], kinds[j]) = (kinds[j], kinds[i]);
                 }
 
-                float step = 360f / kinds.Count;
+                // Os dois lados da fila, alternando, espalhados de ponta a ponta
+                float step = 1f / kinds.Count;
                 float offset = (float)random.NextDouble() * step;
                 for (int k = 0; k < kinds.Count; k++)
                 {
@@ -3687,15 +3419,17 @@ namespace Icaro.EditorTools
                     bool found = false;
                     for (int attempt = 0; attempt < 30 && !found; attempt++)
                     {
-                        float angle = offset + k * step + ((float)random.NextDouble() - 0.5f) * step * 0.8f;
+                        float t = offset + k * step + ((float)random.NextDouble() - 0.5f) * step * 0.8f;
+                        (Vector3 point, Vector3 side) = Along(Mathf.Clamp01(t));
+                        float sign = (k + attempt) % 2 == 0 ? 1f : -1f;
                         float distance = Mathf.Lerp(band.min, band.max, (float)random.NextDouble());
-                        Vector3 direction = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                        // Nada atrás do continente (ao sul): espelha para o lado do mar
-                        if (direction.z < -0.15f)
-                            direction.z = -direction.z;
-                        position = middle + direction * distance;
-                        // Virado mais ou menos para as ilhas, para mostrar a forma
-                        yaw = angle + 180f + ((float)random.NextDouble() - 0.5f) * 70f;
+                        position = point + side * (sign * distance);
+                        // Nada atrás do continente (ao sul)
+                        if (position.z < 120f)
+                            continue;
+                        // Virado mais ou menos para as fases, para mostrar a forma
+                        Vector3 back = -side * sign;
+                        yaw = Mathf.Atan2(back.x, back.z) * Mathf.Rad2Deg + ((float)random.NextDouble() - 0.5f) * 70f;
                         Vector3 candidate = position;
                         found = !placed.Exists(p => Vector3.Distance(p.position, candidate) < (p.radius + footprint) * 0.6f);
                     }
@@ -3743,7 +3477,7 @@ namespace Icaro.EditorTools
                 if (distance < 90f || Vector3.Distance(position, portal) < 350f)
                     continue;
                 int cx = Mathf.FloorToInt(position.x / k_Cell), cz = Mathf.FloorToInt(position.z / k_Cell);
-                if (cx >= 0 && cz >= 0 && cx < k_Size && cz < k_Size && s_Island[cx, cz] != 0)
+                if (cx >= 0 && cz >= 0 && cx < k_SizeX && cz < k_SizeZ && s_Island[cx, cz] != 0)
                     continue;
                 int kind = random.Next(10);
                 kind = kind < 4 ? 0 : kind < 6 ? 1 : kind < 8 ? 2 : kind < 9 ? 3 : 4;
@@ -3900,7 +3634,7 @@ namespace Icaro.EditorTools
         // ---------- musgo dos pisos grandes ----------
 
         // Manchas: ruído de baixa frequência no mundo (manchas de ~20 m) com um pouco de detalhe (~7 m), de 0 a 1
-        static float MossNoise(Vector3 p) => 0.65f * Mathf.PerlinNoise(p.x / 22f + 31.7f, p.z / 22f + 17.3f) +
+        internal static float MossNoise(Vector3 p) => 0.65f * Mathf.PerlinNoise(p.x / 22f + 31.7f, p.z / 22f + 17.3f) +
                                              0.35f * Mathf.PerlinNoise(p.x / 7f + 5.1f, p.z / 7f + 9.9f);
 
         // Ponte Colossal: o meio do tabuleiro limpo (caminho gasto, runas à mostra), o musgo cresce para o parapeito e
@@ -4091,8 +3825,8 @@ namespace Icaro.EditorTools
             var random = new System.Random(55);
             var decor = new GameObject("Decoracao").transform;
             decor.SetParent(parent, false);
-            for (int x = -k_WestCoast; x < k_Size; x++)
-            for (int z = 0; z < k_Size; z++)
+            for (int x = -k_WestCoast; x < k_SizeX; x++)
+            for (int z = 0; z < k_SizeZ; z++)
             {
                 if (!IsLand(x, z) || InGrid(x, z) && s_Ramp[x, z])
                     continue;
@@ -4101,7 +3835,7 @@ namespace Icaro.EditorTools
                     continue;
                 Vector3 position = GridSceneKit.CellCenter(x, z) + Vector3.up * HeightAt(x, z) +
                                    new Vector3((float)random.NextDouble() - 0.5f, 0f, (float)random.NextDouble() - 0.5f) * 1.4f;
-                if (cover.Exists(c => Vector3.Distance(c, position) < 3f))
+                if (cover.Exists(c => Vector3.Distance(c, position) < 3f) || IsReserved(position, 0.5f))
                     continue;
                 bool flower = roll < 0.04;
                 float scale = 0.7f + (float)random.NextDouble() * 0.5f;
@@ -4113,10 +3847,10 @@ namespace Icaro.EditorTools
             PlaceRuinMoss(parent, quad, decor, random);
 
             // Pontinhos de luz sobre as ilhas e o mar
-            Vector3 center = CellToWorld(new Vector2(k_Size * 0.5f, k_Size * 0.5f), 6f);
-            var size = new Vector3(k_Size * k_Cell, 12f, k_Size * k_Cell);
+            Vector3 center = CellToWorld(new Vector2(k_SizeX * 0.5f, k_SizeZ * 0.5f), 6f);
+            var size = new Vector3(k_SizeX * k_Cell, 12f, k_SizeZ * k_Cell);
             GridSceneKit.AddSpores("Esporos_Arquipelago", s_Materials.Spores, center, size,
-                Mathf.RoundToInt(260f * k_Size * k_Size / (k_SouthSize * k_SouthSize)), 26f,
+                Mathf.RoundToInt(260f * k_SizeX * k_SizeZ / (k_SouthSize * k_SouthSize)), 26f,
                 new Vector2(0.08f, 0.2f), Theme().SporeColors, parent);
         }
 
@@ -4132,8 +3866,8 @@ namespace Icaro.EditorTools
         {
             Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
             float ground = float.MaxValue;
-            for (int x = 0; x < k_Size; x++)
-            for (int z = 0; z < k_Size; z++)
+            for (int x = 0; x < k_SizeX; x++)
+            for (int z = 0; z < k_SizeZ; z++)
             {
                 if (s_Island[x, z] == 0 || k_Islands[s_Island[x, z] - 1].Arena != arena)
                     continue;
@@ -4210,15 +3944,16 @@ namespace Icaro.EditorTools
         {
             var random = new System.Random(77 + arena);
             var points = new List<Vector3>();
-            int tries = candidates != null ? candidates.Count : 60000;
+            int listed = candidates != null ? candidates.Count : 0;
+            int tries = listed + 60000;
             for (int attempt = 0; attempt < tries && points.Count < 10; attempt++)
             {
                 Vector3 candidate;
-                if (candidates != null)
+                if (attempt < listed)
                     candidate = candidates[attempt] + s_Offset;
                 else
                 {
-                    int x = random.Next(0, k_Size), z = random.Next(0, k_Size);
+                    int x = random.Next(0, k_SizeX), z = random.Next(0, k_SizeZ);
                     int island = s_Island[x, z];
                     if (island == 0 || k_Islands[island - 1].Arena != arena || !IsLand(x, z) || s_Ramp[x, z] ||
                         !Interior(x, z, 2))
