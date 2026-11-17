@@ -214,16 +214,17 @@ namespace Icaro.EditorTools
 
         // Lê o FBX: os pedaços de MAT_Pedra_n vão para o tom n da malha de ruína, os de MAT_Vao para o fundo escuro e
         // os de MAT_Bronze para o bronze
-        static bool AddTowerModel(RuinMesh mesh, MeshData bronze, string model, Matrix4x4 place)
+        static bool AddTowerModel(RuinMesh mesh, MeshData bronze, string model, Matrix4x4 place,
+            string folder = k_TowerFolder)
         {
-            if (!s_TowerCache.TryGetValue(model, out var parts))
+            if (!s_TowerCache.TryGetValue(folder + model, out var parts))
             {
                 parts = new List<(Mesh, Matrix4x4, Material[])>();
-                var asset = AssetDatabase.LoadAssetAtPath<GameObject>(k_TowerFolder + model + ".fbx");
+                var asset = AssetDatabase.LoadAssetAtPath<GameObject>(folder + model + ".fbx");
                 if (asset == null)
                 {
-                    Debug.LogWarning($"Arquipélago: falta o modelo {model} em {k_TowerFolder} (rodar o torres.py).");
-                    s_TowerCache[model] = parts;
+                    Debug.LogWarning($"Arquipélago: falta o modelo {model} em {folder} (rodar o script do Blender).");
+                    s_TowerCache[folder + model] = parts;
                     return false;
                 }
 
@@ -238,7 +239,7 @@ namespace Icaro.EditorTools
                         renderer.sharedMaterials));
                 }
 
-                s_TowerCache[model] = parts;
+                s_TowerCache[folder + model] = parts;
             }
 
             if (parts.Count == 0)

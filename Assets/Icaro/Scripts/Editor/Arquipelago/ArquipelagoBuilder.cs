@@ -150,7 +150,7 @@ namespace Icaro.EditorTools
             new Island { Center = new Vector2(166, 326), RadiusX = 5, RadiusZ = 4, Height = 2.5f, Seed = 63 },
             new Island { Center = new Vector2(168, 352), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 64 },
             new Island { Center = new Vector2(160, 376), RadiusX = 3.5f, RadiusZ = 3, Height = 2.5f, Seed = 65 },
-            // 25 a 27 Travessia 3 (Rachada > Farol): o recife dos barcos de pedra
+            // 25 a 27 Travessia 3 (Rachada > Farol): os telhados afogados
             new Island { Center = new Vector2(166, 470), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 66 },
             new Island { Center = new Vector2(180, 522), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 67 },
             new Island { Center = new Vector2(196, 546), RadiusX = 3.5f, RadiusZ = 3, Height = 2.5f, Seed = 68 },
@@ -309,7 +309,7 @@ namespace Icaro.EditorTools
             BuildColossalBridge(colossal, world, ref crossing);
             // As fases novas, cada uma numa malha própria (sorteios próprios)
             var bairro = new RuinMesh(2020);
-            BuildBairro(bairro);
+            BuildBairro(bairro, world);
             var rachada = new RuinMesh(2121);
             BuildRachada(rachada, rocks);
             var palacio = new RuinMesh(2222);
@@ -739,26 +739,49 @@ namespace Icaro.EditorTools
 
         // Pontos de borda entre duas ilhas na reta de 'from' a 'to' (células): último chão da primeira e primeiro da
         // segunda, já em metros e na altura de cada uma
+        // A ponta 'b' só vale na terra da ilha de destino: uma ilha avulsa (ou outra terra) no meio da linha não
+        // intercepta a ligação, que antes parava nela e deixava o resto do caminho solto (pedido do usuário em
+        // 2026-11-17). Sem achar as pontas, usa os próprios pontos.
+        static int IslandAt(Vector2 p)
+        {
+            int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.y);
+            return InGrid(x, z) ? s_Island[x, z] : 0;
+        }
+
         static (Vector3 a, Vector3 b) EdgePoints(Vector2 from, Vector2 to)
         {
             Vector2 dir = (to - from).normalized;
             float length = Vector2.Distance(from, to);
+            int target = IslandAt(to);
             Vector3 a = Vector3.zero, b = Vector3.zero;
-            bool leftFirst = false;
+            bool leftFirst = false, foundA = false, foundB = false;
             for (float s = 0f; s <= length; s += 0.25f)
             {
                 Vector2 p = from + dir * s;
                 int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.y);
                 bool land = IsLand(x, z);
                 if (!leftFirst && land)
+                {
                     a = CellToWorld(p, HeightAt(x, z));
+                    foundA = true;
+                }
                 else if (!leftFirst)
                     leftFirst = true;
-                else if (land)
+                else if (land && (target == 0 || IslandAt(p) == target))
                 {
                     b = CellToWorld(p, HeightAt(x, z));
+                    foundB = true;
                     break;
                 }
+            }
+
+            if (!foundA || !foundB)
+            {
+                Debug.LogWarning($"Arquipélago: ligação de {from} a {to} sem as duas beiras; usando os pontos.");
+                if (!foundA)
+                    a = CellToWorld(from, HeightAt(Mathf.FloorToInt(from.x), Mathf.FloorToInt(from.y)));
+                if (!foundB)
+                    b = CellToWorld(to, HeightAt(Mathf.FloorToInt(to.x), Mathf.FloorToInt(to.y)));
             }
 
             return (a, b);
@@ -2098,6 +2121,13 @@ namespace Icaro.EditorTools
         // Ilhas avulsas pelo mar (cenário): baixas, capim e penhasco como as outras, algumas com um platô. Ficam a
         // 28 m ou mais de qualquer terra (as pontes e pedras das travessias ligam terras, então ficam mais longe ainda),
         // para ninguém chegar nelas pulando, e a no máximo ~130 m, para serem vistas. Fora da área do Cemitério.
+        static float DistanceToSegment2D(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
+            return Vector2.Distance(p, a + ab * t);
+        }
+
         static void PlaceFarIslands()
         {
             s_FarIslands.Clear();
@@ -2107,6 +2137,18 @@ namespace Icaro.EditorTools
             int[,] distance = LandDistance();
             Vector2 cemetery = k_Islands[k_Cemetery].Center;
             int groups = 0;
+            // O caminho das fases, de ilha em ilha (as travessias seguem estas linhas)
+            var order = new List<int> { 2 };
+            foreach ((int[] route, int phase) in new[] { (k_Route1, k_Bairro), (k_Route2, k_Rachada),
+                         (k_Route3, k_FarolIsland), (k_Route4, k_Palacio), (k_Route5, k_Santuario), (k_Route6, k_Cemetery) })
+            {
+                order.AddRange(route);
+                order.Add(phase);
+            }
+
+            var path = new List<(Vector2, Vector2)>();
+            for (int i = 0; i + 1 < order.Count; i++)
+                path.Add((k_Islands[order[i]].Center, k_Islands[order[i + 1]].Center));
 
             // Ilha numa elipse (só no mar), com platô às vezes
             void Raise(Vector2 center, float rx, float rz, float height)
@@ -2142,6 +2184,10 @@ namespace Icaro.EditorTools
                 int d = distance[x, z];
                 // Nem perto da Ponte Colossal, do templo e do portal (ao norte do Cemitério)
                 bool bridge = Mathf.Abs(center.x - cemetery.x) < 60f + reach && center.y > cemetery.y;
+                // Nem em cima da linha de uma travessia: senão a ponte do caminho parava nela
+                foreach ((Vector2 p, Vector2 q) in path)
+                    if (DistanceToSegment2D(center, p, q) < reach + k_FarIslandGap)
+                        return false;
                 return d >= reach + k_FarIslandGap && d <= reach + 40f && !bridge &&
                        Vector2.Distance(center, cemetery) >= 135f + reach;
             }

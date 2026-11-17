@@ -30,7 +30,7 @@ Planta aprovada ("Está ótimo, pode começar"). Arquivos novos em `Assets/Icaro
   (`Opening`) e anel em pé que gira (`RotatingRing`, objeto `AnelGirando_*` com `SlowRotation`, sem colisão).
 - `ArquipelagoRoutes.cs`: as seis travessias longas (`BuildRoutes`), com dois tipos novos de ligação (recife e rua
   submersa) e um momento em cada: (1) mirante de runas e guardião afundado; (2) anel colossal em pé, partido no alto,
-  por dentro do qual o caminho passa; (3) recife com barcos de pedra; (4) a ponte comprida partida, com os vãos caídos;
+  por dentro do qual o caminho passa; (3) telhados afogados (era o recife com barcos de pedra, recusado em 2026-11-17); (4) a ponte comprida partida, com os vãos caídos;
   (5) a rua submersa entre fachadas afogadas; (6) a calçada até a rampa do Cemitério.
 - `ArquipelagoBairro.cs` (sala 10, Bairro Inclinado): quarteirão de 22 x 40 m afundado torto (8°, sobe 5,6 m), fileiras
   de casas, telhados que viram rampas, o casarão com a passarela do alto da laje até o telhado dele, a casa vizinha
@@ -62,3 +62,10 @@ cobertura sorteada, os tufos e as ruínas do mar mudam de lugar em todo o bioma 
 ## 2026-11-17: chão orgânico e torres da cidade
 
 Pedido do usuário: tirar o quadriculado do solo e pôr torres novas. Escolhas: chão primeiro; todos os tipos (relógio, campanário, anéis, gêmeas, torre-casa, inclinada, vigia, aqueduto, toco oco); em todo canto (fases, ilhas avulsas, mar); feitas no Blender. Código em `ArquipelagoGround.cs` e `ArquipelagoTowers.cs`; modelos em `ArteFonte/Arquipelago/Torres/torres.py`. Ainda não gerado.
+
+
+## 2026-11-17: Bairro detalhado, telhados afogados e ligação solta
+
+- Bairro Inclinado: casas e construções feitas no Blender (`ArteFonte/Arquipelago/Bairro/bairro.py`): seis casas (duas inteiras de 2 e 3 andares, a estreita com escada de fora, a larga, a aberta com escada por dentro e a partida), mercado coberto, termas de cúpula, templo do bairro e arco da rua; lampiões, estátua, bancos, escombros e telhas; lajes reais na rua inclinada, bueiros, escadaria pública com patamar e calçamento em anéis na pracinha. Escolhas do usuário: casas de 2 e 3 andares, mercado, termas, templo e arco; calçada e meio-fio, lampiões e estátuas, escombros e telhas, escadas públicas; feito no Blender.
+- Travessia 3: os barcos de pedra saíram; no lugar, telhados afogados (escolha do usuário entre telhados, muralha do porto, aqueduto e colunata).
+- Depois do Farol, uma ponte do caminho parava numa ilha avulsa que ficava na linha entre duas ilhotas; o `EdgePoints` agora só liga à ilha de destino e as ilhas avulsas ficam longe das linhas do caminho.

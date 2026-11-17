@@ -7,7 +7,7 @@ namespace Icaro.EditorTools
     // As seis travessias longas do Arquipélago (150 a 250 m cada), cada uma com o seu momento:
     // 1 Anel > Bairro: a ilhota do mirante e um guardião encapuzado afundado até o peito, segurando a ampulheta
     // 2 Bairro > Rachada: um anel em pé atravessado pelo caminho e um anel caído deitado como ponte em curva
-    // 3 Rachada > Farol: o recife dos barcos de pedra (cascos encalhados e lajes de recife para pular)
+    // 3 Rachada > Farol: os telhados afogados (terraços e águas de telhado de casas afundadas para pular)
     // 4 Farol > Palácio: a ponte comprida partida, de onde se vê o feixe do farol girando
     // 5 Palácio > Santuário: a rua submersa, uma calçada rente à água entre fachadas afundadas
     // 6 Santuário > Cemitério: pedras, a calçada de blocos e a rampa de ponte até o anel de fora
@@ -24,7 +24,7 @@ namespace Icaro.EditorTools
                 (Vector3 a, Vector3 b) = EdgePoints(cells[i], cells[i + 1]);
                 switch (kinds[i])
                 {
-                    case 8: Reef(mesh, rocks, a, b, random); break;
+                    case 8: DrownedRoofs(mesh, rocks, a, b, random); break;
                     case 9: SunkenStreet(mesh, a, b, random); break;
                     default: Link(mesh, kinds[i], gaps[i], a, b, seed + i, random); break;
                 }
@@ -166,9 +166,12 @@ namespace Icaro.EditorTools
             BlockMesh.Tile = k_Cell;
         }
 
-        // Recife dos barcos de pedra: de 'a' a 'b', cascos de pedra encalhados (deitados ao longo do caminho, com o
-        // convés andável) e lajes de recife baixas, com vãos de no máximo ~2 m entre eles
-        static void Reef(RuinMesh mesh, RuinMesh rocks, Vector3 a, Vector3 b, System.Random random)
+        // Telhados afogados (no lugar do recife dos barcos de pedra, que o usuário recusou em 2026-11-17): de 'a' a
+        // 'b', o alto de casas da cidade afundada saindo da água, usado como caminho. A cada três peças, o terraço
+        // plano de um sobrado (parapeito partido, chaminé, alçapão escuro e as janelas do último andar rente à
+        // água); entre eles, águas de telhado de lajes de casas tortas, inclinadas de leve, com a cumeeira. Vãos de no
+        // máximo ~2 m entre as peças.
+        static void DrownedRoofs(RuinMesh mesh, RuinMesh rocks, Vector3 a, Vector3 b, System.Random random)
         {
             s_Crossings.Add((a, b));
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
@@ -180,43 +183,162 @@ namespace Icaro.EditorTools
             while (s < length - 1.5f)
             {
                 float gap = R(1.1f, 1.9f);
-                bool boat = index % 3 == 1;
-                float size = boat ? R(9f, 11f) : R(3.2f, 4.6f);
+                bool terrace = index % 3 == 1;
+                float size = terrace ? R(8f, 10f) : R(3.6f, 4.8f);
                 if (s + gap + size > length - 0.5f)
                     size = Mathf.Max(2.5f, length - 0.5f - s - gap);
                 float mid = s + gap + size * 0.5f;
                 float t = Mathf.Clamp01(mid / length);
                 float top = Mathf.Lerp(a.y, b.y, t) * 0.35f + 0.75f + R(0f, 0.3f);
-                Vector3 p = a + dir * mid + side * R(-1.4f, 1.4f);
+                Vector3 p = a + dir * mid + side * R(-1.2f, 1.2f);
                 p.y = top;
-                if (boat)
-                    StoneBoat(mesh, p, Quaternion.LookRotation(Quaternion.Euler(0f, R(-14f, 14f), 0f) * dir), size,
-                        random);
+                Quaternion yaw = Quaternion.LookRotation(Quaternion.Euler(0f, R(-10f, 10f), 0f) * dir);
+                if (terrace)
+                    DrownedTerrace(mesh, p, yaw, size, random);
                 else
-                {
-                    float height = top - k_SeaBed;
-                    ArquipelagoRuinKit.Pillar(rocks.Pick(), new Vector3(p.x, k_SeaBed + height * 0.5f, p.z),
-                        new Vector2(R(3.4f, 4.4f), size), height,
-                        Quaternion.LookRotation(dir) * Quaternion.Euler(0f, R(-20f, 20f), 0f), 0.6f);
-                    if (random.NextDouble() < 0.5)
-                        ArquipelagoRuinKit.IrregularRock(rocks, p + side * R(2.5f, 4f) * (random.NextDouble() < 0.5 ? -1f : 1f),
-                            R(1.2f, 2.2f), random);
-                }
-
+                    DrownedRoofSlope(mesh, p, yaw, size, random.NextDouble() < 0.5 ? 1f : -1f, random);
                 s += gap + size;
                 index++;
             }
 
-            // Mais recife e um casco tombado de lado, fora do caminho
+            // Fora do caminho: cumeeiras e chaminés saindo da água e uma casa inteira tombada de lado
             for (int k = 0; k < 6; k++)
             {
-                Vector3 p = a + dir * R(0.1f, 0.9f) * length + side * R(7f, 16f) * (k % 2 == 0 ? 1f : -1f);
-                ArquipelagoRuinKit.IrregularRock(rocks, p + Vector3.up * R(-0.4f, 0.3f), R(1.6f, 3f), random);
+                Vector3 p = a + dir * R(0.1f, 0.9f) * length + side * R(8f, 17f) * (k % 2 == 0 ? 1f : -1f);
+                Quaternion yaw = Quaternion.LookRotation(Quaternion.Euler(0f, R(0f, 360f), 0f) * dir);
+                if (k % 3 == 2)
+                    DrownedChimney(mesh, new Vector3(p.x, R(1.2f, 2.6f), p.z), yaw);
+                else
+                    DrownedGable(mesh, new Vector3(p.x, R(0.6f, 2.2f), p.z), yaw * Quaternion.Euler(0f, 0f, R(-12f, 12f)),
+                        R(6f, 9f), R(5f, 7f), random);
             }
 
-            Vector3 wreck = a + dir * (length * 0.55f) + side * 11f + Vector3.up * 0.2f;
-            StoneBoat(mesh, wreck, Quaternion.LookRotation(Quaternion.Euler(0f, 60f, 0f) * dir) *
-                                    Quaternion.Euler(0f, 0f, 32f), 10f, random);
+            for (int k = 0; k < 4; k++)
+            {
+                Vector3 p = a + dir * R(0.1f, 0.9f) * length + side * R(6f, 14f) * (k % 2 == 0 ? -1f : 1f);
+                ArquipelagoRuinKit.IrregularRock(rocks, p + Vector3.up * R(-0.6f, 0.1f), R(1.2f, 2.2f), random);
+            }
+
+            Vector3 leaning = a + dir * (length * 0.55f) + side * 12f;
+            leaning.y = 1.4f;
+            DrownedGable(mesh, leaning, Quaternion.LookRotation(Quaternion.Euler(0f, 60f, 0f) * dir) *
+                                        Quaternion.Euler(0f, 0f, 28f), 9f, 6.5f, random);
+        }
+
+        // Terraço de um sobrado afundado: a laje andável no topo ('deck'), o corpo de cantaria descendo até o fundo, as
+        // janelas do último andar rente à água, a cornija, o parapeito com falhas, uma chaminé e o alçapão escuro
+        static void DrownedTerrace(RuinMesh mesh, Vector3 deck, Quaternion rotation, float length, System.Random random)
+        {
+            float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
+            Vector3 forward = rotation * Vector3.forward, up = rotation * Vector3.up, right = rotation * Vector3.right;
+            float width = R(6.5f, 7.5f);
+            float height = deck.y - k_SeaBed;
+            // Corpo (até o fundo), cornija saliente e a laje
+            ArquipelagoRuinKit.Pillar(mesh.Pick(), deck - up * (0.6f + (height - 0.6f) * 0.5f),
+                new Vector2(width, length), height - 0.6f, rotation, 0.12f);
+            BlockMesh.ChamferBox(mesh.Pick(), deck - up * 0.45f, new Vector3(width + 0.6f, 0.3f, length + 0.6f), rotation,
+                0.08f);
+            BlockMesh.ChamferBox(mesh.Pick(), deck - up * 0.15f, new Vector3(width, 0.3f, length), rotation, 0.05f);
+            // Janelas do último andar: o alto do vão aparece acima da água
+            foreach (float s in new[] { -1f, 1f })
+                for (float z = -length * 0.5f + 1.6f; z < length * 0.5f - 1f; z += 2.6f)
+                    Opening(mesh, deck + right * s * (width * 0.5f) + forward * z - up * 1.4f, right * s,
+                        new Vector2(1.1f, 1.3f));
+            // Parapeito baixo nos dois lados compridos, com falhas (o caminho entra pelas pontas)
+            foreach (float s in new[] { -1f, 1f })
+                for (float z = -length * 0.5f + 0.6f; z < length * 0.5f - 0.6f; z += 1.5f)
+                {
+                    if (random.NextDouble() < 0.3)
+                        continue;
+                    BlockMesh.ChamferBox(mesh.Pick(), deck + right * s * (width * 0.5f - 0.25f) + forward * (z + 0.7f) +
+                                                      up * 0.3f, new Vector3(0.45f, 0.6f, 1.4f), rotation, 0.06f);
+                }
+
+            // Chaminé num canto e o alçapão escuro no meio
+            float cs = random.NextDouble() < 0.5 ? -1f : 1f;
+            Vector3 chimney = deck + right * cs * (width * 0.5f - 1.1f) + forward * (length * 0.5f - 1.3f);
+            for (int k = 0; k < 4; k++)
+                BlockMesh.ChamferBox(mesh.Pick(), chimney + up * (0.25f + k * 0.5f),
+                    new Vector3(k % 2 == 0 ? 1f : 0.95f, 0.48f, k % 2 == 0 ? 0.95f : 1f), rotation, 0.04f);
+            BlockMesh.ChamferBox(mesh.Pick(), chimney + up * 2.08f, new Vector3(1.2f, 0.18f, 1.2f), rotation, 0.04f);
+            BlockMesh.Box(mesh.Dark, chimney + up * 2.18f, new Vector3(0.6f, 0.03f, 0.6f), rotation);
+            BlockMesh.Box(mesh.Dark, deck + right * (-cs * 1.2f) + up * 0.01f, new Vector3(1f, 0.03f, 1f), rotation);
+            ArquipelagoRuinKit.HangVine(deck + right * cs * (width * 0.5f + 0.05f) - up * 0.3f, right * cs, random, 0.7f);
+        }
+
+        // Água de telhado de uma casa afundada e torta: as lajes em fiadas desencontradas sobre a parede de cantaria,
+        // inclinada uns 9° para 'tiltSide', com a cumeeira na beira alta; o topo fica na altura de 'top'
+        static void DrownedRoofSlope(RuinMesh mesh, Vector3 top, Quaternion rotation, float length, float tiltSide,
+            System.Random random)
+        {
+            float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
+            const float width = 4.2f;
+            Quaternion tilt = rotation * Quaternion.Euler(0f, 0f, tiltSide * R(7f, 10f));
+            Vector3 forward = tilt * Vector3.forward, up = tilt * Vector3.up, right = tilt * Vector3.right;
+            float height = top.y - k_SeaBed;
+            // Parede embaixo (do fundo até 0,5 m abaixo das lajes)
+            ArquipelagoRuinKit.Pillar(mesh.Pick(), new Vector3(top.x, k_SeaBed + (height - 0.5f) * 0.5f, top.z),
+                new Vector2(width - 0.6f, length - 0.6f), height - 0.5f, rotation, 0.12f);
+            // Lajes do telhado em fiadas (uma falta às vezes, mostrando o caibro escuro)
+            int rows = Mathf.Max(2, Mathf.RoundToInt(length / 1f));
+            float row = length / rows;
+            for (int r = 0; r < rows; r++)
+            {
+                float stagger = r % 2 == 0 ? 0f : 0.5f;
+                for (float x = -width * 0.5f - stagger; x < width * 0.5f - 0.1f; x += 1.05f)
+                {
+                    float x0 = Mathf.Max(-width * 0.5f, x), x1 = Mathf.Min(width * 0.5f, x + 1.05f);
+                    if (x1 - x0 < 0.25f)
+                        continue;
+                    Vector3 c = top + right * ((x0 + x1) * 0.5f) + forward * (-length * 0.5f + (r + 0.5f) * row) -
+                                up * 0.1f;
+                    if (random.NextDouble() < 0.06)
+                    {
+                        BlockMesh.Box(mesh.Dark, c - up * 0.12f, new Vector3(x1 - x0 - 0.05f, 0.04f, row - 0.05f), tilt);
+                        continue;
+                    }
+
+                    BlockMesh.ChamferBox(mesh.Pick(), c, new Vector3(x1 - x0 - 0.05f, 0.2f, row - 0.05f),
+                        tilt * Quaternion.Euler(R(-1.5f, 1.5f), 0f, 0f), 0.03f);
+                }
+            }
+
+            // Laje de baixo das telhas (cobre o vão entre as lajes e a parede) e a cumeeira na beira alta
+            BlockMesh.ChamferBox(mesh.Pick(), top - up * 0.35f, new Vector3(width - 0.1f, 0.3f, length - 0.1f), tilt, 0.05f);
+            BlockMesh.ChamferBox(mesh.Pick(), top - right * tiltSide * (width * 0.5f) + up * 0.08f,
+                new Vector3(0.4f, 0.36f, length + 0.1f), tilt, 0.05f);
+        }
+
+        // Empena de uma casa afundada (só o telhado de duas águas e o alto das paredes saindo da água), fora do caminho
+        static void DrownedGable(RuinMesh mesh, Vector3 eaves, Quaternion rotation, float length, float width,
+            System.Random random)
+        {
+            Vector3 forward = rotation * Vector3.forward, up = rotation * Vector3.up, right = rotation * Vector3.right;
+            float height = eaves.y - k_SeaBed + 1f;
+            ArquipelagoRuinKit.Pillar(mesh.Pick(), eaves - up * (height * 0.5f - 0.2f), new Vector2(width, length), height,
+                rotation, 0.12f);
+            BlockMesh.ChamferBox(mesh.Pick(), eaves + up * 0.3f, new Vector3(width + 0.5f, 0.3f, length + 0.4f), rotation,
+                0.06f);
+            BlockMesh.Prism(mesh.Pick(), eaves + up * 0.45f - forward * (length * 0.5f + 0.2f), forward, length + 0.4f,
+                width * 0.58f, 3, 90f);
+            // Janelinha da empena e uma chaminé
+            Opening(mesh, eaves + forward * (length * 0.5f + 0.2f) + up * 1.3f, forward, new Vector2(0.9f, 1f));
+            if (random.NextDouble() < 0.6)
+                DrownedChimney(mesh, eaves + right * (width * 0.22f) + forward * (length * 0.2f) + up * 1.2f, rotation);
+            ArquipelagoRuinKit.HangVine(eaves + forward * (length * 0.5f + 0.25f) + up * 0.2f, forward, random, 0.6f);
+        }
+
+        // Chaminé de tijolos de pedra em quatro fiadas desencontradas, com a boca escura
+        static void DrownedChimney(RuinMesh mesh, Vector3 foot, Quaternion rotation)
+        {
+            Vector3 up = rotation * Vector3.up;
+            float height = foot.y - k_SeaBed;
+            ArquipelagoRuinKit.Pillar(mesh.Pick(), foot - up * (height * 0.5f), new Vector2(1f, 1f), height, rotation, 0.05f);
+            for (int k = 0; k < 3; k++)
+                BlockMesh.ChamferBox(mesh.Pick(), foot + up * (0.25f + k * 0.5f),
+                    new Vector3(k % 2 == 0 ? 1.05f : 1f, 0.48f, k % 2 == 0 ? 1f : 1.05f), rotation, 0.04f);
+            BlockMesh.ChamferBox(mesh.Pick(), foot + up * 1.58f, new Vector3(1.25f, 0.18f, 1.25f), rotation, 0.04f);
+            BlockMesh.Box(mesh.Dark, foot + up * 1.68f, new Vector3(0.6f, 0.03f, 0.6f), rotation);
         }
 
         // Casco de pedra: o convés plano no topo ('deck'), o casco afinando para a quilha, a proa em ponta, a borda
