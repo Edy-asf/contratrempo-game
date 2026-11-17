@@ -59,13 +59,26 @@ namespace Icaro.EditorTools
         static readonly List<(Vector3 top, Vector3 bottom, float half)> s_NoMoss =
             new List<(Vector3, Vector3, float)>();
 
-        public static void ClearNoMoss() => s_NoMoss.Clear();
+        // Áreas inteiras sem musgo (caixas no mundo): a escadaria da costa do Arquipélago com os patamares e os
+        // balaústres (pedido do usuário em 2026-11-17)
+        static readonly List<Bounds> s_NoMossAreas = new List<Bounds>();
+
+        public static void ClearNoMoss()
+        {
+            s_NoMoss.Clear();
+            s_NoMossAreas.Clear();
+        }
+
+        public static void AddNoMossArea(Bounds area) => s_NoMossAreas.Add(area);
 
         public static void AddNoMoss(Vector3 top, Vector3 bottom, float width) =>
             s_NoMoss.Add((top, bottom, width * 0.5f + 1.1f));
 
         public static bool InNoMoss(Vector3 p)
         {
+            foreach (Bounds area in s_NoMossAreas)
+                if (area.Contains(p))
+                    return true;
             foreach ((Vector3 top, Vector3 bottom, float half) in s_NoMoss)
             {
                 Vector3 along = bottom - top;
@@ -123,8 +136,12 @@ namespace Icaro.EditorTools
                     }
 
                     bool top = triangle[0].Normal.y > mossSlope;
-                    bool bare = s_NoMoss.Count > 0 &&
+                    bool any = s_NoMoss.Count > 0 || s_NoMossAreas.Count > 0;
+                    bool bare = any &&
                                 InNoMoss((triangle[0].Position + triangle[1].Position + triangle[2].Position) / 3f);
+                    // A franja da beira olha o ponto mais alto da face (o meio de uma face alta de degrau fica muito
+                    // abaixo da linha da escada e a franja aparecia na beira de cada degrau)
+                    bool bareEdge = bare || any && InNoMoss(Highest(triangle));
                     Clip(triangle, waterLine, above, below);
                     if (bare)
                         AddPolygon(target, above);
@@ -139,12 +156,21 @@ namespace Icaro.EditorTools
                     else
                         AddPolygon(top ? layers.Moss : target, above);
                     AddPolygon(layers.Wet, below);
-                    if (cover != null && !top && !bare)
+                    if (cover != null && !top && !bareEdge)
                         AddDrape(layers.MossSide, triangle, waterLine, mask, cover);
                 }
             }
 
             return layers;
+        }
+
+        static Vector3 Highest(Vert[] triangle)
+        {
+            Vector3 p = triangle[0].Position;
+            for (int k = 1; k < 3; k++)
+                if (triangle[k].Position.y > p.y)
+                    p = triangle[k].Position;
+            return p;
         }
 
         // ---------- musgo escorrendo pela beira (2026-11-16) ----------

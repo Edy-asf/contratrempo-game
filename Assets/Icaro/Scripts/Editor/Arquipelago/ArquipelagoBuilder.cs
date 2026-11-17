@@ -1019,6 +1019,14 @@ namespace Icaro.EditorTools
             // As duas chegam à praia lado a lado, no meio
             Vector3 foot = new Vector3(k_PlazaX, beach.Height, BandZ(flights) + 1.5f);
 
+            // A escadaria inteira sem musgo: lances, patamares, o patamar do alto e os balaústres (pedido do usuário em
+            // 2026-11-17)
+            float stairWest = k_PlazaX - reach - 0.6f, stairEast = k_PlazaX + reach + 0.6f;
+            float stairSouth = inner - 0.6f, stairNorth = BandZ(flights) + 0.6f;
+            RuinMesh.AddNoMossArea(new Bounds(
+                new Vector3((stairWest + stairEast) * 0.5f, (k_SeaBed + k_CliffTop) * 0.5f + 1f, (stairSouth + stairNorth) * 0.5f),
+                new Vector3(stairEast - stairWest, k_CliffTop - k_SeaBed + 4f, stairNorth - stairSouth)));
+
             // Parapeito de balaústres na beira da praça (menos em cima do patamar do alto), contínuo: onde a beira muda
             // de uma coluna para a outra, um trecho atravessado liga os dois
             float entry0 = k_PlazaX - band, entry1 = k_PlazaX + band;
