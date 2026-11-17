@@ -169,7 +169,10 @@ namespace Icaro.EditorTools
 
         // O claustro: chão de lajes, colunata do lado da bacia, muro de fundo com portas no meio de cada lado, o
         // terraço de cima com guarda-corpo e as escadas por fora (dois lances no sul e dois no norte)
-        static void BuildCloister(RuinMesh mesh, System.Random random, float ground)
+        static void BuildCloister(RuinMesh mesh, System.Random random, float ground) =>
+            AutoPiece("Claustro", SantuarioCenter, () => BuildCloisterBody(mesh, random, ground));
+
+        static void BuildCloisterBody(RuinMesh mesh, System.Random random, float ground)
         {
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
             float depth = k_CloisterOut - k_CloisterIn + 1.2f;

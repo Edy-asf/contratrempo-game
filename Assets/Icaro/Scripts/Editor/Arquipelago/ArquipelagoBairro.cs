@@ -42,7 +42,8 @@ namespace Icaro.EditorTools
         }
 
         static void BairroModel(RuinMesh mesh, MeshData bronze, string model, Vector3 position, Quaternion rotation) =>
-            AddTowerModel(mesh, bronze, model, Matrix4x4.TRS(position, rotation, Vector3.one), k_BairroFolder);
+            AutoPiece(model.Replace("AR_", "").Replace("PR_", ""), position, () => AddTowerModel(mesh, PieceBronze(bronze),
+                model, Matrix4x4.TRS(position, rotation, Vector3.one), k_BairroFolder));
 
         // Giro que deixa a frente (+z do modelo) virada para 'target' (no plano)
         static Quaternion BairroFacing(Vector3 from, Vector3 target)

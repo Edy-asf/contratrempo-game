@@ -280,6 +280,7 @@ namespace Icaro.EditorTools
             ResetPhaseKit();
             // Região própria dos ajustes manuais, pela raiz do bioma: vale sozinho e dentro da Via
             ManualAdjustmentsTool.Begin("Arquipelago", rootRelative: true);
+            BeginPieces(world);   // peças soltas (ArquipelagoPieces)
             GridTheme theme = Theme();
             BuildHeights();
             // O chão das ilhas sai depois das construções (BuildOrganicTerrain, precisa das escadas e das áreas
@@ -295,6 +296,12 @@ namespace Icaro.EditorTools
             var lighthouse = new RuinMesh(505);
             var rocks = new RuinMesh(606, 1);
             var shoreRocks = new RuinMesh(808, 1);
+            RegisterPieceMesh(ruins, "Ruinas", s_Materials.StoneTones, true);
+            RegisterPieceMesh(ring, "AnelColossal", s_Materials.StoneDarkTones, true);
+            RegisterPieceMesh(giants, "Gigantes", s_Materials.StoneDarkTones, false);
+            RegisterPieceMesh(lighthouse, "Farol", s_Materials.StoneTones, true);
+            RegisterPieceMesh(rocks, "Rochas", new[] { s_Materials.Cliff }, true, -100f);
+            RegisterPieceMesh(shoreRocks, "Rochas_Costa", new[] { s_Materials.Cliff }, true);
             ArquipelagoRuinKit.Vines = new GridSceneKit.Cards();
             ArquipelagoRuinKit.VineMaterial = s_Materials.Vine;
             ArquipelagoRuinKit.VineSize = s_Materials.VineSize;
@@ -306,31 +313,41 @@ namespace Icaro.EditorTools
             var crossing = new Crossing();
             // As seis travessias longas, cada uma com o seu momento (ArquipelagoRoutes)
             var routes = new RuinMesh(3030);
+            RegisterPieceMesh(routes, "Travessias", s_Materials.StoneTones, true);
             BuildRoutes(routes, rocks, world, ref crossing);
             var colossal = new RuinMesh(1616);
             s_TempleStairs = new RuinMesh(1618);
             s_BridgeInlay = new RuinMesh(1620);
             s_BridgeWear = new RuinMesh(1621);
+            RegisterPieceMesh(colossal, "PonteColossal", s_Materials.StoneTones, true, mask: BridgeMoss);
+            RegisterPieceMesh(s_TempleStairs, "PonteColossal_Escadas", s_Materials.StoneTones, true, mossSlope: 2f);
+            RegisterPieceMesh(s_BridgeInlay, "PonteColossal_Desenho", s_Materials.StoneTones, false, mossSlope: 2f);
+            RegisterPieceMesh(s_BridgeWear, "PonteColossal_Desgaste", s_Materials.StoneTones, true, mossSlope: 2f);
             s_BridgeBarriers = new GameObject("Ponte_Barreiras").transform;
             s_BridgeBarriers.SetParent(world, false);
             BuildColossalBridge(colossal, world, ref crossing);
             // As fases novas, cada uma numa malha própria (sorteios próprios)
-            var bairro = new RuinMesh(2020);
+            var bairro = RegisterPieceMesh(new RuinMesh(2020), "Bairro", s_Materials.StoneTones, true, mask: BairroMoss,
+                maskSmall: true);
             BuildBairro(bairro, world);
-            var rachada = new RuinMesh(2121);
+            var rachada = RegisterPieceMesh(new RuinMesh(2121), "IlhaRachada", s_Materials.StoneTones, true);
             BuildRachada(rachada, rocks);
-            var palacio = new RuinMesh(2222);
+            var palacio = RegisterPieceMesh(new RuinMesh(2222), "Palacio", s_Materials.StoneTones, true,
+                mask: PalacioMoss, maskSmall: true);
             BuildPalacio(palacio, world);
-            var santuario = new RuinMesh(2323);
+            var santuario = RegisterPieceMesh(new RuinMesh(2323), "Santuario", s_Materials.StoneTones, true,
+                mask: SantuarioMoss, maskSmall: true);
             BuildSantuario(santuario, world);
-            var cemetery = new RuinMesh(707);
+            var cemetery = RegisterPieceMesh(new RuinMesh(707), "Cemiterio", s_Materials.StoneTones, true,
+                mask: CemeteryMoss);
             List<Vector3> cemeterySpawns = BuildCemetery(cemetery);
             BuildCemeteryArcs(world);
             BuildTerraceStairs(ruins);
             BuildLighthouse(lighthouse, world);
             // O Anel Partido e o Farol cresceram: a segunda ponte do canal, a vila do faroleiro, a segunda torre e as
             // grutas (ArquipelagoGrowth)
-            var farolVillage = new RuinMesh(2424);
+            var farolVillage = RegisterPieceMesh(new RuinMesh(2424), "VilaFaroleiro", s_Materials.StoneTones, true,
+                mask: RubbleMoss, maskSmall: true);
             BuildAnelExtras(ruins);
             BuildFarolExtras(farolVillage, rocks, world);
             BuildBrokenRing(ring);
@@ -338,12 +355,13 @@ namespace Icaro.EditorTools
             // As torres da cidade antes da cobertura e das ruínas do mar (elas reservam a área)
             BuildTowers(world);
             List<Vector3> cover = BuildCover(ruins);
-            var seaRuins = new RuinMesh(909);
+            var seaRuins = RegisterPieceMesh(new RuinMesh(909), "Ruinas_Mar", s_Materials.StoneTones, false);
             BuildFarIslandDecor(ruins, rocks);
             BuildSeaRuins(seaRuins);
             BuildNearGiants(giants);
             BuildGiants(giants, silhouettes);
-            var piles = new RuinMesh(1417);
+            var piles = RegisterPieceMesh(new RuinMesh(1417), "Destrocos_Aneis", s_Materials.StoneTones, false,
+                mask: RubbleMoss);
             BuildCemeteryGiants(giants, piles, world);
             BuildOrganicTerrain(world);
             CreateRuin("Ruinas", ruins, s_Materials.StoneTones, world, true);
@@ -374,6 +392,8 @@ namespace Icaro.EditorTools
                 s_Materials.Silhouette, world, false, false);
             ArquipelagoRuinKit.Vines.Build(k_Prefix + "_Trepadeiras", world);
             ArquipelagoRuinKit.Vines = null;
+            ClearUnusedPieceMeshes(world);
+            s_PieceWorld = null;
             world.gameObject.AddComponent<CameraFarClip>().Distance = 2800f; // o mar aberto ao norte vai longe
 
             // Tufos e flores: um lote próprio (anda junto com o bioma quando ele é deslocado na Via)
@@ -818,7 +838,10 @@ namespace Icaro.EditorTools
         // Ponte de pedra de 4 m: tabuleiro de lajes chanfradas levemente tortas sobre arcos de aduelas entre pilares
         // (do fundo do mar ao tabuleiro) e parapeito de balaústres com corrimão, com falhas. Com 'gap' > 0, falta um
         // trecho no meio (pular ou dash).
-        static void Bridge(RuinMesh mesh, Vector3 from, Vector3 to, float gap, int seed)
+        static void Bridge(RuinMesh mesh, Vector3 from, Vector3 to, float gap, int seed) =>
+            AutoPiece("Ponte", (from + to) * 0.5f, () => BridgeBody(mesh, from, to, gap, seed));
+
+        static void BridgeBody(RuinMesh mesh, Vector3 from, Vector3 to, float gap, int seed)
         {
             s_Crossings.Add((from, to));
             var random = new System.Random(seed);
@@ -1110,7 +1133,10 @@ namespace Icaro.EditorTools
 
         // Braseiro de pedra (pé, coluna, bacia) com a chama em sprite animado azul-esverdeado que olha para a câmera
         // (SpriteFlame) e uma luz da mesma cor, baixa, que tremula
-        static void Brazier(RuinMesh mesh, Transform parent, Vector3 foot, int index)
+        static void Brazier(RuinMesh mesh, Transform parent, Vector3 foot, int index) =>
+            AutoPiece("Braseiro", foot, () => BrazierBody(mesh, parent, foot, index));
+
+        static void BrazierBody(RuinMesh mesh, Transform parent, Vector3 foot, int index)
         {
             // A chama era uma malha 3D: apaga os assets antigos
             foreach (string old in new[]
@@ -1244,7 +1270,10 @@ namespace Icaro.EditorTools
         // Pilha do paredão da costa: dois ou três blocos que afinam para cima, um pouco tortos, a partir da praia
         // ('foot' = base, com a frente em foot.z, e o corpo entrando no penhasco); cada bloco recua um pouco da frente
         // do de baixo. Trepadeiras nas faces viradas para o mar.
-        static void CoastPile(RuinMesh mesh, Vector3 foot, float height, float width, System.Random random)
+        static void CoastPile(RuinMesh mesh, Vector3 foot, float height, float width, System.Random random) =>
+            AutoPiece("Rochas_Costa", foot, () => CoastPileBody(mesh, foot, height, width, random));
+
+        static void CoastPileBody(RuinMesh mesh, Vector3 foot, float height, float width, System.Random random)
         {
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
             float y = foot.y - 2f, front = foot.z;
@@ -1304,7 +1333,10 @@ namespace Icaro.EditorTools
 
         // Pilha de rocha (paredão): dois ou três blocos que afinam para cima, um pouco tortos, do chão ('foot') até
         // 'height' acima dele, com trepadeiras nas faces viradas para 'view'
-        static void RockPile(RuinMesh mesh, Vector3 foot, float height, System.Random random, Vector3 view)
+        static void RockPile(RuinMesh mesh, Vector3 foot, float height, System.Random random, Vector3 view) =>
+            AutoPiece("Pilha_Rocha", foot, () => RockPileBody(mesh, foot, height, random, view));
+
+        static void RockPileBody(RuinMesh mesh, Vector3 foot, float height, System.Random random, Vector3 view)
         {
             float width = 6f + (float)random.NextDouble() * 3f;
             float y = foot.y - 3f;
@@ -1398,7 +1430,10 @@ namespace Icaro.EditorTools
 
         // O anel colossal em pé sobre o canal: semiafundado, de blocos chanfrados com canaleta e aros grossos, com o
         // alto partido (o trecho entre 38° e 58° caiu) e um anel interno mais fino, quebrado antes
-        static void BuildBrokenRing(RuinMesh ring)
+        static void BuildBrokenRing(RuinMesh ring) =>
+            AutoPiece("Anel_Colossal", k_RingCenter, () => BuildBrokenRingBody(ring));
+
+        static void BuildBrokenRingBody(RuinMesh ring)
         {
             var random = new System.Random(808);
             BlockMesh.Tile = k_Cell * 2f;
@@ -1425,7 +1460,10 @@ namespace Icaro.EditorTools
         // Mirante de runas (ponto alto): pirâmide de três degraus largos de pedra, 1,5 m cada (topo a 4,5 m do chão;
         // sobe-se pulando de degrau em degrau), com base, cornija em cada degrau e, no topo, um arco quebrado do anel
         // como monumento e cobertura. 'yaw' gira a pirâmide.
-        static void RuneLookout(RuinMesh mesh, Vector2 centerCell, float yaw, float ground, System.Random random)
+        static void RuneLookout(RuinMesh mesh, Vector2 centerCell, float yaw, float ground, System.Random random) =>
+            AutoPiece("Mirante_Runas", CellToWorld(centerCell, ground), () => RuneLookoutBody(mesh, centerCell, yaw, ground, random));
+
+        static void RuneLookoutBody(RuinMesh mesh, Vector2 centerCell, float yaw, float ground, System.Random random)
         {
             Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
             Vector3 origin = CellToWorld(centerCell, ground);
@@ -1500,7 +1538,10 @@ namespace Icaro.EditorTools
 
         // Tipos de ligação entre duas ilhas: 0 ponte, 1 ponte quebrada (com o vão), 2 pedras, 3 coluna tombada,
         // 4 anel caído deitado (passarela em curva), 5 cais comprido, 6 torre tombada, 7 calçada de blocos
-        static void Link(RuinMesh mesh, int kind, float gap, Vector3 a, Vector3 b, int seed, System.Random random)
+        static void Link(RuinMesh mesh, int kind, float gap, Vector3 a, Vector3 b, int seed, System.Random random) =>
+            AutoPiece("Travessia", (a + b) * 0.5f, () => LinkBody(mesh, kind, gap, a, b, seed, random));
+
+        static void LinkBody(RuinMesh mesh, int kind, float gap, Vector3 a, Vector3 b, int seed, System.Random random)
         {
             switch (kind)
             {
@@ -1534,7 +1575,10 @@ namespace Icaro.EditorTools
         }
 
         // Anel caído deitado como ponte: um arco de passarela larga em curva de 'a' até 'b', apoiado em pilares
-        static void RingBridge(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
+        static void RingBridge(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random) =>
+            AutoPiece("Ponte_Anel", (a + b) * 0.5f, () => RingBridgeBody(mesh, a, b, random));
+
+        static void RingBridgeBody(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
         {
             s_Crossings.Add((a, b));
             Vector3 flat = b - a;
@@ -1567,7 +1611,10 @@ namespace Icaro.EditorTools
         }
 
         // Cais comprido: tabuleiro de lajes baixo sobre estacas de pedra, com meio-fio e frades de amarração
-        static void Pier(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
+        static void Pier(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random) =>
+            AutoPiece("Cais", (a + b) * 0.5f, () => PierBody(mesh, a, b, random));
+
+        static void PierBody(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
         {
             s_Crossings.Add((a, b));
             Vector3 flat = b - a;
@@ -1601,7 +1648,10 @@ namespace Icaro.EditorTools
 
         // Torre tombada como ponte: fuste largo de 8 lados deitado com uma face plana em cima, cornijas, janelas escuras e
         // o topo partido em dentes na ponta
-        static void FallenTower(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
+        static void FallenTower(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random) =>
+            AutoPiece("Torre_Tombada", (a + b) * 0.5f, () => FallenTowerBody(mesh, a, b, random));
+
+        static void FallenTowerBody(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
         {
             s_Crossings.Add((a, b));
             Vector3 flat = new Vector3(b.x - a.x, 0f, b.z - a.z).normalized;
@@ -1633,7 +1683,10 @@ namespace Icaro.EditorTools
 
         // Calçada de blocos: uma estrada de blocos de pedra rente à água, com juntas abertas e um ou outro bloco
         // faltando (os vãos não passam de 2 m)
-        static void Causeway(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
+        static void Causeway(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random) =>
+            AutoPiece("Calcada", (a + b) * 0.5f, () => CausewayBody(mesh, a, b, random));
+
+        static void CausewayBody(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
         {
             s_Crossings.Add((a, b));
             Vector3 flat = new Vector3(b.x - a.x, 0f, b.z - a.z);
@@ -1889,6 +1942,10 @@ namespace Icaro.EditorTools
         // Escada radial de um anel mais alto (borda de dentro, 'fromRadius', no topo 'fromTop') para baixo até
         // 'toRadius' no topo 'toTop': degraus maciços do fundo do mar, com muretas dos dois lados
         static void RadialStairs(RuinMesh mesh, float angle, float fromRadius, float fromTop, float toRadius,
+            float toTop, float width) =>
+            AutoPiece("Escada_Radial", OnCemetery(angle, fromRadius, fromTop), () => RadialStairsBody(mesh, angle, fromRadius, fromTop, toRadius, toTop, width));
+
+        static void RadialStairsBody(RuinMesh mesh, float angle, float fromRadius, float fromTop, float toRadius,
             float toTop, float width)
         {
             Vector3 start = OnCemetery(angle, fromRadius, fromTop);
@@ -1942,7 +1999,10 @@ namespace Icaro.EditorTools
         }
 
         // Pedras e colunas partidas para pular entre dois pontos de terra (vãos de 1,5 a 2,5 m)
-        static void Stones(RuinMesh mesh, Vector3 s0, Vector3 s1, System.Random random)
+        static void Stones(RuinMesh mesh, Vector3 s0, Vector3 s1, System.Random random) =>
+            AutoPiece("Pedras_Pulo", (s0 + s1) * 0.5f, () => StonesBody(mesh, s0, s1, random));
+
+        static void StonesBody(RuinMesh mesh, Vector3 s0, Vector3 s1, System.Random random)
         {
             s_Crossings.Add((s0, s1));
             float gap = Vector3.Distance(new Vector3(s0.x, 0f, s0.z), new Vector3(s1.x, 0f, s1.z));
@@ -2289,10 +2349,13 @@ namespace Icaro.EditorTools
                 {
                     Vector3 middle = CellToWorld(center, s_Height[Mathf.FloorToInt(center.x), Mathf.FloorToInt(center.y)]);
                     BlockMesh.Tile = k_Cell * 1.2f;
-                    if (random.NextDouble() < 0.5)
-                        ArquipelagoRuinKit.Tower(ruins, middle, R(0f, 360f), R(0.35f, 0.5f), random);
-                    else
-                        ArquipelagoRuinKit.Arch(ruins, middle, R(0f, 360f), R(0.22f, 0.32f), random);
+                    Piece("Ruina_Ilha", middle, () =>
+                    {
+                        if (random.NextDouble() < 0.5)
+                            ArquipelagoRuinKit.Tower(ruins, middle, R(0f, 360f), R(0.35f, 0.5f), random);
+                        else
+                            ArquipelagoRuinKit.Arch(ruins, middle, R(0f, 360f), R(0.22f, 0.32f), random);
+                    });
                     BlockMesh.Tile = k_Cell;
                 }
                 for (int k = 0; k < pieces; k++)
@@ -2302,6 +2365,8 @@ namespace Icaro.EditorTools
                     if (!InGrid(x, z) || s_Island[x, z] != k_FarIslands + 1)
                         continue;
                     Vector3 spot = CellToWorld(cell, s_Height[x, z]);
+                    Piece("Ruina_Ilha", spot, () =>
+                    {
                     switch (random.Next(3))
                     {
                         case 0:
@@ -2315,6 +2380,7 @@ namespace Icaro.EditorTools
                             ArquipelagoRuinKit.IrregularRock(rocks, spot + Vector3.up * 0.4f, R(1.5f, 3.5f), random);
                             break;
                     }
+                    });
                 }
             }
         }
@@ -2343,6 +2409,8 @@ namespace Icaro.EditorTools
                 float yawDeg = R(0f, 360f);
                 Quaternion yaw = Quaternion.Euler(0f, yawDeg, 0f);
                 double roll = random.NextDouble();
+                Piece("Ruina_Mar", p, () =>
+                {
                 if (roll < 0.3)
                     ArquipelagoRuinKit.Column(mesh, p + Vector3.down * R(0.5f, 2f), R(2.5f, 7f), R(0.7f, 1.2f), random,
                         true);
@@ -2365,6 +2433,7 @@ namespace Icaro.EditorTools
                         Vector3.Cross(Vector3.up, normal), radius, R(1.4f, 2.2f), R(1.6f, 2.4f), from,
                         from + R(70f, 150f), random, true, true, 0f);
                 }
+                });
 
                 s_SeaRuinSpots.Add(p);
             }
@@ -2396,14 +2465,18 @@ namespace Icaro.EditorTools
                 float scale = R(0.45f, 0.7f);
                 float yaw = R(0f, 360f);
                 BlockMesh.Tile = k_Cell * Mathf.Max(1f, scale * 1.6f);
-                switch (kinds[next])
+                int kind = kinds[next];
+                Piece("Gigante", p, () =>
                 {
-                    case 0: BrokenRing(mesh, p, yaw, scale, random); break;
-                    case 1: ArquipelagoRuinKit.Tower(mesh, p, yaw, scale, random); break;
-                    case 2: ArquipelagoRuinKit.Arch(mesh, p, yaw, scale, random); break;
-                    case 3: SunkenStairs(mesh, p, yaw, scale); break;
-                    default: BuildPalace(mesh, p, yaw, scale, random); break;
-                }
+                    switch (kind)
+                    {
+                        case 0: BrokenRing(mesh, p, yaw, scale, random); break;
+                        case 1: ArquipelagoRuinKit.Tower(mesh, p, yaw, scale, random); break;
+                        case 2: ArquipelagoRuinKit.Arch(mesh, p, yaw, scale, random); break;
+                        case 3: SunkenStairs(mesh, p, yaw, scale); break;
+                        default: BuildPalace(mesh, p, yaw, scale, random); break;
+                    }
+                });
 
                 BlockMesh.Tile = k_Cell;
                 s_NearGiantSpots.Add(p);
@@ -2558,7 +2631,10 @@ namespace Icaro.EditorTools
         // Braseiro grande da ponte (~6 m): base em dois degraus, coluna octogonal com colares e um anel encaixado no
         // meio, quatro mãos-francesas segurando a bacia em degraus com aro de anel, cinza no fundo e a chama em sprite
         // azul-esverdeada (SpriteFlame) com luz da mesma cor que tremula
-        static void BridgeBrazier(RuinMesh mesh, Transform parent, Vector3 foot, int index, System.Random random)
+        static void BridgeBrazier(RuinMesh mesh, Transform parent, Vector3 foot, int index, System.Random random) =>
+            AutoPiece("Braseiro_Ponte", foot, () => BridgeBrazierBody(mesh, parent, foot, index, random));
+
+        static void BridgeBrazierBody(RuinMesh mesh, Transform parent, Vector3 foot, int index, System.Random random)
         {
             Vector3 up = Vector3.up;
             BlockMesh.ChamferBox(mesh.Pick(), foot + up * 0.4f, new Vector3(4.2f, 0.8f, 4.2f), Quaternion.identity, 0.15f);
@@ -2604,7 +2680,10 @@ namespace Icaro.EditorTools
         }
 
         // Obelisco de três trechos que afinam, com dois anéis de pedra encaixados em volta e o piramídio no topo
-        static void Obelisk(RuinMesh mesh, Vector3 foot, System.Random random)
+        static void Obelisk(RuinMesh mesh, Vector3 foot, System.Random random) =>
+            AutoPiece("Obelisco", foot, () => ObeliskBody(mesh, foot, random));
+
+        static void ObeliskBody(RuinMesh mesh, Vector3 foot, System.Random random)
         {
             BlockMesh.ChamferBox(mesh.Pick(), foot + Vector3.up * 0.6f, new Vector3(4f, 1.2f, 4f), Quaternion.identity, 0.15f);
             float y = 1.2f;
@@ -2975,7 +3054,10 @@ namespace Icaro.EditorTools
         // Escada que desce da beira reta de um terraço ('edge' = última célula alta, PrepareTerraceStairs) até o nível
         // de baixo: degraus de 0,27 m com o bocel chanfrado, muretas inclinadas dos dois lados e a rampa invisível rente
         // aos degraus
-        static void TerraceStairs(RuinMesh mesh, Vector2Int edge, Vector2Int dir, float low, float high, float width)
+        static void TerraceStairs(RuinMesh mesh, Vector2Int edge, Vector2Int dir, float low, float high, float width) =>
+            AutoPiece("Escada_Terraco", GridSceneKit.CellCenter(edge.x, edge.y) + Vector3.up * high, () => TerraceStairsBody(mesh, edge, dir, low, high, width));
+
+        static void TerraceStairsBody(RuinMesh mesh, Vector2Int edge, Vector2Int dir, float low, float high, float width)
         {
             int steps = Mathf.Max(2, Mathf.RoundToInt((high - low) / k_StairRise));
             float rise = (high - low) / steps, depth = k_StairDepth;
@@ -3021,7 +3103,7 @@ namespace Icaro.EditorTools
             RuinMesh.AddNoMoss(top, bottom, width);
             s_StairZones.Add((top, bottom, width));
             var ramp = new GameObject("Rampa_Escada");
-            ramp.transform.SetParent(s_StairRamps, false);
+            ramp.transform.SetParent(PieceParent(s_StairRamps), false);
             ramp.transform.SetPositionAndRotation((top + bottom) * 0.5f - normal * (thickness * 0.5f),
                 Quaternion.LookRotation(along, normal));
             ramp.AddComponent<BoxCollider>().size = new Vector3(width, thickness, along.magnitude + extra);
@@ -3032,7 +3114,10 @@ namespace Icaro.EditorTools
         // Farol no topo: base, fuste de pedra em três trechos que afinam (com frestas escuras), escada em
         // espiral por fora até a varanda (a 14 m, com parapeito, mísulas e uma abertura onde a escada chega), a
         // lanterna (pilares e telhado em degraus) e o feixe que gira (LighthouseBeam, com dois spots)
-        static void BuildLighthouse(RuinMesh mesh, Transform parent)
+        static void BuildLighthouse(RuinMesh mesh, Transform parent) =>
+            AutoPiece("Farol", CellToWorld(k_Islands[k_FarolIsland].Terraces[1].Center, k_Islands[k_FarolIsland].Terraces[1].Height), () => BuildLighthouseBody(mesh, parent));
+
+        static void BuildLighthouseBody(RuinMesh mesh, Transform parent)
         {
             Island farol = k_Islands[k_FarolIsland];
             Terrace top = farol.Terraces[1];
@@ -3302,6 +3387,8 @@ namespace Icaro.EditorTools
                     continue;
 
                 Quaternion yaw = Quaternion.Euler(0f, random.Next(0, 4) * 90f + (float)random.NextDouble() * 20f - 10f, 0f);
+                Piece("Cobertura", position, () =>
+                {
                 switch (random.Next(4))
                 {
                     case 0:
@@ -3326,6 +3413,7 @@ namespace Icaro.EditorTools
                         ArquipelagoRuinKit.FallenDrums(mesh, position, yaw, 1f, random);
                         break;
                 }
+                });
 
                 placed.Add(position);
             }

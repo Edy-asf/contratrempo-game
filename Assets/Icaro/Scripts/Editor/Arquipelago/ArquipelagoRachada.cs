@@ -236,7 +236,10 @@ namespace Icaro.EditorTools
 
         // Ponte de rocha natural entre 'a' e 'b' (pontos no chão das duas beiras): tabuleiro de rocha que afina no
         // meio e engrossa nas pontas, com o topo liso (andável) e o fundo irregular, e pingos de rocha embaixo
-        static void RockBridge(RuinMesh rocks, Vector3 a, Vector3 b, System.Random random)
+        static void RockBridge(RuinMesh rocks, Vector3 a, Vector3 b, System.Random random) =>
+            AutoPiece("Ponte_Rocha", (a + b) * 0.5f, () => RockBridgeBody(rocks, a, b, random));
+
+        static void RockBridgeBody(RuinMesh rocks, Vector3 a, Vector3 b, System.Random random)
         {
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
             Vector3 span = b - a;

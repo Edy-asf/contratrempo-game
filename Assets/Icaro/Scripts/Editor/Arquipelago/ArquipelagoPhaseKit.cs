@@ -56,6 +56,14 @@ namespace Icaro.EditorTools
         static Vector3 Stairs(RuinMesh mesh, Vector3 top, Vector3 down, float low, float high, float width,
             bool walls = true, float bottom = float.NaN)
         {
+            Vector3 result = default;
+            AutoPiece("Escada", top, () => result = StairsBody(mesh, top, down, low, high, width, walls, bottom));
+            return result;
+        }
+
+        static Vector3 StairsBody(RuinMesh mesh, Vector3 top, Vector3 down, float low, float high, float width,
+            bool walls = true, float bottom = float.NaN)
+        {
             down.y = 0f;
             down.Normalize();
             int steps = Mathf.Max(2, Mathf.RoundToInt((high - low) / k_StairRise));
@@ -94,7 +102,10 @@ namespace Icaro.EditorTools
 
         // Guarda-corpo de balaústres entre dois pontos (no chão onde ele fica): meio-fio, balaústres a cada ~0,75 m e
         // corrimão; 'broken' (0 a 1) é a chance de faltar um trecho de 3 m
-        static void Railing(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random, float broken = 0.15f)
+        static void Railing(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random, float broken = 0.15f) =>
+            AutoPiece("Balaustrada", (a + b) * 0.5f, () => RailingBody(mesh, a, b, random, broken));
+
+        static void RailingBody(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random, float broken = 0.15f)
         {
             Vector3 flat = b - a;
             float length = flat.magnitude;

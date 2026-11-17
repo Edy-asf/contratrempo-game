@@ -129,7 +129,10 @@ namespace Icaro.EditorTools
 
         // Guardião encapuzado afundado até o peito: tronco e capa saindo da água, capuz com o rosto na sombra e as
         // mãos segurando uma ampulheta na linha d'água, virado para 'facing'
-        static void SunkenGuardian(RuinMesh mesh, Vector3 water, Vector3 facing, float scale, System.Random random)
+        static void SunkenGuardian(RuinMesh mesh, Vector3 water, Vector3 facing, float scale, System.Random random) =>
+            AutoPiece("Guardiao_Afundado", water, () => SunkenGuardianBody(mesh, water, facing, scale, random));
+
+        static void SunkenGuardianBody(RuinMesh mesh, Vector3 water, Vector3 facing, float scale, System.Random random)
         {
             facing.y = 0f;
             Quaternion yaw = Quaternion.LookRotation(facing.normalized, Vector3.up);
@@ -171,7 +174,10 @@ namespace Icaro.EditorTools
         // plano de um sobrado (parapeito partido, chaminé, alçapão escuro e as janelas do último andar rente à
         // água); entre eles, águas de telhado de lajes de casas tortas, inclinadas de leve, com a cumeeira. Vãos de no
         // máximo ~2 m entre as peças.
-        static void DrownedRoofs(RuinMesh mesh, RuinMesh rocks, Vector3 a, Vector3 b, System.Random random)
+        static void DrownedRoofs(RuinMesh mesh, RuinMesh rocks, Vector3 a, Vector3 b, System.Random random) =>
+            AutoPiece("Telhados_Afogados", (a + b) * 0.5f, () => DrownedRoofsBody(mesh, rocks, a, b, random));
+
+        static void DrownedRoofsBody(RuinMesh mesh, RuinMesh rocks, Vector3 a, Vector3 b, System.Random random)
         {
             s_Crossings.Add((a, b));
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
@@ -343,7 +349,10 @@ namespace Icaro.EditorTools
 
         // Casco de pedra: o convés plano no topo ('deck'), o casco afinando para a quilha, a proa em ponta, a borda
         // de pedra e um toco de mastro; 'length' ao longo de 'rotation'
-        static void StoneBoat(RuinMesh mesh, Vector3 deck, Quaternion rotation, float length, System.Random random)
+        static void StoneBoat(RuinMesh mesh, Vector3 deck, Quaternion rotation, float length, System.Random random) =>
+            AutoPiece("Barco_Pedra", deck, () => StoneBoatBody(mesh, deck, rotation, length, random));
+
+        static void StoneBoatBody(RuinMesh mesh, Vector3 deck, Quaternion rotation, float length, System.Random random)
         {
             Vector3 forward = rotation * Vector3.forward, up = rotation * Vector3.up, right = rotation * Vector3.right;
             const float beam = 3.4f;
@@ -386,7 +395,10 @@ namespace Icaro.EditorTools
         }
 
         // Pedaços do tabuleiro da ponte partida caídos no mar, perto do vão
-        static void FallenSpans(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
+        static void FallenSpans(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random) =>
+            AutoPiece("Ponte_Partida", (a + b) * 0.5f, () => FallenSpansBody(mesh, a, b, random));
+
+        static void FallenSpansBody(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
         {
             Vector3 mid = (a + b) * 0.5f;
             Vector3 dir = Vector3.ProjectOnPlane(b - a, Vector3.up).normalized, side = Vector3.Cross(Vector3.up, dir);
@@ -403,7 +415,10 @@ namespace Icaro.EditorTools
 
         // Rua submersa: uma calçada de lajes rente à água (desce até ~0,4 m no meio), com meio-fio, entre fachadas de
         // casas afundadas dos dois lados (muros com janelas e portas escuras, os topos partidos, umas tortas)
-        static void SunkenStreet(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
+        static void SunkenStreet(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random) =>
+            AutoPiece("Rua_Submersa", (a + b) * 0.5f, () => SunkenStreetBody(mesh, a, b, random));
+
+        static void SunkenStreetBody(RuinMesh mesh, Vector3 a, Vector3 b, System.Random random)
         {
             s_Crossings.Add((a, b));
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);

@@ -191,7 +191,10 @@ namespace Icaro.EditorTools
 
         // Casinha do faroleiro: corpo de pedra de 6 x 5 m, telhado de duas águas, porta e janelas escuras, uma
         // chaminé e um banco de pedra na frente
-        static void KeeperHouse(RuinMesh mesh, Vector3 foot, Quaternion rot, System.Random random)
+        static void KeeperHouse(RuinMesh mesh, Vector3 foot, Quaternion rot, System.Random random) =>
+            AutoPiece("Casa_Faroleiro", foot, () => KeeperHouseBody(mesh, foot, rot, random));
+
+        static void KeeperHouseBody(RuinMesh mesh, Vector3 foot, Quaternion rot, System.Random random)
         {
             const float w = 6f, d = 5f, h = 3f;
             BlockMesh.ChamferBox(mesh.Pick(), foot + Vector3.up * (h * 0.5f - 0.3f), new Vector3(w, h + 0.6f, d), rot, 0.1f);

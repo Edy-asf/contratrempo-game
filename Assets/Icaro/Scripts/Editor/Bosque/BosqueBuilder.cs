@@ -97,6 +97,10 @@ namespace Icaro.EditorTools
             public Vector2Int Entrance, Exit;
             public RectInt Bounds;
             public readonly List<Vector3> Perches = new List<Vector3>();
+            // Peça de cada poleiro (null se fazia parte de outra peça) e o topo nas coordenadas dela: o ponto alto
+            // acompanha o poleiro movido à mão e some com o poleiro apagado
+            public readonly List<(bool piece, Transform root, Vector3 local)> PerchPieces =
+                new List<(bool, Transform, Vector3)>();
             public readonly List<Vector3> Reserved = new List<Vector3>();   // onde não pôr árvores nem cobertura
         }
 
@@ -364,8 +368,8 @@ namespace Icaro.EditorTools
             for (int i = 0; i < 4; i++)
             {
                 float x = a.Center.x + 2f + i * 2.2f;
-                ArquipelagoRuinKit.IrregularRock(s_Rocks, new Vector3(x * k_Cell + R(-0.5f, 0.5f),
-                    a.Base + k_RiverBed + 0.3f, CreekZ(a, x) * k_Cell + R(-1f, 1f)), R(1.2f, 1.8f), s_Random);
+                LooseRock(new Vector3(x * k_Cell + R(-0.5f, 0.5f),
+                    a.Base + k_RiverBed + 0.3f, CreekZ(a, x) * k_Cell + R(-1f, 1f)), R(1.2f, 1.8f));
             }
 
             RockPile(Spot(a, -3f, -6f, 0f), R(2.4f, 3.2f), R(2.5f, 3.5f), V3(0, 0, 1));
@@ -419,8 +423,8 @@ namespace Icaro.EditorTools
             RockCluster(Spot(a, -10f, 3f, k_Plateau), 2.5f, 3);
             BrokenColumn(Spot(a, 10f, 2f, k_Plateau), 3.5f);
             RuinWall(Spot(a, -13f, -4f, k_Plateau), 90f, 5f, 2.2f);
-            ArquipelagoRuinKit.IrregularRock(s_Rocks, Spot(a, 0.5f, 0f, 0.6f), 2.2f, s_Random);
-            ArquipelagoRuinKit.IrregularRock(s_Rocks, Spot(a, -0.5f, 7f, 0.5f), 1.8f, s_Random);
+            LooseRock(Spot(a, 0.5f, 0f, 0.6f), 2.2f);
+            LooseRock(Spot(a, -0.5f, 7f, 0.5f), 1.8f);
             Perch(a, Spot(a, -14f, 0f, k_Plateau), 0f);
             Perch(a, Spot(a, 14f, 3f, k_Plateau), 0f);
             Perch(a, Spot(a, 6f, -10f, 0f), 0f);
@@ -461,8 +465,8 @@ namespace Icaro.EditorTools
             // Ruína afundando no lago, pedras nas ilhotas e nas margens
             BrokenColumn(Spot(a, -3f, -1f, k_RiverBed), 3.5f);
             BrokenColumn(Spot(a, 5f, -4f, k_RiverBed), 2.5f);
-            ArquipelagoRuinKit.IrregularRock(s_Rocks, Spot(a, -6f, 0f, 0.4f), 1.6f, s_Random);
-            ArquipelagoRuinKit.IrregularRock(s_Rocks, Spot(a, 7f, -4f, 0.4f), 1.4f, s_Random);
+            LooseRock(Spot(a, -6f, 0f, 0.4f), 1.6f);
+            LooseRock(Spot(a, 7f, -4f, 0.4f), 1.4f);
             RockPile(Spot(a, 12f, -4f, 0f), R(2.4f, 3f), R(2.6f, 3.4f), V3(-1, 0, 0));
             RockPile(Spot(a, -12f, -6f, 0f), R(2.2f, 3f), R(2.4f, 3.2f), V3(1, 0, 0));
             RockCluster(Spot(a, 6f, 8f, 0f), 2.5f, 3);
@@ -557,7 +561,7 @@ namespace Icaro.EditorTools
             {
                 bool broken = s_Random.NextDouble() < 0.5;
                 Vector3 columnFoot = CellToWorld(new Vector2(x + 0.5f, z + 0.5f), a.Base + k_Podium);
-                ArquipelagoRuinKit.Column(s_Ruins, columnFoot, broken ? R(2f, 4f) : 6.5f, 0.75f, s_Random, broken);
+                ColumnPiece(columnFoot, broken ? R(2f, 4f) : 6.5f, 0.75f, broken);
                 columns.Add(new TempleColumn
                 {
                     Foot = columnFoot, Broken = broken, Side = x == k_TempleX0 + 2 ? 0 : 1, Row = (z - k_TempleZ0 - 2) / 3,
@@ -565,17 +569,19 @@ namespace Icaro.EditorTools
             }
 
             foreach (float side in new[] { -1f, 1f })
-                ArquipelagoRuinKit.Column(s_Ruins, new Vector3(cx + side * 6f, a.Base, south - 2.5f), 7f, 0.85f, s_Random,
-                    false);
+                ColumnPiece(new Vector3(cx + side * 6f, a.Base, south - 2.5f), 7f, 0.85f, false);
 
             // Altar no meio, com a laje de cima partida
             Vector3 altar = new Vector3(cx, a.Base + k_Podium, (south + north) * 0.5f);
-            BlockMesh.ChamferBox(s_Ruins.Pick(), altar + Vector3.up * 0.6f, new Vector3(4f, 1.2f, 2.6f),
-                Quaternion.identity, 0.12f);
-            BlockMesh.ChamferBox(s_Ruins.Pick(), altar + new Vector3(0.4f, 1.45f, 0.1f), new Vector3(3.2f, 0.5f, 2f),
-                Quaternion.Euler(0f, 8f, 4f), 0.08f);
-            BlockMesh.ChamferBox(s_Ruins.Pick(), altar + new Vector3(2.8f, 0.3f, 1.2f), new Vector3(1.4f, 0.5f, 1.1f),
-                Quaternion.Euler(14f, 30f, 6f), 0.08f);
+            Piece("Altar", altar, () =>
+            {
+                BlockMesh.ChamferBox(s_Ruins.Pick(), altar + Vector3.up * 0.6f, new Vector3(4f, 1.2f, 2.6f),
+                    Quaternion.identity, 0.12f);
+                BlockMesh.ChamferBox(s_Ruins.Pick(), altar + new Vector3(0.4f, 1.45f, 0.1f), new Vector3(3.2f, 0.5f, 2f),
+                    Quaternion.Euler(0f, 8f, 4f), 0.08f);
+                BlockMesh.ChamferBox(s_Ruins.Pick(), altar + new Vector3(2.8f, 0.3f, 1.2f), new Vector3(1.4f, 0.5f, 1.1f),
+                    Quaternion.Euler(14f, 30f, 6f), 0.08f);
+            });
             a.Reserved.Add(altar);
 
             // Muros partidos nos cantos do pódio e no pátio
@@ -626,33 +632,37 @@ namespace Icaro.EditorTools
             // Arco colossal inteiro sobre a passagem: dois pilares na muralha e o arco de blocos por cima
             var gate = CellToWorld(a.Center + new Vector2(0.5f, 0.5f), a.Base + k_Ridge);
             const float span = 15f, pillar = 4f, height = 15f;
-            foreach (float side in new[] { -1f, 1f })
+            Piece("Arco_Portal", gate, () =>
             {
-                Vector3 foot = gate + Vector3.right * side * (span * 0.5f + pillar * 0.5f) + Vector3.down * 0.6f;
-                ArquipelagoRuinKit.Pillar(s_Ruins.Pick(), foot + Vector3.up * (height * 0.5f),
-                    new Vector2(pillar, pillar * 1.2f), height, Quaternion.identity, pillar * 0.08f);
-                ArquipelagoRuinKit.Pillar(s_Ruins.Pick(), foot + Vector3.up * 1.6f,
-                    new Vector2(pillar * 1.3f, pillar * 1.5f), 1.4f, Quaternion.identity, pillar * 0.1f);
-                ArquipelagoRuinKit.Pillar(s_Ruins.Pick(), foot + Vector3.up * (height - 0.6f),
-                    new Vector2(pillar * 1.3f, pillar * 1.5f), 1.2f, Quaternion.identity, pillar * 0.1f);
-                ArquipelagoRuinKit.VinesOnBlock(foot + Vector3.up * (height * 0.5f), new Vector2(pillar, pillar * 1.2f),
-                    height, Quaternion.identity, Vector3.back, s_Random, 0.8f);
-                a.Reserved.Add(new Vector3(foot.x, gate.y, foot.z));
-            }
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    Vector3 foot = gate + Vector3.right * side * (span * 0.5f + pillar * 0.5f) + Vector3.down * 0.6f;
+                    ArquipelagoRuinKit.Pillar(s_Ruins.Pick(), foot + Vector3.up * (height * 0.5f),
+                        new Vector2(pillar, pillar * 1.2f), height, Quaternion.identity, pillar * 0.08f);
+                    ArquipelagoRuinKit.Pillar(s_Ruins.Pick(), foot + Vector3.up * 1.6f,
+                        new Vector2(pillar * 1.3f, pillar * 1.5f), 1.4f, Quaternion.identity, pillar * 0.1f);
+                    ArquipelagoRuinKit.Pillar(s_Ruins.Pick(), foot + Vector3.up * (height - 0.6f),
+                        new Vector2(pillar * 1.3f, pillar * 1.5f), 1.2f, Quaternion.identity, pillar * 0.1f);
+                    ArquipelagoRuinKit.VinesOnBlock(foot + Vector3.up * (height * 0.5f), new Vector2(pillar, pillar * 1.2f),
+                        height, Quaternion.identity, Vector3.back, s_Random, 0.8f);
+                    a.Reserved.Add(new Vector3(foot.x, gate.y, foot.z));
+                }
 
-            ArquipelagoRuinKit.RichRing(s_Ruins, gate + Vector3.up * (height - 0.6f), Vector3.forward, Vector3.right,
-                span * 0.5f + pillar * 0.5f, pillar, pillar * 1.2f, 0f, 180f, s_Random, false, false, 0f, 4);
+                ArquipelagoRuinKit.RichRing(s_Ruins, gate + Vector3.up * (height - 0.6f), Vector3.forward, Vector3.right,
+                    span * 0.5f + pillar * 0.5f, pillar, pillar * 1.2f, 0f, 180f, s_Random, false, false, 0f, 4);
+            });
 
             // Lajes reais da avenida, de tamanhos variados e algumas faltando (sorteio próprio)
             System.Random savedRandom = s_Random;
             s_Random = new System.Random(5241);
             float avenueX = (a.Center.x + 0.5f) * k_Cell, avenueSouth = (a.Center.y - 4f) * k_Cell;
-            Pave(avenueX - 3.5f * k_Cell, avenueX + 3.5f * k_Cell, avenueSouth, a.Bounds.yMax * k_Cell, 0f, 0.12f, c =>
-            {
-                int x = Mathf.FloorToInt(c.x / k_Cell), z = Mathf.FloorToInt(c.z / k_Cell);
-                return InMap(x, z) && s_Owner[x, z] == a.Index + 1 && s_Kind[x, z] == Kind.Path &&
-                       Mathf.Abs(GroundAt(x, z) - a.Base) < 0.05f;
-            }, true);
+            Piece("Avenida_Lajes", new Vector3(avenueX, a.Base, avenueSouth), () =>
+                Pave(avenueX - 3.5f * k_Cell, avenueX + 3.5f * k_Cell, avenueSouth, a.Bounds.yMax * k_Cell, 0f, 0.12f, c =>
+                {
+                    int x = Mathf.FloorToInt(c.x / k_Cell), z = Mathf.FloorToInt(c.z / k_Cell);
+                    return InMap(x, z) && s_Owner[x, z] == a.Index + 1 && s_Kind[x, z] == Kind.Path &&
+                           Mathf.Abs(GroundAt(x, z) - a.Base) < 0.05f;
+                }, true));
             s_Random = savedRandom;
 
             // Muros partidos em cima da muralha e colunas partidas ladeando a avenida até a saída
@@ -661,8 +671,7 @@ namespace Icaro.EditorTools
             RuinWall(Spot(a, -14f, 1f, k_Ridge), 90f, 4f, 1.8f);
             for (float dz = 6f; dz < 13f; dz += 3f)
             foreach (float side in new[] { -1f, 1f })
-                ArquipelagoRuinKit.Column(s_Ruins, Spot(a, side * 4.6f + 0.5f, dz, 0f),
-                    s_Random.NextDouble() < 0.5 ? R(2f, 4f) : 6f, 0.7f, s_Random, true);
+                ColumnPiece(Spot(a, side * 4.6f + 0.5f, dz, 0f), s_Random.NextDouble() < 0.5 ? R(2f, 4f) : 6f, 0.7f, true);
 
             RockPile(Spot(a, -9f, -8f, 0f), R(2.4f, 3f), R(2.6f, 3.4f), V3(1, 0, 0));
             RockPile(Spot(a, 10f, -9f, 0f), R(2.4f, 3f), R(2.6f, 3.4f), V3(-1, 0, 0));
@@ -807,6 +816,7 @@ namespace Icaro.EditorTools
                 ArquipelagoRuinKit.VineMaterial = s_Stone.Vine;
                 ArquipelagoRuinKit.VineSize = s_Stone.VineSize;
 
+                ClearPieceMeshes();   // peças soltas (BosquePieces): as malhas da geração anterior saem
                 BuildTerrain();
                 BuildRamps();
                 AddWaterMap();
@@ -2449,7 +2459,10 @@ namespace Icaro.EditorTools
 
         // Pilha de rocha irregular: dois ou três blocos tortos que afinam para cima, a partir de 'foot', com musgo em
         // cima e trepadeiras nas faces viradas para 'view'
-        static void RockPile(Vector3 foot, float width, float height, Vector3 view)
+        static void RockPile(Vector3 foot, float width, float height, Vector3 view) =>
+            AutoPiece("Pilha_Rocha", foot, () => RockPileBody(foot, width, height, view));
+
+        static void RockPileBody(Vector3 foot, float width, float height, Vector3 view)
         {
             // Blocos de rocha empilhados que afinam para cima (as rochas de antes: o rochedo lascado de 2026-11-17 foi
             // recusado pelo usuário), com trepadeiras na face de 'view' e uma pedra solta ao pé
@@ -2472,7 +2485,19 @@ namespace Icaro.EditorTools
         }
 
         // Três ou mais pedras irregulares juntas no chão (cobertura baixa)
-        static void RockCluster(Vector3 center, float spread, int count)
+        static void RockCluster(Vector3 center, float spread, int count) =>
+            AutoPiece("Pedras", center, () => RockClusterBody(center, spread, count));
+
+        // Pedra solta (uma peça)
+        static void LooseRock(Vector3 center, float size) =>
+            AutoPiece("Pedra", center, () => ArquipelagoRuinKit.IrregularRock(s_Rocks, center, size, s_Random));
+
+        // Coluna (inteira ou partida) como peça
+        static void ColumnPiece(Vector3 foot, float height, float radius, bool broken) =>
+            AutoPiece(broken ? "Coluna_Partida" : "Coluna", foot,
+                () => ArquipelagoRuinKit.Column(s_Ruins, foot, height, radius, s_Random, broken));
+
+        static void RockClusterBody(Vector3 center, float spread, int count)
         {
             for (int i = 0; i < count; i++)
             {
@@ -2485,7 +2510,11 @@ namespace Icaro.EditorTools
 
         // Laje de pedra atravessando um vão (de 'from' a 'to', com o topo em 'top'; dá para andar em cima), com as pontas
         // apoiadas em pedras irregulares e um pedaço partido por baixo
-        static void StoneSlab(Vector3 from, Vector3 to, float width, float top)
+        static void StoneSlab(Vector3 from, Vector3 to, float width, float top) =>
+            AutoPiece("Laje_Ponte", new Vector3((from.x + to.x) * 0.5f, top, (from.z + to.z) * 0.5f),
+                () => StoneSlabBody(from, to, width, top));
+
+        static void StoneSlabBody(Vector3 from, Vector3 to, float width, float top)
         {
             Vector3 axis = to - from;
             axis.y = 0f;
@@ -2517,7 +2546,10 @@ namespace Icaro.EditorTools
 
         // Escadaria de pedra descendo da beira de um pódio ('top' = meio da beira de cima, 'dir' = para onde desce):
         // degraus de 0,27 m com muretas dos lados e uma rampa invisível rente às quinas (a subida fica lisa)
-        static void StoneStairs(Vector3 top, Vector3 dir, float low, float high, float width)
+        static void StoneStairs(Vector3 top, Vector3 dir, float low, float high, float width) =>
+            AutoPiece("Escada_Pedra", top, () => StoneStairsBody(top, dir, low, high, width));
+
+        static void StoneStairsBody(Vector3 top, Vector3 dir, float low, float high, float width)
         {
             int steps = Mathf.Max(2, Mathf.RoundToInt((high - low) / 0.27f));
             float rise = (high - low) / steps, depth = 0.42f;
@@ -2557,7 +2589,10 @@ namespace Icaro.EditorTools
         }
 
         // Coluna partida da ruína engolida, com trepadeiras e tambores caídos em volta
-        static void BrokenColumn(Vector3 foot, float height)
+        static void BrokenColumn(Vector3 foot, float height) =>
+            AutoPiece("Coluna_Partida", foot, () => BrokenColumnBody(foot, height));
+
+        static void BrokenColumnBody(Vector3 foot, float height)
         {
             ArquipelagoRuinKit.Column(s_Ruins, foot, height, R(0.7f, 0.9f), s_Random, true);
             if (s_Random.NextDouble() < 0.6)
@@ -2567,10 +2602,23 @@ namespace Icaro.EditorTools
 
         // Muro da ruína engolida, com o topo quebrado e trepadeiras
         static void RuinWall(Vector3 foot, float yaw, float length, float height) =>
-            ArquipelagoRuinKit.AshlarWall(s_Ruins, foot, Quaternion.Euler(0f, yaw, 0f), length, height, 1f, s_Random);
+            AutoPiece("Muro", foot, () => ArquipelagoRuinKit.AshlarWall(s_Ruins, foot, Quaternion.Euler(0f, yaw, 0f), length, height, 1f, s_Random));
 
         // Poleiro do Espinhento: rocha alta de topo plano (5,5 m acima do chão da sala) com pedras no pé
         static void Perch(Arena a, Vector3 foot, float arenaFloor)
+        {
+            if (s_PieceDepth > 0)
+            {
+                PerchBody(a, foot, arenaFloor);
+                a.PerchPieces.Add((false, null, Vector3.zero));
+                return;
+            }
+
+            Transform root = Piece("Poleiro", foot, () => PerchBody(a, foot, arenaFloor));
+            a.PerchPieces.Add((true, root, root.InverseTransformPoint(a.Perches[a.Perches.Count - 1])));
+        }
+
+        static void PerchBody(Arena a, Vector3 foot, float arenaFloor)
         {
             float top = a.Base + arenaFloor + 5.5f;
             float height = top - foot.y + 0.6f;
@@ -2979,8 +3027,17 @@ namespace Icaro.EditorTools
             Vector3 center = Spot(a, 0f, 0f, 0f);
             Vector3 entrance = CellCenter(a.Entrance) + Vector3.forward * 6f;
             var points = new List<HighSpawnPoint>();
-            foreach (Vector3 perch in a.Perches)
+            for (int i = 0; i < a.Perches.Count; i++)
             {
+                Vector3 perch = a.Perches[i];
+                if (i < a.PerchPieces.Count && a.PerchPieces[i].piece)
+                {
+                    Transform root = a.PerchPieces[i].root;
+                    if (!root || !root.gameObject.activeInHierarchy)
+                        continue;   // poleiro apagado ou desligado à mão
+                    perch = root.TransformPoint(a.PerchPieces[i].local);
+                }
+
                 var point = new GameObject($"PontoAlto_{points.Count + 1:00}").AddComponent<HighSpawnPoint>();
                 point.transform.SetParent(group, false);
                 point.transform.position = perch;

@@ -113,13 +113,14 @@ namespace Icaro.EditorTools
             s_Random = new System.Random(5221);
             try
             {
-                RetainingRing(a);
-                FloorRing(a, 0.33f, 0.07f, 3);
-                FloorRing(a, 0.63f, 0.07f, 4);
-                FloorRing(a, 0.105f, 0.035f, 0);
-                Sundial(a);
+                Vector3 center = Spot(a, 0f, 0f, 0f);
+                Piece("Aneis_Muro_Arrimo", center, () => RetainingRing(a));
+                Piece("Aneis_Lajes", center, () => FloorRing(a, 0.33f, 0.07f, 3));
+                Piece("Aneis_Lajes", center, () => FloorRing(a, 0.63f, 0.07f, 4));
+                Piece("Aneis_Lajes", center, () => FloorRing(a, 0.105f, 0.035f, 0));
+                Piece("Relogio_Sol", center, () => Sundial(a));
                 Menhirs(a);
-                Lair(a);
+                Piece("Toca", RingPoint(a, 0.95f, k_LairAngle, k_RingStep), () => Lair(a));
             }
             finally
             {
@@ -316,26 +317,32 @@ namespace Icaro.EditorTools
 
                 if (fallen.Contains(i))
                 {
+                    Piece("Menir_Caido", foot, () =>
+                    {
                     float length = R(3.8f, 4.6f);
                     BlockMesh.ChamferBox(s_Rocks.Pick(), foot + Vector3.up * 0.45f, new Vector3(1.5f, 0.9f, length),
                         Quaternion.LookRotation(tangent) * Quaternion.Euler(R(-3f, 3f), R(-8f, 8f), R(-6f, 6f)), 0.2f);
                     ArquipelagoRuinKit.HangVine(foot + Vector3.up * 0.92f - outward * 0.76f, -outward, s_Random, R(0.5f, 0.7f));
+                    });
                     continue;
                 }
 
                 if (trilithons.Contains(i))
                 {
+                    Piece("Trilito", foot, () =>
+                    {
                     float height = R(4.2f, 4.8f);
                     foreach (float s in new[] { -1f, 1f })
                         Menhir(foot + tangent * (s * 1.6f), face, height, 1.25f, 0.95f, false);
                     BlockMesh.ChamferBox(s_Rocks.Pick(), foot + Vector3.up * (height + 0.38f), new Vector3(4.6f, 0.8f, 1.05f),
                         face * Quaternion.Euler(0f, 0f, R(-2f, 2f)), 0.14f);
                     ArquipelagoRuinKit.HangVine(foot + Vector3.up * (height + 0.7f) - outward * 0.55f, -outward, s_Random, R(0.9f, 1.3f));
+                    });
                     continue;
                 }
 
-                Menhir(foot, face * Quaternion.Euler(R(-3f, 3f), R(-6f, 6f), R(-3f, 3f)), R(3.6f, 5.6f), R(1.4f, 1.8f),
-                    R(0.9f, 1.15f), true);
+                Piece("Menir", foot, () => Menhir(foot, face * Quaternion.Euler(R(-3f, 3f), R(-6f, 6f), R(-3f, 3f)),
+                    R(3.6f, 5.6f), R(1.4f, 1.8f), R(0.9f, 1.15f), true));
             }
         }
 

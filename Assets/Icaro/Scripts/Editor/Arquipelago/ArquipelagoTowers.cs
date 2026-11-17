@@ -50,8 +50,10 @@ namespace Icaro.EditorTools
             s_Bronze = null;
             var random = new System.Random(7177);
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
-            var land = new RuinMesh(7178);
-            var sea = new RuinMesh(7179);
+            var land = RegisterPieceMesh(new RuinMesh(7178), "Torres", s_Materials.StoneTones, true, mask: RubbleMoss,
+                maskSmall: true);
+            var sea = RegisterPieceMesh(new RuinMesh(7179), "Torres_Mar", s_Materials.StoneTones, false, mask: RubbleMoss,
+                maskSmall: true);
             var landBronze = new MeshData();
             var seaBronze = new MeshData();
             var placed = new List<(Vector3 p, float r)>();
@@ -178,6 +180,11 @@ namespace Icaro.EditorTools
 
         // Uma torre: a pose (base no ponto, giro, inclinação para um lado) e os blocos do FBX para dentro da malha
         static void PlaceTower(RuinMesh mesh, MeshData bronze, Transform world, string model, Vector3 basePoint,
+            float yaw, float tilt, float tiltDirection, System.Random random) =>
+            AutoPiece("Torre_" + model.Replace("AR_", ""), basePoint, () => PlaceTowerBody(mesh, PieceBronze(bronze), world,
+                model, basePoint, yaw, tilt, tiltDirection, random));
+
+        static void PlaceTowerBody(RuinMesh mesh, MeshData bronze, Transform world, string model, Vector3 basePoint,
             float yaw, float tilt, float tiltDirection, System.Random random)
         {
             Quaternion lean = Quaternion.AngleAxis(tilt,

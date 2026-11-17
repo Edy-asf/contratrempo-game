@@ -216,8 +216,8 @@ namespace Icaro.EditorTools
             s_Random = new System.Random(4127);
             try
             {
-                // Cada construção da área inicial é uma peça solta (ajustes manuais, BosquePieces)
-                ClearPieceMeshes();
+                // Cada construção da área inicial é uma peça solta (ajustes manuais, BosquePieces; as malhas antigas
+                // saem no começo da geração, antes das salas)
                 BuildCrashSite();
                 StairHeights();
                 Piece("Escadaria", new Vector3((k_StairX0 + k_StairX1) * 0.5f, s_StairBottom, k_StairSouth + 2f * k_StairLane),

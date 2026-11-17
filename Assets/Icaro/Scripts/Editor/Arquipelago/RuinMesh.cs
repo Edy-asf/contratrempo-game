@@ -13,24 +13,49 @@ namespace Icaro.EditorTools
     // meio dele (0 = laje, 1 = musgo); as peças pequenas continuam com o musgo de sempre no topo.
     public sealed class RuinMesh
     {
-        public readonly MeshData[] Tones;
+        readonly MeshData[] m_Tones;
         readonly MeshData m_Dark;
         readonly System.Random m_Random;
         readonly bool m_Single;
+        RuinMesh m_Redirect;   // peça solta em montagem: o que vier para cá vai para a malha da peça (ArquipelagoPieces)
 
         public RuinMesh(int seed, int tones = 3, bool single = false)
         {
             m_Single = single;
             m_Random = new System.Random(seed);
-            Tones = new MeshData[single ? 1 : tones];
-            for (int i = 0; i < Tones.Length; i++)
-                Tones[i] = new MeshData();
-            m_Dark = single ? Tones[0] : new MeshData();
+            m_Tones = new MeshData[single ? 1 : tones];
+            for (int i = 0; i < m_Tones.Length; i++)
+                m_Tones[i] = new MeshData();
+            m_Dark = single ? m_Tones[0] : new MeshData();
         }
 
-        public MeshData Pick() => Tones[m_Random.Next(Tones.Length)];
+        public MeshData[] Tones => m_Redirect != null ? m_Redirect.Tones : m_Tones;
 
-        public MeshData Dark => m_Dark;
+        public MeshData Pick() => m_Redirect != null ? m_Redirect.Pick() : m_Tones[m_Random.Next(m_Tones.Length)];
+
+        public MeshData Dark => m_Redirect != null ? m_Redirect.Dark : m_Dark;
+
+        // Malha vazia do mesmo formato (mesmo número de tons)
+        public RuinMesh Fresh(int seed) => new RuinMesh(seed, m_Tones.Length, m_Single);
+
+        // Manda a geometria nova para 'target' (null volta ao normal); devolve o desvio de antes
+        public RuinMesh RedirectTo(RuinMesh target)
+        {
+            RuinMesh before = m_Redirect;
+            m_Redirect = target;
+            return before;
+        }
+
+        public bool IsEmpty
+        {
+            get
+            {
+                foreach (MeshData tone in m_Tones)
+                    if (tone.Count > 0)
+                        return false;
+                return m_Dark.Count == 0;
+            }
+        }
 
         public struct Layers
         {

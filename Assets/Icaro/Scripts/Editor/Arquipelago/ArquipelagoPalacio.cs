@@ -234,6 +234,10 @@ namespace Icaro.EditorTools
         // (+1/-1 em x para as alas oeste/leste; 0 = ala sul, pátio ao norte). 'gapAt' (x local) abre um trecho
         // desabado de 3 m no piso de cima (negativo = sem)
         static void BuildGallery(RuinMesh mesh, Vector2 center, Vector2 size, float courtSide, System.Random random,
+            float gapAt) =>
+            AutoPiece("Galeria", PalacioCenter, () => BuildGalleryBody(mesh, center, size, courtSide, random, gapAt));
+
+        static void BuildGalleryBody(RuinMesh mesh, Vector2 center, Vector2 size, float courtSide, System.Random random,
             float gapAt)
         {
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
@@ -326,7 +330,10 @@ namespace Icaro.EditorTools
 
         // Torre de canto partida: fuste oitavado em três trechos que afinam, o alto em dentes e os blocos caídos no
         // pé; uma fresta escura em cada trecho
-        static void CornerTower(RuinMesh mesh, Vector3 foot, float height, System.Random random)
+        static void CornerTower(RuinMesh mesh, Vector3 foot, float height, System.Random random) =>
+            AutoPiece("Torre_Canto", foot, () => CornerTowerBody(mesh, foot, height, random));
+
+        static void CornerTowerBody(RuinMesh mesh, Vector3 foot, float height, System.Random random)
         {
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
             BlockMesh.Prism(mesh.Pick(), foot - Vector3.up * 0.5f, Vector3.up, 1.3f, 4.6f, 8, 22.5f);

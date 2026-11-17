@@ -553,7 +553,7 @@ namespace Icaro.EditorTools
                     BlockMesh.Box(mesh.Pick(), new Vector3(x + inward * R(0.7f, 2.4f), y + 0.14f, mid + R(-1.5f, 1.5f)),
                         new Vector3(0.3f, 0.3f, 1.1f), Quaternion.Euler(0f, R(0f, 180f), 0f));
                 var barrier = new GameObject("Barreira_Parapeito").AddComponent<BoxCollider>();
-                barrier.transform.SetParent(s_BridgeBarriers, false);
+                barrier.transform.SetParent(PieceParent(s_BridgeBarriers), false);
                 barrier.transform.position = new Vector3(x, y + 0.9f, mid);
                 barrier.size = new Vector3(0.6f, 1.8f, b - a + 0.8f);
             }
@@ -563,7 +563,10 @@ namespace Icaro.EditorTools
 
         // Guardião de manto e capuz (2,45 m x 'scale'), as mãos juntas segurando a ampulheta, o rosto na sombra; um tom
         // só (uma peça, uma textura), pé no ponto dado, frente para 'yaw'
-        static void KairosGuardian(RuinMesh mesh, Vector3 foot, Quaternion yaw, float scale)
+        static void KairosGuardian(RuinMesh mesh, Vector3 foot, Quaternion yaw, float scale) =>
+            AutoPiece("Guardiao", foot, () => KairosGuardianBody(mesh, foot, yaw, scale));
+
+        static void KairosGuardianBody(RuinMesh mesh, Vector3 foot, Quaternion yaw, float scale)
         {
             MeshData stone = mesh.Tones[0], dark = mesh.Dark;
             Vector3 up = Vector3.up * scale, fwd = yaw * Vector3.forward * scale, right = yaw * Vector3.right * scale;

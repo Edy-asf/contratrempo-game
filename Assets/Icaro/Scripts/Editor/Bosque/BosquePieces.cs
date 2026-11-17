@@ -7,14 +7,27 @@ namespace Icaro.EditorTools
     // Construções do Bosque como peças soltas (pedido do usuário em 2026-11-16, como nos Picos): cada uma vira um objeto
     // próprio com a marca dos ajustes manuais (modelo "Construcao_<nome>"), as próprias malhas no filho "Malha" (rocha,
     // ruína, trepadeiras) e o que ela pôs no mapa (colisões, rampas, luzes) junto. Mover, girar, copiar ou apagar a peça
-    // leva tudo junto e sobrevive a gerar de novo. Por enquanto só a área inicial; o resto do Bosque entra quando a planta
-    // nova do mapa estiver pronta.
+    // leva tudo junto e sobrevive a gerar de novo. Desde 2026-11-17 (pedido do usuário) o Bosque inteiro: a área inicial,
+    // os caminhos e, nas salas, cada pilha de rocha, pedra, coluna, muro, laje, escadaria, poleiro, o altar, o arco do
+    // Portal, as partes do Templo Engolido e da Clareira de Anéis (cada menir) e as pilhas dos barrancos.
     // Nada aqui gasta sorteios: o que a construção sorteia continua igual; só as malhas deixam de ir para as malhas juntas
     // do mapa (s_Rocks, s_Ruins, trepadeiras).
     public static partial class BosqueBuilder
     {
         static string PiecePrefix => s_Prefix + "_Peca";
         static readonly Dictionary<string, int> s_PieceNames = new Dictionary<string, int>();
+        static int s_PieceDepth;   // > 0: montando uma peça (o que vem dentro faz parte dela)
+
+        // Peça solta, menos dentro de outra peça (aí só monta, e a peça de fora leva junto). Usado pelas peças de baixo
+        // nível (pilhas de rocha, pedras, colunas, muros, lajes, escadas, poleiros), para cada uma das salas virar uma
+        // peça sem mudar as construções que já as chamam por dentro
+        static void AutoPiece(string name, Vector3 pivot, System.Action build)
+        {
+            if (s_PieceDepth > 0)
+                build();
+            else
+                Piece(name, pivot, build);
+        }
 
         // Apaga as malhas das peças da geração anterior (são todas refeitas)
         static void ClearPieceMeshes()
@@ -48,6 +61,7 @@ namespace Icaro.EditorTools
             s_Rocks = new RuinMesh(41, 1);
             s_Ruins = new RuinMesh(42);
             ArquipelagoRuinKit.Vines = new GridSceneKit.Cards();
+            s_PieceDepth++;
             try
             {
                 build();
@@ -72,6 +86,7 @@ namespace Icaro.EditorTools
             }
             finally
             {
+                s_PieceDepth--;
                 s_Rocks = rocks;
                 s_Ruins = ruins;
                 ArquipelagoRuinKit.Vines = vines;

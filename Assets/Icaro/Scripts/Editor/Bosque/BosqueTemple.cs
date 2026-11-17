@@ -57,10 +57,11 @@ namespace Icaro.EditorTools
                 float cx = (X0 + X1) * 0.5f, mid = (Z0 + Z1) * 0.5f;
                 float bottom = a.Base, top = a.Base + k_Podium;
 
-                Podium(a, X0, X1, Z0, Z1, bottom, top, cx);
-                CourtPaving(a);
-                FallenRoof(a, columns, cx, top, Z0);
-                Sanctuary(cx, mid, Z1, top);
+                Vector3 podium = new Vector3(cx, top, mid);
+                Piece("Templo_Podio", podium, () => Podium(a, X0, X1, Z0, Z1, bottom, top, cx));
+                Piece("Templo_Patio", Spot(a, 0f, 0f, 0f), () => CourtPaving(a));
+                Piece("Templo_Cobertura_Caida", podium, () => FallenRoof(a, columns, cx, top, Z0));
+                Piece("Templo_Santuario", new Vector3(cx, top, Z1), () => Sanctuary(cx, mid, Z1, top));
             }
             finally
             {
