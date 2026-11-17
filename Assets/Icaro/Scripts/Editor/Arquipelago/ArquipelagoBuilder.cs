@@ -755,6 +755,18 @@ namespace Icaro.EditorTools
 
         static void BuildSea(Transform parent)
         {
+            if (s_Materials.Sea && s_Materials.Sea.shader.name == "Icaro/Ocean")
+            {
+                // Mar com ondas (Icaro/Ocean): a malha é montada em jogo pelo OceanSurface e segue a câmera, então
+                // cobre o mar aberto ao norte do portal e a vista inteira, na altura da raiz do bioma
+                var go = new GameObject("Mar");
+                go.transform.SetParent(parent, false);
+                go.AddComponent<MeshFilter>();
+                go.AddComponent<MeshRenderer>().sharedMaterial = s_Materials.Sea;
+                go.AddComponent<OceanSurface>().Radius = 3000f;
+                return;
+            }
+
             var sea = new MeshData();
             // Vai bem além do portal, ao norte (o mar aberto com as ruínas de BuildNorthExpanse)
             float size = 5200f;
@@ -762,12 +774,10 @@ namespace Icaro.EditorTools
             Vector3 a = center + new Vector3(-size, 0f, -size) * 0.5f;
             sea.AddQuadAuto(a, a + Vector3.forward * size, a + new Vector3(size, 0f, size), a + Vector3.right * size,
                 Vector3.up);
-            GameObject go = GridSceneKit.CreateObject(k_Prefix + "_Mar", "Mar", sea, s_Materials.Sea, parent, false, false,
+            GameObject flat = GridSceneKit.CreateObject(k_Prefix + "_Mar", "Mar", sea, s_Materials.Sea, parent, false, false,
                 false);
-            if (go)
-            {
-                go.AddComponent<WaterRipple>().Speed = new Vector2(0.02f, 0.01f);
-            }
+            if (flat)
+                flat.AddComponent<WaterRipple>().Speed = new Vector2(0.02f, 0.01f);
         }
 
         // ---------- ligações ----------

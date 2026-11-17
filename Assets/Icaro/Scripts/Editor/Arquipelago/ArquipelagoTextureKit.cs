@@ -127,6 +127,16 @@ namespace Icaro.EditorTools
         static Material Sea()
         {
             Material material = GridTextureKit.Surface("Arquipelago_Mar", PaintSea(), Color.black);
+            // Mar com ondas de Gerstner, marolas da brisa, reflexo do céu e espuma (pedido do usuário em 2026-11-17)
+            Shader ocean = Shader.Find("Icaro/Ocean");
+            if (ocean)
+            {
+                material.shader = ocean;
+                material.renderQueue = -1;
+                EditorUtility.SetDirty(material);
+                return material;
+            }
+
             // A versão com reflexo (Icaro/Sea) deixava o mar preto: volta ao URP/Lit transparente de antes
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
             if (lit && material.shader != lit)
