@@ -184,10 +184,10 @@ namespace Icaro.EditorTools
             // Nas pontas o caminho segue reto para o norte: a beira do chão fica reta e encosta no Bosque e na praça
             normals[0] = normals[k_Samples - 1] = Vector3.right;
 
-            // Materiais da transição: chão (trilha → rocha → areia), paredões (pedra do Bosque → do penhasco) e o
-            // capim do planalto
-            Material[] trailToRock = TextureBlend("Trilha_Rocha", forest.Path, coast.Cliff, 71);
-            Material[] rockToSand = TextureBlend("Rocha_Areia", coast.Cliff, coast.Sand, 72);
+            // Materiais da transição: chão (trilha → areia; 2026-11-17, pedido do usuário: a rocha do penhasco no meio,
+            // marrom em faixas, não fazia sentido no chão e terminava num corte seco para a areia), paredões (pedra do
+            // Bosque → do penhasco) e o capim do planalto
+            Material[] trailToSand = TextureBlend("Trilha_Areia", forest.Path, coast.Sand, 71);
             // Os paredões usam a rocha em camadas do Bosque nas duas pontas (2026-11-17, pedido do usuário: a textura
             // de blocos quadrados do penhasco saiu do desfiladeiro), só a cor passa para a do penhasco
             Color rockColor = GridTextureKit.AverageColor(forest.Rock), cliffColor = GridTextureKit.AverageColor(coast.Cliff);
@@ -197,7 +197,7 @@ namespace Icaro.EditorTools
             Material[] grassSteps = TextureBlend("Capim", forest.Grass, coast.Grass, 73);
             float WallBlend(float t) => Smooth(0.18f, 0.6f, t);
 
-            // Chão: trilha do Bosque, rocha e areia, em pedaços de ~2 m que trocam de material em manchas
+            // Chão: trilha do Bosque e areia, em pedaços de ~2 m que trocam de material em manchas
             var floorMeshes = new Dictionary<Material, MeshData>();
             MeshData FloorMesh(Material material)
             {
@@ -217,9 +217,7 @@ namespace Icaro.EditorTools
                     Vector3 a = points[i] + normals[i] * (w0 * u0), b = points[i + 1] + normals[i + 1] * (w1 * u0);
                     Vector3 c = points[i + 1] + normals[i + 1] * (w1 * u1), d = points[i] + normals[i] * (w0 * u1);
                     Vector3 middle = (a + b + c + d) * 0.25f;
-                    Material material = t < 0.55f
-                        ? trailToRock[Step(Smooth(0.18f, 0.42f, t), middle, 3f, 0f)]
-                        : rockToSand[Step(Smooth(0.66f, 0.86f, t), middle, 9f, 0f)];
+                    Material material = trailToSand[Step(Smooth(0.2f, 0.8f, t), middle, 3f, 0f)];
                     FloorQuad(FloorMesh(material), a, b, c, d, Vector3.up);
                 }
             }
