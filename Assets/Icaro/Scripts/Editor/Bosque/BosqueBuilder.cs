@@ -364,7 +364,7 @@ namespace Icaro.EditorTools
             for (int i = 0; i < 4; i++)
             {
                 float x = a.Center.x + 2f + i * 2.2f;
-                RockShapes.Irregular(s_Rocks, new Vector3(x * k_Cell + R(-0.5f, 0.5f),
+                ArquipelagoRuinKit.IrregularRock(s_Rocks, new Vector3(x * k_Cell + R(-0.5f, 0.5f),
                     a.Base + k_RiverBed + 0.3f, CreekZ(a, x) * k_Cell + R(-1f, 1f)), R(1.2f, 1.8f), s_Random);
             }
 
@@ -419,8 +419,8 @@ namespace Icaro.EditorTools
             RockCluster(Spot(a, -10f, 3f, k_Plateau), 2.5f, 3);
             BrokenColumn(Spot(a, 10f, 2f, k_Plateau), 3.5f);
             RuinWall(Spot(a, -13f, -4f, k_Plateau), 90f, 5f, 2.2f);
-            RockShapes.Irregular(s_Rocks, Spot(a, 0.5f, 0f, 0.6f), 2.2f, s_Random);
-            RockShapes.Irregular(s_Rocks, Spot(a, -0.5f, 7f, 0.5f), 1.8f, s_Random);
+            ArquipelagoRuinKit.IrregularRock(s_Rocks, Spot(a, 0.5f, 0f, 0.6f), 2.2f, s_Random);
+            ArquipelagoRuinKit.IrregularRock(s_Rocks, Spot(a, -0.5f, 7f, 0.5f), 1.8f, s_Random);
             Perch(a, Spot(a, -14f, 0f, k_Plateau), 0f);
             Perch(a, Spot(a, 14f, 3f, k_Plateau), 0f);
             Perch(a, Spot(a, 6f, -10f, 0f), 0f);
@@ -461,8 +461,8 @@ namespace Icaro.EditorTools
             // Ruína afundando no lago, pedras nas ilhotas e nas margens
             BrokenColumn(Spot(a, -3f, -1f, k_RiverBed), 3.5f);
             BrokenColumn(Spot(a, 5f, -4f, k_RiverBed), 2.5f);
-            RockShapes.Irregular(s_Rocks, Spot(a, -6f, 0f, 0.4f), 1.6f, s_Random);
-            RockShapes.Irregular(s_Rocks, Spot(a, 7f, -4f, 0.4f), 1.4f, s_Random);
+            ArquipelagoRuinKit.IrregularRock(s_Rocks, Spot(a, -6f, 0f, 0.4f), 1.6f, s_Random);
+            ArquipelagoRuinKit.IrregularRock(s_Rocks, Spot(a, 7f, -4f, 0.4f), 1.4f, s_Random);
             RockPile(Spot(a, 12f, -4f, 0f), R(2.4f, 3f), R(2.6f, 3.4f), V3(-1, 0, 0));
             RockPile(Spot(a, -12f, -6f, 0f), R(2.2f, 3f), R(2.4f, 3.2f), V3(1, 0, 0));
             RockCluster(Spot(a, 6f, 8f, 0f), 2.5f, 3);
@@ -2270,10 +2270,12 @@ namespace Icaro.EditorTools
                 bool up = Vector3.Dot(Vector3.Cross(b - a, c - a), normal) > 0f;
                 foreach (int k in up ? new[] { 0, 1, 2, 0, 2, 3 } : new[] { 0, 2, 1, 0, 3, 2 })
                     tops.Triangles.Add(start + k);
-                // Lados orgânicos (2026-11-17, no lugar dos triângulos de rocha em pé): uma encosta de terra que desce
-                // da beira da rampa até o chão de baixo, larga onde a rampa é alta, com a beira de fora tremida
+                // Lados (pedido do usuário em 2026-11-17: a encosta de terra ficava estranha): a face de rocha em pé um
+                // pouco para dentro, escondida por pedras soltas ao longo da beira, maiores onde a rampa é alta
+                // (sorteio próprio de cada rampa, pela posição)
+                var stones = new System.Random(Mathf.RoundToInt(top.x * 7.3f) * 7919 + Mathf.RoundToInt(top.z * 3.1f));
                 foreach (float s in new[] { -1f, 1f })
-                    RampFlank(tops, top + side * s, bottom + side * s, side.normalized * s, r.High, r.Low);
+                    RampSide(sides, stones, top + side * s, bottom + side * s, side.normalized * s, r.High, r.Low);
             }
 
             GridSceneKit.CreateObject(s_Prefix + "_Rampas", "Rampas", tops, GroundMaterial(), s_World, true);
@@ -2281,43 +2283,45 @@ namespace Icaro.EditorTools
                 true);
         }
 
-        // Encosta de terra de um lado da rampa, em 8 fatias: a beira de cima segue a rampa e a de fora fica no chão
-        // de baixo (2 cm acima), afastada até 1,5x a altura (no máximo 2,4 m) com um tremido no mundo. A UV0.x leva
-        // a profundidade abaixo do alto da rampa (terra em camadas no shader do chão)
-        static void RampFlank(MeshData mesh, Vector3 top, Vector3 bottom, Vector3 outward, float high, float low)
+        // Lado da rampa: triângulo de rocha em pé 0,15 m para dentro da beira (fecha o vão embaixo dela) e pedras
+        // irregulares ao longo da beira, do tamanho da altura em cada ponto, com o pé no chão de baixo
+        static void RampSide(MeshData mesh, System.Random random, Vector3 top, Vector3 bottom, Vector3 outward,
+            float high, float low)
         {
-            const int n = 8;
+            float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
+            Vector3 inset = -outward * 0.15f;
+            Vector3 a = new Vector3(top.x, high, top.z) + inset, b = new Vector3(bottom.x, low, bottom.z) + inset;
+            Vector3 c = new Vector3(top.x, low - 0.3f, top.z) + inset;
             int start = mesh.Vertices.Count;
-            for (int i = 0; i <= n; i++)
+            foreach (Vector3 v in new[] { a, b, c })
             {
-                float t = (float)i / n;
-                Vector3 p = Vector3.Lerp(top, bottom, t);
-                float y = Mathf.Lerp(high, low, t);
-                float drop = y - low;
-                float wobble = (Mathf.PerlinNoise(p.x * 0.6f + 17f, p.z * 0.6f + 9f) - 0.5f) * 0.6f;
-                float reach = Mathf.Min(drop * 1.5f, 2.4f) + 0.15f + wobble * Mathf.Min(1f, drop);
-                Vector3 edge = new Vector3(p.x, y, p.z);
-                Vector3 foot = new Vector3(p.x, low + 0.02f, p.z) + outward * Mathf.Max(0.15f, reach) +
-                               (bottom - top).normalized * (wobble * 0.3f);
-                foreach ((Vector3 v, float depth) in new[] { (edge, high - y), (foot, high - low) })
-                {
-                    mesh.Vertices.Add(v);
-                    mesh.Normals.Add((outward + Vector3.up * 1.2f).normalized);
-                    mesh.Uvs.Add(new Vector2(depth, 0f));
-                    mesh.Colors.Add(Color.white);
-                }
+                mesh.Vertices.Add(v);
+                mesh.Normals.Add(outward);
+                mesh.Uvs.Add(new Vector2(v.x * 0.5f + v.z * 0.5f, v.y) * 0.25f);
             }
 
-            for (int i = 0; i < n; i++)
+            bool facing = Vector3.Dot(Vector3.Cross(b - a, c - a), outward) > 0f;
+            mesh.Triangles.AddRange(facing ? new[] { start, start + 1, start + 2 } : new[] { start, start + 2, start + 1 });
+
+            float length = Vector3.Distance(new Vector3(top.x, 0f, top.z), new Vector3(bottom.x, 0f, bottom.z));
+            Vector3 along = (bottom - top);
+            along.y = 0f;
+            along.Normalize();
+            for (float d = R(0.2f, 0.6f); d < length - 0.3f; d += R(0.9f, 1.4f))
             {
-                int a = start + i * 2, b = a + 1, c = a + 2, d = a + 3;
-                // Virada para fora e para cima
-                bool flip = Vector3.Dot(Vector3.Cross(mesh.Vertices[b] - mesh.Vertices[a],
-                    mesh.Vertices[c] - mesh.Vertices[a]), outward + Vector3.up) < 0f;
-                if (flip)
-                    mesh.Triangles.AddRange(new[] { a, c, b, b, c, d });
-                else
-                    mesh.Triangles.AddRange(new[] { a, b, c, b, d, c });
+                float y = Mathf.Lerp(high, low, d / length), drop = y - low;
+                if (drop < 0.25f)
+                    continue;
+                float size = Mathf.Clamp(drop * R(0.85f, 1.15f) + 0.35f, 0.6f, 2.4f);
+                Vector3 foot = top + along * d + outward * (size * R(0.15f, 0.35f));
+                ArquipelagoRuinKit.IrregularRock(s_Rocks, new Vector3(foot.x, low + size * 0.3f, foot.z), size, random);
+                if (random.NextDouble() < 0.4)
+                {
+                    float small = size * R(0.4f, 0.6f);
+                    Vector3 extra = foot + outward * (size * 0.6f) + along * R(-0.5f, 0.5f);
+                    ArquipelagoRuinKit.IrregularRock(s_Rocks, new Vector3(extra.x, low + small * 0.3f, extra.z), small,
+                        random);
+                }
             }
         }
 
@@ -2447,19 +2451,24 @@ namespace Icaro.EditorTools
         // cima e trepadeiras nas faces viradas para 'view'
         static void RockPile(Vector3 foot, float width, float height, Vector3 view)
         {
-            // Rochedo de rocha lascada (2026-11-17, no lugar dos blocos empilhados), com trepadeiras na face de 'view'
-            RockShapes.Crag(s_Rocks, foot, width, height, s_Random);
-            Vector3 face = view;
-            face.y = 0f;
-            if (face.sqrMagnitude > 0.01f)
+            // Blocos de rocha empilhados que afinam para cima (as rochas de antes: o rochedo lascado de 2026-11-17 foi
+            // recusado pelo usuário), com trepadeiras na face de 'view' e uma pedra solta ao pé
+            float y = foot.y - 0.6f;
+            int parts = 2 + s_Random.Next(2);
+            for (int i = 0; i < parts; i++)
             {
-                face.Normalize();
-                int vines = 1 + s_Random.Next(3);
-                for (int k = 0; k < vines; k++)
-                    ArquipelagoRuinKit.HangVine(foot + face * (width * 0.42f) + Vector3.Cross(Vector3.up, face) *
-                        R(-width * 0.3f, width * 0.3f) + Vector3.up * (height * R(0.55f, 0.9f)), face, s_Random,
-                        R(0.7f, 1.1f));
+                float h = (height + 0.6f) / parts * R(0.8f, 1.2f);
+                Quaternion tilt = Quaternion.Euler(R(-5f, 5f), R(0f, 360f), R(-5f, 5f));
+                var center = new Vector3(foot.x + R(-0.3f, 0.3f), y + h * 0.5f, foot.z + R(-0.3f, 0.3f));
+                var footprint = new Vector2(width, width * R(0.75f, 1.1f));
+                ArquipelagoRuinKit.Pillar(s_Rocks.Pick(), center, footprint, h, tilt, width * 0.15f);
+                ArquipelagoRuinKit.VinesOnBlock(center, footprint, h, tilt, view, s_Random, 0.7f);
+                y += h * 0.9f;
+                width *= 0.75f;
             }
+
+            ArquipelagoRuinKit.IrregularRock(s_Rocks, foot + new Vector3(R(-1f, 1f), 0.25f, R(-1f, 1f)) +
+                                                      view.normalized * width, R(0.8f, 1.4f), s_Random);
         }
 
         // Três ou mais pedras irregulares juntas no chão (cobertura baixa)
@@ -2469,7 +2478,7 @@ namespace Icaro.EditorTools
             {
                 float size = i == 0 ? R(1.4f, 2f) : R(0.8f, 1.4f);
                 Vector3 offset = i == 0 ? Vector3.zero : new Vector3(R(-spread, spread), 0f, R(-spread, spread));
-                RockShapes.Irregular(s_Rocks, center + offset + Vector3.up * (size * 0.3f), size,
+                ArquipelagoRuinKit.IrregularRock(s_Rocks, center + offset + Vector3.up * (size * 0.3f), size,
                     s_Random);
             }
         }
@@ -2491,7 +2500,7 @@ namespace Icaro.EditorTools
                 new Vector3(width * 0.7f, thickness * 0.6f, length * 0.35f), rotation * Quaternion.Euler(6f, 10f, 0f),
                 0.2f);
             foreach (float s in new[] { -1f, 1f })
-                RockShapes.Irregular(s_Rocks, middle + axis * (s * length * 0.5f) + Vector3.down * 0.4f,
+                ArquipelagoRuinKit.IrregularRock(s_Rocks, middle + axis * (s * length * 0.5f) + Vector3.down * 0.4f,
                     R(1.6f, 2.2f), s_Random);
         }
 
@@ -2564,16 +2573,20 @@ namespace Icaro.EditorTools
         static void Perch(Arena a, Vector3 foot, float arenaFloor)
         {
             float top = a.Base + arenaFloor + 5.5f;
-            float height = top - foot.y;
-            float width = R(3.4f, 4f);
-            // Rochedo de rocha lascada com o alto aparado num topo plano (2026-11-17, no lugar dos dois blocos)
-            RockShapes.Crag(s_Rocks, foot, width, height + 1.5f, s_Random, top);
+            float height = top - foot.y + 0.6f;
+            float width = R(2.6f, 3.2f);
+            // Dois blocos de rocha (as rochas de antes; o rochedo lascado foi recusado)
+            Quaternion yaw = Quaternion.Euler(0f, R(0f, 90f), 0f);
+            ArquipelagoRuinKit.Pillar(s_Rocks.Pick(), new Vector3(foot.x, top - height * 0.5f, foot.z),
+                new Vector2(width, width), height, yaw, width * 0.12f);
+            ArquipelagoRuinKit.Pillar(s_Rocks.Pick(), new Vector3(foot.x + R(-0.6f, 0.6f), foot.y + height * 0.2f,
+                foot.z + R(-0.6f, 0.6f)), new Vector2(width * 1.35f, width * 1.2f), height * 0.45f,
+                yaw * Quaternion.Euler(0f, 20f, 0f), width * 0.15f);
             Vector3 toCenter = Spot(a, 0f, 0f, 0f) - foot;
             toCenter.y = 0f;
-            if (toCenter.sqrMagnitude > 0.01f)
-                ArquipelagoRuinKit.HangVine(new Vector3(foot.x, top, foot.z) + toCenter.normalized * (width * 0.4f),
-                    toCenter.normalized, s_Random, 0.9f);
-            RockShapes.Irregular(s_Rocks, foot + toCenter.normalized * (width * 0.9f) + Vector3.up * 0.3f,
+            ArquipelagoRuinKit.VinesOnBlock(new Vector3(foot.x, top - height * 0.5f, foot.z), new Vector2(width, width),
+                height, yaw, toCenter, s_Random, 0.6f);
+            ArquipelagoRuinKit.IrregularRock(s_Rocks, foot + toCenter.normalized * (width * 0.9f) + Vector3.up * 0.3f,
                 R(1f, 1.5f), s_Random);
             a.Perches.Add(new Vector3(foot.x, top, foot.z));
             a.Reserved.Add(foot);

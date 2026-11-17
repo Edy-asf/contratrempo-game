@@ -147,7 +147,7 @@ namespace Icaro.EditorTools
                     var normal = new Vector2(-along.y, along.x);
                     Vector2 cell = river.Points[k] + normal * (R(-0.8f, 0.8f) * river.HalfWidth / k_Cell);
                     float size = R(0.8f, 1.9f);
-                    RockShapes.Irregular(s_Rocks, CellToWorld(cell, river.Surface[k] - 0.1f), size, s_Random);
+                    ArquipelagoRuinKit.IrregularRock(s_Rocks, CellToWorld(cell, river.Surface[k] - 0.1f), size, s_Random);
                 }
             });
 
@@ -950,7 +950,7 @@ namespace Icaro.EditorTools
                 {
                     float a = R(-110f, 110f) * Mathf.Deg2Rad;
                     Vector3 p = source + (flow * Mathf.Cos(a) + side * Mathf.Sin(a)) * (river.Pool + R(0.2f, 1.2f));
-                    RockShapes.Irregular(s_Rocks, OnSurface(p), R(0.8f, 1.6f), s_Random);
+                    ArquipelagoRuinKit.IrregularRock(s_Rocks, OnSurface(p), R(0.8f, 1.6f), s_Random);
                 }
             });
         }

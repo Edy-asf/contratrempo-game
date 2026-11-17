@@ -129,7 +129,8 @@ namespace Icaro.EditorTools
             // 10 Continente (a forma vem da linha da costa, em BuildHeights; a elipse fica fora do mapa)
             new Island { Center = new Vector2(-999, -999), RadiusX = 1, RadiusZ = 1, Height = 2f, Seed = 11 },
             // 11 a 13 Ilhotas da costa, da praia até a chegada
-            new Island { Center = new Vector2(60, 35), RadiusX = 4, RadiusZ = 3.5f, Height = 2.5f, Seed = 12 },
+            // A primeira ficou menor e a costa recua na frente dela (pedido do usuário em 2026-11-17: quase encostava)
+            new Island { Center = new Vector2(60, 36), RadiusX = 2.6f, RadiusZ = 2.3f, Height = 2.5f, Seed = 12 },
             new Island { Center = new Vector2(46, 46), RadiusX = 4, RadiusZ = 4, Height = 3f, Seed = 13 },
             new Island { Center = new Vector2(59, 54), RadiusX = 3.5f, RadiusZ = 3.5f, Height = 2.5f, Seed = 14 },
             // 14 Cemitério de Anéis: a ilha central (os anéis são ruínas em volta dela)
@@ -186,7 +187,9 @@ namespace Icaro.EditorTools
         const float k_CliffTop = 20f;
         const float k_PlazaX = 104f;
         const float k_PlazaHalfWidth = 20f;
-        static float CoastBeach(float x) => 23f + 2.5f * Mathf.Sin(x * 0.13f) + 1.5f * Mathf.Sin(x * 0.31f + 1f);
+        // A praia recua até 4 células na frente da primeira ilhota da costa (x ~62), sem mexer no pé da escadaria
+        static float CoastBeach(float x) => 23f + 2.5f * Mathf.Sin(x * 0.13f) + 1.5f * Mathf.Sin(x * 0.31f + 1f) -
+                                            4f * Mathf.Exp(-(x - 62f) * (x - 62f) / 50f);
         static float CoastCliff(float x) => 10f + 1.5f * Mathf.Sin(x * 0.17f + 2f) + Mathf.Sin(x * 0.41f);
 
         // Onde a Via chega (topo do penhasco, na borda sul do mapa, no meio da praça)
@@ -197,7 +200,7 @@ namespace Icaro.EditorTools
 
         // Anel Partido: canal entre as metades (células) e o anel em pé sobre ele (metros)
         const float k_ChannelX = 72f;
-        const float k_ChannelHalfWidth = 3.5f;
+        const float k_ChannelHalfWidth = 7.5f;   // era 3,5 (pedido do usuário em 2026-11-17: as metades quase se encostavam)
         static readonly Vector3 k_RingCenter = new Vector3(k_ChannelX * k_Cell, -14f, 248f);
         const float k_RingRadius = 42f;
         const float k_BridgeZ = 114f;      // ponte do canal ao sul do anel (a segunda, ao norte, em k_BridgeZ2)

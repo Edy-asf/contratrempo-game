@@ -13,12 +13,13 @@ namespace Icaro.EditorTools
         // Ângulos das três fendas (graus, 0 = leste, 90 = norte), raio do poço do meio e alturas dos três pedaços
         // (pedaço entre a fenda i e a i+1: 0 = sul, 1 = leste, 2 = oeste)
         static readonly float[] k_RachadaCracks = { 100f, 220f, 335f };
-        const float k_RachadaPit = 3.5f;   // células
+        const float k_RachadaPit = 5f;   // células (era 3,5)
         static readonly float[] k_RachadaHeights = { 3f, 4.5f, 6f };
 
-        // Meia largura da fenda (células) a 'r' células do meio
+        // Meia largura da fenda (células) a 'r' células do meio (1,6 célula a mais desde 2026-11-17, pedido do usuário:
+        // os pedaços quase se encostavam)
         static float RachadaCrackHalf(int crack, float r) =>
-            1.15f + 0.35f * Mathf.Sin(r * 0.55f + crack * 2.1f) + 0.25f * Mathf.Sin(r * 1.7f + crack) +
+            2.75f + 0.35f * Mathf.Sin(r * 0.55f + crack * 2.1f) + 0.25f * Mathf.Sin(r * 1.7f + crack) +
             Mathf.Max(0f, 0.6f - r * 0.05f);
 
         // Pedaço da célula pelo ângulo em volta do meio
@@ -146,8 +147,8 @@ namespace Icaro.EditorTools
                     {
                         if (random.NextDouble() < 0.35)
                             continue;
-                        Vector3 edge = FirstGround(middle, across * s, 8f);
-                        if (Vector3.Distance(new Vector3(edge.x, 0f, edge.z), middle) > 7f)
+                        Vector3 edge = FirstGround(middle, across * s, 12f);
+                        if (Vector3.Distance(new Vector3(edge.x, 0f, edge.z), middle) > 10.5f)
                             continue;
                         if (s_ConnectionPoints.Exists(q => Vector3.Distance(new Vector3(q.x, 0f, q.z),
                                 new Vector3(edge.x, 0f, edge.z)) < 5f))
@@ -168,8 +169,8 @@ namespace Icaro.EditorTools
             (int piece, float angle, float r, int kind)[] pieces =
             {
                 (0, 255f, 14f, 0), (0, 300f, 22f, 1), (0, 280f, 8f, 2), (0, 240f, 24f, 3),
-                (1, 15f, 12f, 1), (1, 50f, 20f, 0), (1, 75f, 10f, 3), (1, 355f, 24f, 2),
-                (2, 150f, 12f, 4), (2, 185f, 22f, 1), (2, 130f, 23f, 0), (2, 200f, 10f, 3),
+                (1, 15f, 12f, 1), (1, 50f, 20f, 0), (1, 62f, 10f, 3), (1, 355f, 24f, 2),
+                (2, 150f, 12f, 4), (2, 185f, 22f, 1), (2, 130f, 23f, 0), (2, 172f, 10f, 3),
             };
             foreach ((int piece, float angle, float r, int kind) in pieces)
             {

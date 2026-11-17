@@ -414,9 +414,7 @@ namespace Icaro.EditorTools
                 var center = new Vector3(foot.x, y + h * 0.5f, foot.z);
                 var footprint = new Vector2(width, width * (0.8f + (float)random.NextDouble() * 0.3f));
                 RuinMesh mesh = steps[Step(blend, center, 5f, ((float)random.NextDouble() - 0.5f) * 0.15f)];
-                // Rocha lascada (2026-11-17, no lugar do bloco chanfrado)
-                RockShapes.Boulder(mesh.Pick(), center, new Vector3(footprint.x * 0.72f, h * 0.66f, footprint.y * 0.72f),
-                    tilt, random, float.NaN, 0.2f);
+                ArquipelagoRuinKit.Pillar(mesh.Pick(), center, footprint, h, tilt, width * 0.15f);
                 ArquipelagoRuinKit.VinesOnBlock(center, footprint, h, tilt, view, random);
                 y += h * 0.9f;
                 width *= 0.75f;

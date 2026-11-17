@@ -67,3 +67,10 @@ tudo entre elas.
 ## Em aberto
 
 - ~~Onde fica a mina~~: candidato A (encosta a leste do caminho 3→4).
+
+## Ajustes de 2026-11-17 (depois da conferência do usuário)
+
+- Os rochedos lascados (`RockShapes`) foram recusados: as rochas voltaram às de antes, com a textura nova.
+- Os lados das rampas viraram pedras soltas ao longo da beira (a encosta de terra foi recusada). O usuário pode ajustar
+  à mão depois, quando as peças do mapa forem editáveis uma a uma.
+- A escadaria do penhasco: o relevo é cortado uma célula além das pontas dos patamares e 4,5 m ao lado dos lances.

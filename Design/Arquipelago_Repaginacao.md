@@ -75,3 +75,9 @@ Pedido do usuário: tirar o quadriculado do solo e pôr torres novas. Escolhas: 
 - Escolhas do usuário: na ponte, estrutura mais rica, desgaste e ruína e o chão bem mais trabalhado, com runas detalhadas encravadas; no templo, escadaria monumental, faces dos degraus e topo do templo (não quis o berço do portal nem estátuas e marcos ao longo da ponte).
 - Feito em `ArquipelagoBridgeDetail.cs` com sorteios próprios: tímpanos, arquivoltas, óculos, cornija com mísulas e quebra-mares; runas de Kairós em faixas, onze medalhões de 8,6 m (mostrador às 11h58, ampulheta, eclipse), faixas transversais e losangos; lajes levantadas, parapeito caído com barreira invisível, cornija caída no mar; banzos em degraus com guardiões de Kairós na escadaria; pilastras, arcadas cegas, nichos com guardiões e friso de runas nas faces dos degraus; arquitraves, pórticos com frontão, medalhões e braseiros no alto.
 - Os arcos da ponte desciam do centro e ficavam enterrados (normal do `RichRing` virada); corrigido.
+
+## Ajustes de 2026-11-17 (depois da conferência do usuário)
+
+- O canal do Anel Partido passou de ~14 m para ~30 m (`k_ChannelHalfWidth` 7,5) e as fendas da Ilha Rachada de ~5 m
+  para ~11 m (poço do meio de 5 células); as metades e os pedaços quase se encostavam.
+- A primeira ilhota depois da praia ficou menor (2,6 x 2,3 células) e a praia recua até 4 células na frente dela.

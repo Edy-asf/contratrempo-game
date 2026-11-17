@@ -51,16 +51,18 @@ namespace Icaro.EditorTools
         // das pontas dos patamares (deixava um poço entre o platô e a escadaria)
         static float StairCut(float wx, float wz, float raw)
         {
-            const float margin = 2.5f;
+            // A faixa ao lado vai uma célula além dos 2,5 m e as pontas uma célula além dos patamares (2026-11-17: a
+            // média dos cantos do chão subia a rocha por cima do guarda-corpo e para dentro da quina dos patamares)
+            const float margin = 2.5f + k_Cell, endMargin = k_Cell + 0.2f;
             float west = k_StairX0 - k_StairLanding, east = k_StairX1 + k_StairLanding;
-            if (wx < west - k_ArrivalExtra || wx > east || wz < k_StairSouth - margin ||
+            if (wx < west - k_ArrivalExtra - endMargin || wx > east + endMargin || wz < k_StairSouth - margin ||
                 wz > k_StairSouth + 4f * k_StairLane + margin)
                 return raw;
             StairHeights();
             float inside = float.MaxValue, beside = float.MinValue;
             for (int lane = 0; lane < 4; lane++)
             {
-                if (wx < west && lane != 0)
+                if (wx < west - endMargin && lane != 0)
                     continue;   // só o patamar da chegada (lance 0) vai além da ponta do oeste
                 float south = k_StairSouth + lane * k_StairLane;
                 float outside = Mathf.Max(south - wz, wz - south - k_StairLane);
@@ -416,14 +418,33 @@ namespace Icaro.EditorTools
                     if (top - ground < 1.2f)
                         continue;
                     float width = 3.6f + (float)random.NextDouble() * 1.6f;
-                    RockShapes.Crag(s_Rocks, new Vector3(x + dir * reach, ground - 0.3f, z), width, top - ground + 1.5f,
-                        random, top);
+                    StackedRock(new Vector3(x + dir * reach, ground - 0.3f, z), width, top, random);
                     float lowTop = Mathf.Lerp(ground, top, 0.45f);
                     float ground2 = SurfaceAt(x + dir * (reach + width * 0.6f), z);
                     if (lowTop - ground2 > 1f)
-                        RockShapes.Crag(s_Rocks, new Vector3(x + dir * (reach + width * 0.6f), ground2 - 0.3f,
-                            z + (float)random.NextDouble() - 0.5f), width * 0.8f, lowTop - ground2 + 1.2f, random, lowTop);
+                        StackedRock(new Vector3(x + dir * (reach + width * 0.6f), ground2 - 0.3f,
+                            z + (float)random.NextDouble() - 0.5f), width * 0.8f, lowTop, random);
                 }
+            }
+        }
+
+        // Blocos de rocha empilhados (as rochas de antes) do pé até 'top', afinando para cima
+        static void StackedRock(Vector3 foot, float width, float top, System.Random random)
+        {
+            float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
+            float y = foot.y;
+            int parts = top - y > 4f ? 3 : 2;
+            float each = (top - y) / parts;
+            for (int i = 0; i < parts; i++)
+            {
+                float h = i == parts - 1 ? top - y : each * R(0.9f, 1.1f) + each * 0.1f;
+                if (h < 0.3f)
+                    break;
+                Quaternion yaw = Quaternion.Euler(0f, R(0f, 360f), 0f);
+                ArquipelagoRuinKit.Pillar(s_Rocks.Pick(), new Vector3(foot.x + R(-0.3f, 0.3f), y + h * 0.5f,
+                    foot.z + R(-0.3f, 0.3f)), new Vector2(width, width * R(0.75f, 1.1f)), h, yaw, width * 0.15f);
+                y += h * 0.9f;
+                width *= 0.8f;
             }
         }
 
