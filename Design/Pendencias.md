@@ -16,8 +16,10 @@ HUD do menu (com a tela da retícula), depois NPCs, inimigos e música.
 ## 2. Arte nova do menu
 
 - Uma arte nova na frente do menu principal, com o ÍCARO-9 no visual novo. Por isso o visual dele vem primeiro.
-- Hoje o fundo do título é o vídeo em laço (`StreamingAssets/bg_title.mp4`), com a imagem `Resources/bg_titleimg`
-  como reserva.
+- 2026-11-18: o fundo do título virou a janela da cápsula em órbita renderizada ao vivo (`MenuPodBackdrop`) e o
+  nome virou um logotipo em pixel art desenhado em código (`TitleLogo`/`TitleLogoArt`). Falta pôr o ÍCARO-9 sentado
+  na cápsula quando o visual dele estiver pronto (o usuário vai gerar a arte dele numa IA de imagem: torso maciço e
+  fino, visor em cruz, asas de penas-lâmina soltas, baixas paradas e abertas no dash, luzes lilás).
 
 ## 3. Melhorar a HUD do menu
 

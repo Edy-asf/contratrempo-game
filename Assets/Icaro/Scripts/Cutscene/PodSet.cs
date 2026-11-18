@@ -420,6 +420,20 @@ namespace Icaro
             m_Lens.intensity.Override(-0.12f * kick - (scene == Fall ? 0.1f * u * u : 0f));
         }
 
+        // O fundo do menu: a órbita calma parada com o sol quase nascido, o planeta e o gigante girando devagar pelo
+        // relógio, e o olhar acompanhando um pouco o mouse ('look' de -1 a 1)
+        public void ApplyMenu(float clock, Vector2 look)
+        {
+            float calm = Mathf.Max(0.01f, m_Settings.Orbit);
+            Apply(Orbit, calm * 0.8f, calm, 0f, clock);
+            m_PlanetMaterial.SetFloat("_Spin", clock * 0.0018f);
+            m_PlanetMaterial.SetFloat("_PodTime", clock);
+            m_GiantMaterial.SetFloat("_Spin", clock * 0.0011f + 1.3f);
+            m_GiantMaterial.SetFloat("_PodTime", clock);
+            m_CameraPivot.localRotation *= Quaternion.Euler(-look.y * 2.2f, look.x * 3.5f, look.x * 0.6f);
+            m_Sky.position = m_CameraPivot.position;
+        }
+
         // A luz da sirene acende e apaga junto com cada "wiiu"
         static float SirenLevel(float phase)
         {

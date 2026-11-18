@@ -31,17 +31,8 @@ namespace Icaro
         AudioSource m_Hum, m_Siren, m_Roar, m_Shots;
         readonly HashSet<int> m_Fired = new HashSet<int>();
 
-        // O que é trocado na cena do jogo e devolvido no fim
-        Camera m_MainCamera;
-        int m_MainMask;
-        CameraClearFlags m_MainClear;
-        Color m_MainBackground;
-        readonly List<Light> m_Lights = new List<Light>();
-        bool m_Fog;
-        UnityEngine.Rendering.AmbientMode m_AmbientMode;
-        Color m_AmbientSky, m_AmbientEquator, m_AmbientGround;
-        float m_AmbientIntensity;
-        bool m_Restored;
+        // A cena do jogo trocada pela da cápsula e devolvida no fim
+        readonly SceneTakeover m_Takeover = new SceneTakeover();
 
         // Começa a cutscene com a imagem dentro de 'parent' (a tela da abertura, que cobre tudo)
         public static PodCutscene Play(Transform parent)
@@ -92,71 +83,12 @@ namespace Icaro
         void TakeOverScene()
         {
             AudioListener.pause = true;
-            m_MainCamera = Camera.main;
-            if (m_MainCamera)
-            {
-                m_MainMask = m_MainCamera.cullingMask;
-                m_MainClear = m_MainCamera.clearFlags;
-                m_MainBackground = m_MainCamera.backgroundColor;
-                m_MainCamera.cullingMask = 0;
-                m_MainCamera.clearFlags = CameraClearFlags.SolidColor;
-                m_MainCamera.backgroundColor = Color.black;
-            }
-
-            foreach (Light light in FindObjectsByType<Light>(FindObjectsSortMode.None))
-            {
-                if (!light.enabled || light.transform.IsChildOf(m_Set.Interior.Root))
-                    continue;
-                light.enabled = false;
-                m_Lights.Add(light);
-            }
-
-            m_Fog = RenderSettings.fog;
-            m_AmbientMode = RenderSettings.ambientMode;
-            m_AmbientSky = RenderSettings.ambientSkyColor;
-            m_AmbientEquator = RenderSettings.ambientEquatorColor;
-            m_AmbientGround = RenderSettings.ambientGroundColor;
-            m_AmbientIntensity = RenderSettings.ambientIntensity;
-            ApplyEnvironment();
+            m_Takeover.Take(m_Set.Interior.Root);
         }
 
-        // A névoa e o ambiente de dentro da cápsula (repostos todo quadro: os sistemas do bioma mexem neles)
-        static void ApplyEnvironment()
-        {
-            RenderSettings.fog = false;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.05f, 0.055f, 0.08f);
-            RenderSettings.ambientEquatorColor = new Color(0.035f, 0.035f, 0.05f);
-            RenderSettings.ambientGroundColor = new Color(0.02f, 0.02f, 0.025f);
-            RenderSettings.ambientIntensity = 1f;
-        }
+        static void ApplyEnvironment() => SceneTakeover.ApplyEnvironment();
 
-        void RestoreScene()
-        {
-            if (m_Restored)
-                return;
-            m_Restored = true;
-            if (m_MainCamera)
-            {
-                m_MainCamera.cullingMask = m_MainMask;
-                m_MainCamera.clearFlags = m_MainClear;
-                m_MainCamera.backgroundColor = m_MainBackground;
-            }
-
-            foreach (Light light in m_Lights)
-            {
-                if (light)
-                    light.enabled = true;
-            }
-
-            m_Lights.Clear();
-            RenderSettings.fog = m_Fog;
-            RenderSettings.ambientMode = m_AmbientMode;
-            RenderSettings.ambientSkyColor = m_AmbientSky;
-            RenderSettings.ambientEquatorColor = m_AmbientEquator;
-            RenderSettings.ambientGroundColor = m_AmbientGround;
-            RenderSettings.ambientIntensity = m_AmbientIntensity;
-        }
+        void RestoreScene() => m_Takeover.Restore();
 
         void OnDestroy()
         {
@@ -252,7 +184,7 @@ namespace Icaro
         // Os sistemas do bioma mexem na névoa e no ambiente no Update deles; a câmera desenha depois do LateUpdate
         void LateUpdate()
         {
-            if (!Done && !m_Restored)
+            if (!Done && m_Takeover.Active)
                 ApplyEnvironment();
         }
 

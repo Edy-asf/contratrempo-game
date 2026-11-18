@@ -9,7 +9,6 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using UnityEngine.Video;
 
 namespace Icaro
 {
@@ -28,10 +27,10 @@ namespace Icaro
     // Aplica as configurações que dependem da cena (sensibilidade, inverter Y, campo de visão, brilho) e mostra o
     // contador de FPS. Desliga o InGameMenuManager e o GameFlowManager do Microgame (este último antes do Start dele,
     // para não zerar o volume nem carregar a cena de derrota). O PlayerBalance cria este componente.
-    // Visual (do Luciano, polido): títulos no alto à esquerda na fonte FonteRE (MenuTitle: contorno branco, sombra e
-    // os acentos desenhados), faixas encostadas na borda esquerda (MenuKit.Strip) sobre um degradê escuro; no título,
-    // um vídeo em loop (StreamingAssets/bg_title.webm), com a imagem Resources/bg_titleimg enquanto o vídeo carrega ou
-    // se ele faltar. Com uma tela aberta, o HUD do jogo some (os outros Canvas ligados são desligados e, ao fechar, só
+    // Visual (do Luciano, polido): no título, o logotipo CONTRATEMPO em pixel art (TitleLogo); nas outras telas, títulos
+    // no alto à esquerda na fonte FonteRE (MenuTitle: contorno branco, sombra e os acentos desenhados), faixas
+    // encostadas na borda esquerda (MenuKit.Strip) sobre um degradê escuro. Fundo das telas do título: a janela da
+    // cápsula em órbita renderizada ao vivo (MenuPodBackdrop). Com uma tela aberta, o HUD do jogo some (os outros Canvas ligados são desligados e, ao fechar, só
     // esses voltam).
     [DefaultExecutionOrder(-200)]
     public class GameMenus : MonoBehaviour
@@ -65,9 +64,6 @@ namespace Icaro
         const float k_DeathScreenDelay = 1.6f;
         const float k_PageFade = 0.16f;
         const float k_StartFade = 0.5f;
-        // Vídeo do fundo em StreamingAssets: o .mp4 (H.264) tem prioridade; sem ele, o .webm
-        static readonly string[] k_TitleVideos = { "bg_title.mp4", "bg_title.webm" };
-        const string k_TitleImage = "bg_titleimg";          // em Resources
 
         Canvas m_Canvas;
         RectTransform m_Layer;
@@ -84,12 +80,7 @@ namespace Icaro
         ColorAdjustments m_Exposure;
         bool m_Dead;
         float m_DeathTime;
-        RenderTexture m_VideoTexture;
-        RawImage m_Video;
-        VideoPlayer m_VideoPlayer;
-        Texture2D m_Still;
-        long m_VideoFrame = -1;
-        float m_VideoStall;
+        MenuPodBackdrop m_Backdrop;
         readonly List<Canvas> m_HiddenCanvases = new List<Canvas>();
 
         // Título esperando a primeira tecla
@@ -182,11 +173,6 @@ namespace Icaro
         {
             GameSettings.Changed -= ApplySceneSettings;
             EventManager.RemoveListener<PlayerDeathEvent>(OnPlayerDeath);
-            if (m_VideoTexture)
-            {
-                m_VideoTexture.Release();
-                Destroy(m_VideoTexture);
-            }
             MenuBackdropFx.Target = 0f;
             if (Instance == this)
                 Instance = null;
@@ -239,7 +225,6 @@ namespace Icaro
             if (m_Loading)
                 return;
 
-            WatchVideo();
             m_PageAge += Time.unscaledDeltaTime;
             if (m_PageGroup)
                 m_PageGroup.alpha = Mathf.Ceil(Mathf.Clamp01(m_PageAge / k_PageFade) * 4f) / 4f;
@@ -381,7 +366,7 @@ namespace Icaro
             bool fromTitle = page == Page.Title || page == Page.Saves || page == Page.Slot || page == Page.Confirm ||
                 page == Page.Bestiary || page == Page.Arsenal ||
                 (page == Page.Settings || page == Page.Credits) && m_ReturnPage == Page.Title;
-            ShowVideo(fromTitle);
+            ShowBackdrop(fromTitle);
             MenuBackdropFx.Target = fromTitle ? 0f : 1f;
 
             m_PageRoot = ItemUI.Rect("Pagina", m_Layer, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -472,7 +457,7 @@ namespace Icaro
             ClearPage();
             m_Page = Page.None;
             m_Starting = false;
-            ShowVideo(false);
+            ShowBackdrop(false);
             MenuBackdropFx.Target = 0f;
             RestoreHud();
             AudioListener.pause = false;
@@ -509,122 +494,19 @@ namespace Icaro
             m_DeathTime = Time.unscaledTime + k_DeathScreenDelay;
         }
 
-        // ---------- fundo em vídeo ----------
+        // ---------- fundo ----------
 
-        // Vídeo de fundo em loop, lido de StreamingAssets (sem som, em tempo sem escala: o menu pausa o jogo). Até o
-        // vídeo ficar pronto (ou se o arquivo faltar ou falhar), aparece a imagem de fundo do título. Fica fora da
-        // página (não recomeça ao trocar entre o título, as configurações e os créditos).
-        void ShowVideo(bool show)
+        // A janela da cápsula em órbita, ao vivo (MenuPodBackdrop). Fica fora da página (não recomeça ao trocar entre
+        // o título, os espaços de save, as configurações e os créditos).
+        void ShowBackdrop(bool show)
         {
-            if (!show)
+            if (!m_Backdrop)
             {
-                if (m_Video)
-                {
-                    m_Video.gameObject.SetActive(false);
-                    if (m_VideoPlayer)
-                        m_VideoPlayer.Pause();
-                }
-                return;
+                if (!show)
+                    return;
+                m_Backdrop = MenuPodBackdrop.Create(transform, m_Layer);
             }
-
-            if (m_Video)
-            {
-                m_Video.gameObject.SetActive(true);
-                m_Video.color = Color.white;
-                if (m_VideoPlayer && m_VideoPlayer.isPrepared)
-                    m_VideoPlayer.Play();
-                m_Video.transform.SetAsFirstSibling();
-                return;
-            }
-
-            var go = new GameObject("FundoVideo", typeof(RectTransform));
-            go.transform.SetParent(m_Layer, false);
-            go.transform.SetAsFirstSibling();
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.sizeDelta = Vector2.zero;
-
-            m_Video = go.AddComponent<RawImage>();
-            m_Video.raycastTarget = false;
-            m_Still = Resources.Load<Texture2D>(k_TitleImage);
-            m_Video.texture = m_Still;
-            m_Video.color = m_Still ? Color.white : MenuKit.Dark;
-
-            if (!m_VideoTexture)
-                m_VideoTexture = new RenderTexture(1920, 1080, 0) { name = "Menu_Video" };
-
-            m_VideoPlayer = go.AddComponent<VideoPlayer>();
-            m_VideoPlayer.playOnAwake = false;
-            // Loop feito à mão (loopPointReached) e um vigia no Update: com o loop do VideoPlayer, o vídeo parava no
-            // último quadro
-            m_VideoPlayer.isLooping = false;
-            m_VideoPlayer.skipOnDrop = true;
-            m_VideoPlayer.audioOutputMode = VideoAudioOutputMode.None;
-            m_VideoPlayer.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
-            m_VideoPlayer.renderMode = VideoRenderMode.RenderTexture;
-            m_VideoPlayer.targetTexture = m_VideoTexture;
-            m_VideoPlayer.source = VideoSource.Url;
-            m_VideoPlayer.url = TitleVideoPath();
-            m_VideoPlayer.loopPointReached += source =>
-            {
-                source.time = 0;
-                source.Play();
-            };
-            m_VideoPlayer.prepareCompleted += source =>
-            {
-                // A imagem do tamanho do vídeo (sem esticar duas vezes)
-                if (source.width > 0 && source.height > 0 &&
-                    (m_VideoTexture.width != source.width || m_VideoTexture.height != source.height))
-                {
-                    m_VideoTexture.Release();
-                    Object.Destroy(m_VideoTexture);
-                    m_VideoTexture = new RenderTexture((int)source.width, (int)source.height, 0) { name = "Menu_Video" };
-                    source.targetTexture = m_VideoTexture;
-                }
-                if (m_Video)
-                {
-                    m_Video.texture = m_VideoTexture;
-                    m_Video.color = new Color(1f, 1f, 1f, m_Video.color.a);
-                }
-                if (m_Video && m_Video.gameObject.activeInHierarchy)
-                    source.Play();
-            };
-            m_VideoPlayer.errorReceived += (source, message) => Debug.LogWarning("[Ícaro] Vídeo do menu: " + message);
-            m_VideoPlayer.Prepare();
-        }
-
-        static string TitleVideoPath()
-        {
-            foreach (string name in k_TitleVideos)
-            {
-                string path = System.IO.Path.Combine(Application.streamingAssetsPath, name);
-                if (System.IO.File.Exists(path))
-                    return path;
-            }
-            return System.IO.Path.Combine(Application.streamingAssetsPath, k_TitleVideos[k_TitleVideos.Length - 1]);
-        }
-
-        // Com o fundo à vista, o vídeo tem que estar andando: parado ou travado no mesmo quadro por 0,6 s, volta ao
-        // começo e toca de novo
-        void WatchVideo()
-        {
-            if (!m_VideoPlayer || !m_Video || !m_Video.gameObject.activeInHierarchy || !m_VideoPlayer.isPrepared)
-                return;
-            long frame = m_VideoPlayer.frame;
-            if (m_VideoPlayer.isPlaying && frame != m_VideoFrame)
-            {
-                m_VideoFrame = frame;
-                m_VideoStall = 0f;
-                return;
-            }
-            m_VideoStall += Time.unscaledDeltaTime;
-            if (m_VideoStall < 0.6f)
-                return;
-            m_VideoStall = 0f;
-            m_VideoFrame = -1;
-            m_VideoPlayer.time = 0;
-            m_VideoPlayer.Play();
+            m_Backdrop.Show(show);
         }
 
         // ---------- peças comuns ----------
@@ -653,7 +535,7 @@ namespace Icaro
         {
             MenuKit.LeftShade(m_PageRoot, 1150f, 0.86f);
             m_TitlePanel = m_PageRoot;
-            MenuTitle.Create(m_PageRoot, "CONTRATEMPO", new Vector2(96f, -70f), 128f, TitleBlue, !s_TitleIntroDone);
+            TitleLogo.Create(m_PageRoot, new Vector2(78f, -62f), !s_TitleIntroDone);
 
             if (!s_TitleIntroDone)
             {
@@ -733,10 +615,10 @@ namespace Icaro
             float alpha = 1f - fade * fade;
             if (m_PageGroup)
                 m_PageGroup.alpha = Mathf.Ceil(alpha * 6f) / 6f;
-            // O vídeo escurece até o preto, sempre opaco: ficar transparente deixava a cena aparecer por trás antes
+            // O fundo escurece até o preto, sempre opaco: ficar transparente deixava a cena aparecer por trás antes
             // da abertura cobrir a tela
-            if (m_Video)
-                m_Video.color = Color.Lerp(m_Video.texture ? Color.white : MenuKit.Dark, Color.black, fade);
+            if (m_Backdrop && m_Backdrop.Image)
+                m_Backdrop.Image.color = Color.Lerp(m_Backdrop.Image.texture ? Color.white : MenuKit.Dark, Color.black, fade);
             if (fade >= 1f)
             {
                 if (m_StartAction != null)
