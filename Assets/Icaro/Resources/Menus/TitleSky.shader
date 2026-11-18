@@ -28,7 +28,7 @@ Shader "Icaro/TitleSky"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma target 3.0
+            #pragma target 3.5
             #include "UnityCG.cginc"
 
             float4 _Screen;
@@ -55,11 +55,19 @@ Shader "Icaro/TitleSky"
                                                float3(52, 58, 70), float3(130, 86, 74), float3(214, 136, 88), float3(250, 196, 140) };
             static const float3 k_Atmo[5] = { float3(0, 0, 0), float3(18, 34, 56), float3(40, 70, 100), float3(90, 70, 80), float3(200, 120, 80) };
 
+            // Sorteio por inteiro (pcg2d), sem período visível; o anterior (frac de p * constantes) repetia a cada 50
+            // colunas e 100 linhas e duplicava as estrelas pela tela. Entradas com fração (p + 17.1) viram outro inteiro.
             float Hash(float2 p)
             {
-                p = frac(p * float2(123.34, 456.21));
-                p += dot(p, p + 45.32);
-                return frac(p.x * p.y);
+                uint2 v = uint2(int2(floor(p * 16 + 0.5)) + 1048576);
+                v = v * 1664525u + 1013904223u;
+                v.x += v.y * 1664525u;
+                v.y += v.x * 1664525u;
+                v ^= v >> 16u;
+                v.x += v.y * 1664525u;
+                v.y += v.x * 1664525u;
+                v ^= v >> 16u;
+                return (v.x & 0xFFFFFFu) / 16777216.0;
             }
 
             float Noise(float2 x)
