@@ -184,10 +184,10 @@ namespace Icaro.EditorTools
             // Nas pontas o caminho segue reto para o norte: a beira do chão fica reta e encosta no Bosque e na praça
             normals[0] = normals[k_Samples - 1] = Vector3.right;
 
-            // Materiais da transição: chão (trilha → areia; 2026-11-17, pedido do usuário: a rocha do penhasco no meio,
-            // marrom em faixas, não fazia sentido no chão e terminava num corte seco para a areia), paredões (pedra do
-            // Bosque → do penhasco) e o capim do planalto
-            Material[] trailToSand = TextureBlend("Trilha_Areia", forest.Path, coast.Sand, 71);
+            // Materiais da transição: chão (trilha → capim do Arquipélago, o mesmo da praça; 2026-11-17, pedidos do
+            // usuário: a rocha do penhasco no meio não fazia sentido, e a areia que a substituiu também não era o chão
+            // da praça), paredões (pedra do Bosque → do penhasco) e o capim do planalto
+            Material[] trailToSand = TextureBlend("Trilha_Capim", forest.Path, coast.Grass, 71);
             // Os paredões usam a rocha em camadas do Bosque nas duas pontas (2026-11-17, pedido do usuário: a textura
             // de blocos quadrados do penhasco saiu do desfiladeiro), só a cor passa para a do penhasco
             Color rockColor = GridTextureKit.AverageColor(forest.Rock), cliffColor = GridTextureKit.AverageColor(coast.Cliff);
@@ -197,7 +197,7 @@ namespace Icaro.EditorTools
             Material[] grassSteps = TextureBlend("Capim", forest.Grass, coast.Grass, 73);
             float WallBlend(float t) => Smooth(0.18f, 0.6f, t);
 
-            // Chão: trilha do Bosque e areia, em pedaços de ~2 m que trocam de material em manchas
+            // Chão: trilha do Bosque e capim do Arquipélago, em pedaços de ~2 m que trocam de material em manchas
             var floorMeshes = new Dictionary<Material, MeshData>();
             MeshData FloorMesh(Material material)
             {
