@@ -95,6 +95,7 @@ namespace Icaro
         Mode m_Mode;
         Tile m_Shown;
         float m_Born;
+        ArsenalMenu m_Arsenal;
 
         // Retrato animado do painel
         RawImage m_Portrait;
@@ -107,6 +108,14 @@ namespace Icaro
 
         public void Build(Transform parent, Mode mode, Action back)
         {
+            // O Arsenal tem tela própria (lista e vitrine das skins)
+            if (mode == Mode.Arsenal)
+            {
+                m_Arsenal = new ArsenalMenu();
+                m_Arsenal.Build(parent, back);
+                return;
+            }
+
             m_Mode = mode;
             m_Back = back;
             m_Born = Time.unscaledTime;
@@ -144,6 +153,8 @@ namespace Icaro
 
         public void Destroy()
         {
+            m_Arsenal?.Destroy();
+            m_Arsenal = null;
             if (m_Root)
                 UnityEngine.Object.Destroy(m_Root.gameObject);
             m_Root = null;
@@ -154,6 +165,11 @@ namespace Icaro
 
         public void Tick()
         {
+            if (m_Arsenal != null)
+            {
+                m_Arsenal.Tick();
+                return;
+            }
             if (!m_Root)
                 return;
             Keyboard keyboard = Keyboard.current;
