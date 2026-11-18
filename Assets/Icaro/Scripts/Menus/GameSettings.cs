@@ -42,7 +42,7 @@ namespace Icaro
         public static bool CrosshairDot = true;
         public static int CrosshairDotSize = 4;
         public static int CrosshairOutline = 1;
-        public static bool CrosshairTargetTint = true; // âmbar com alvo na zona da mira assistida
+        public static bool CrosshairTargetTint = true; // detecção de inimigos: âmbar com alvo na zona ou sob a mira
 
         public static readonly string[] CrosshairStyles =
             { "Colchetes do Ícaro", "Cruz", "Cruz em T", "Círculo", "Só o ponto" };

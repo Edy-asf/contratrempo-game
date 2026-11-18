@@ -12,7 +12,7 @@ namespace Icaro
     // - Jogo: mira assistida e intensidade, números de dano, marcador de acerto, tremor de câmera, setas de ameaça,
     //   contador de FPS.
     // - Mira: liga e desliga a mira assistida (a mesma opção da aba Jogo), formato (colchetes do Ícaro, cruz, cruz em T, círculo, só o ponto), cor, opacidade,
-    //   comprimento, espessura, espaço central, ponto, contorno e o âmbar com alvo; a prévia fica à direita, num fundo
+    //   comprimento, espessura, espaço central, ponto, contorno e a detecção de inimigos (âmbar com alvo); a prévia fica à direita, num fundo
     //   escuro, num claro e ampliada 4x, e muda na hora (CrosshairGraphic, a mesma da mira do jogo).
     // - Vídeo: modo de tela, resolução, qualidade, VSync, limite de FPS, escala de renderização, sombras, brilho,
     //   campo de visão e intensidade dos efeitos de tempo na tela.
@@ -237,7 +237,7 @@ namespace Icaro
                 v => GameSettings.CrosshairDotSize = Mathf.RoundToInt(v), Pixels);
             m_Rows.Slider(c, "Contorno", Y(9), 0f, 3f, 1f, () => GameSettings.CrosshairOutline,
                 v => GameSettings.CrosshairOutline = Mathf.RoundToInt(v), v => v < 0.5f ? "Não" : Pixels(v));
-            m_Rows.Toggle(c, "Âmbar com alvo", Y(10), () => GameSettings.CrosshairTargetTint,
+            m_Rows.Toggle(c, "Detecção de inimigos", Y(10), () => GameSettings.CrosshairTargetTint,
                 v => GameSettings.CrosshairTargetTint = v);
 
             BuildCrosshairPreview(panel);

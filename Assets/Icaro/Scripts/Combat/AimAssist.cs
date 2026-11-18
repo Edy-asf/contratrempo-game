@@ -21,6 +21,9 @@ namespace Icaro
         // Inimigo que seria o alvo agora (feedback dos colchetes e destaque); null sem alvo válido
         public Health PreviewTarget { get; private set; }
 
+        // Inimigo vivo que o raio do centro da tela acerta direto, com ou sem assistência (a mira fica âmbar nele)
+        public Health UnderCrosshair { get; private set; }
+
         // Alvos fora das salas que a assistência também considera (alvos de treino do WeaponTestMode)
         public static readonly List<Health> ExtraTargets = new List<Health>();
 
@@ -66,6 +69,7 @@ namespace Icaro
             var icaro = weapon ? weapon.GetComponent<IcaroWeapon>() : null;
             bool assisted = !icaro || !icaro.Definition || icaro.Definition.AimMode != WeaponAimMode.None;
             PreviewTarget = assisted ? FindTarget(origin) : null;
+            UnderCrosshair = GameSettings.CrosshairTargetTint ? DirectHit() : null;
         }
 
         // Alvo para um tiro que sai de 'origin' (cano). Falso sem alvo (assistência desligada ou nada na zona).
@@ -204,6 +208,25 @@ namespace Icaro
             if (direction.sqrMagnitude < 0.25f || Vector3.Dot(direction.normalized, view.forward) < 0.5f)
                 return view.forward;
             return direction.normalized;
+        }
+
+        // Raio do centro da tela até o primeiro obstáculo: vale se for um inimigo (ou o chefe) vivo
+        Health DirectHit()
+        {
+            Camera camera = Camera;
+            if (!camera)
+                return null;
+            Transform view = camera.transform;
+            float range = Settings ? Settings.MaxRange : 80f;
+            if (!Physics.Raycast(view.position, view.forward, out RaycastHit hit, range, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore))
+                return null;
+            Health health = EnemyHealth(hit.collider);
+            if (health)
+                return health;
+            RoomManager room = RoomManager.Active;
+            Health boss = room ? room.Boss : null;
+            return boss && boss.CurrentHealth > 0f && hit.collider.GetComponentInParent<Health>() == boss ? boss : null;
         }
 
         static Health EnemyHealth(Collider collider)

@@ -90,7 +90,8 @@ namespace Icaro
             bool hasTarget = Assist.PreviewTarget;
             float dt = Time.unscaledDeltaTime;
             m_Squeeze = Mathf.MoveTowards(m_Squeeze, hasTarget ? TargetSqueeze : 1f, dt * 2.5f);
-            bool tint = hasTarget && GameSettings.CrosshairTargetTint;
+            // Detecção de inimigos: âmbar com o alvo da assistência na zona ou, sem ela, só com a mira em cima dele
+            bool tint = GameSettings.CrosshairTargetTint && (hasTarget || Assist.UnderCrosshair);
             m_Blend = Mathf.Lerp(m_Blend, tint ? 1f : 0f, 1f - Mathf.Exp(-14f * dt));
             m_Crosshair.BracketZone = zone * m_Squeeze;
             m_Crosshair.TargetBlend = m_Blend;
