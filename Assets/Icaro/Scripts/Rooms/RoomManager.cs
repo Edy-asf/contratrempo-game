@@ -482,7 +482,7 @@ namespace Icaro
                     continue;
                 Vector3 inside = hit.position;
                 if (!m_Dome.Contains(inside, inset * 0.5f) || PlayerDistance(inside) < 6f ||
-                    TouchesScenery(inside, radius, height))
+                    NoSpawnZone.Blocked(inside, radius) || TouchesScenery(inside, radius, height))
                     continue;
 
                 Vector3 flat = inside - center;
@@ -993,7 +993,8 @@ namespace Icaro
             float farthestDistance = -1f;
             for (int i = 0; i < SpawnPoints.Length; i++)
             {
-                if (!SpawnPoints[i])
+                // Pontos dentro de construções (NoSpawnZone) nunca servem
+                if (!SpawnPoints[i] || NoSpawnZone.Blocked(SpawnPoints[i].position))
                     continue;
                 float distance = PlayerDistance(SpawnPoints[i].position);
                 if (distance >= Balance.MinSpawnDistance && i != m_LastSpawnPoint)
@@ -1008,10 +1009,15 @@ namespace Icaro
             int index = far.Count > 0 ? far[Random.Range(0, far.Count)] : farthest;
             m_LastSpawnPoint = index;
 
-            Vector2 jitter = Random.insideUnitCircle * Balance.SpawnJitter;
-            Vector3 position = SpawnPoints[index].position + new Vector3(jitter.x, 0f, jitter.y);
-            if (NavMesh.SamplePosition(position, out NavMeshHit hit, Balance.SpawnJitter + 2f, NavMesh.AllAreas))
-                return hit.position;
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                Vector2 jitter = Random.insideUnitCircle * Balance.SpawnJitter;
+                Vector3 position = SpawnPoints[index].position + new Vector3(jitter.x, 0f, jitter.y);
+                if (NavMesh.SamplePosition(position, out NavMeshHit hit, Balance.SpawnJitter + 2f, NavMesh.AllAreas) &&
+                    !NoSpawnZone.Blocked(hit.position))
+                    return hit.position;
+            }
+
             return SpawnPoints[index].position;
         }
 
@@ -1041,10 +1047,31 @@ namespace Icaro
                 }
 
                 if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 2f, NavMesh.AllAreas) ||
-                    Mathf.Abs(hit.position.y - desired.y) > 1.5f)
+                    Mathf.Abs(hit.position.y - desired.y) > 1.5f || NoSpawnZone.Blocked(hit.position, radius))
                     continue;
                 if (!TouchesScenery(hit.position, radius, height))
                     return hit.position;
+            }
+
+            // Sem lugar livre: fica o ponto pedido, menos dentro de uma construção (aí, o ponto de spawn mais perto
+            // que esteja fora delas)
+            if (NoSpawnZone.Blocked(desired) && SpawnPoints != null)
+            {
+                float best = float.MaxValue;
+                Vector3 fallback = desired;
+                foreach (Transform point in SpawnPoints)
+                {
+                    if (!point || NoSpawnZone.Blocked(point.position))
+                        continue;
+                    float distance = (point.position - desired).sqrMagnitude;
+                    if (distance < best)
+                    {
+                        best = distance;
+                        fallback = point.position;
+                    }
+                }
+
+                return fallback;
             }
 
             return desired;

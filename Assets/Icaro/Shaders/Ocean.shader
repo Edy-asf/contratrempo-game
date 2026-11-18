@@ -5,7 +5,8 @@
 // quando ficam menores que um pixel). Luz: Fresnel com o reflexo do céu (as cores vêm do céu da cena pelo OceanSurface,
 // sem sonda de reflexo), brilho do luar com faíscas, corpo da água mais claro no raso e nas cristas, espuma nas cristas
 // e na beira de tudo que sai da água (pela profundidade da cena), transparência no raso e a névoa da cena.
-// Segue o relógio do mundo (KairosClock): para com o tempo congelado.
+// Segue o relógio do mundo (KairosClock): para com o tempo congelado. Nas zonas de água parada (OceanCalmZone: o pátio
+// do Palácio Afogado e a bacia do Santuário) as ondas, as marolas, as faíscas e a espuma somem.
 Shader "Icaro/Ocean"
 {
     Properties
@@ -84,6 +85,10 @@ Shader "Icaro/Ocean"
             // Céu da cena (OceanSurface, a cada quadro)
             float4 _OceanSkyHorizon, _OceanSkyMid, _OceanSkyTop, _OceanAurora;
             float _OceanUseDepth;
+            // Água parada (OceanCalmZone): xy centro, zw meio lado; eixo: xy direção do x local, z faixa de transição
+            float4 _OceanCalm[8];
+            float4 _OceanCalmAxis[8];
+            float _OceanCalmCount;
 
             float _IcaroWorldTime;
             float _IcaroWorldClockOn;
@@ -104,6 +109,24 @@ Shader "Icaro/Ocean"
             };
 
             float Clock() { return lerp(_Time.y, _IcaroWorldTime, _IcaroWorldClockOn); }
+
+            // 1 dentro de uma zona de água parada, 0 longe de todas
+            float Calm(float2 p)
+            {
+                float calm = 0;
+                [loop]
+                for (int k = 0; k < 8; k++)
+                {
+                    if (k >= (int)_OceanCalmCount)
+                        break;
+                    float2 d = p - _OceanCalm[k].xy;
+                    float2 ax = _OceanCalmAxis[k].xy;
+                    float2 local = abs(float2(dot(d, ax), dot(d, float2(-ax.y, ax.x)))) - _OceanCalm[k].zw;
+                    float outside = length(max(local, 0));
+                    calm = max(calm, 1 - saturate(outside / _OceanCalmAxis[k].z));
+                }
+                return calm;
+            }
 
             // Uma onda de Gerstner: direção pelo ângulo em volta do vento, comprimento (m), inclinação
             void Wave(float2 p, float angle, float length, float steep, float t, float spacing, inout float3 offset,
@@ -152,8 +175,9 @@ Shader "Icaro/Ocean"
                 float dist = length(input.positionOS.xz);
                 float fade = saturate(1 - dist / max(_WaveFade, 1));
                 float spacing = max(0.4, dist * 0.0246);   // distância entre os vértices da grade ali
+                float still = 1 - Calm(p);
                 float3 offset, normal;
-                Waves(p, fade * fade, spacing, offset, normal);
+                Waves(p, fade * fade * still, spacing, offset, normal);
                 float3 world = float3(p.x, level, p.y) + offset;
                 o.positionWS = world;
                 o.flat = p;
@@ -230,10 +254,11 @@ Shader "Icaro/Ocean"
 
                 float fade = saturate(1 - distance(p, _WorldSpaceCameraPos.xz) / max(_WaveFade, 1));
                 float footprint = max(length(fwidth(i.flat)), 1e-4);
+                float still = 1 - Calm(p);
                 float3 offset, waveNormal;
-                Waves(p, fade * fade, footprint * 1.5, offset, waveNormal);
+                Waves(p, fade * fade * still, footprint * 1.5, offset, waveNormal);
                 float3 ripple = Ripples(p, footprint);
-                float3 N = normalize(waveNormal + float3(-ripple.x, 0, -ripple.y) * _RippleStrength * 0.18);
+                float3 N = normalize(waveNormal + float3(-ripple.x, 0, -ripple.y) * _RippleStrength * 0.18 * still);
 
                 // Profundidade da água atrás deste pixel (pela cena)
                 float2 uv = i.screen.xy / i.screen.w;
@@ -268,7 +293,8 @@ Shader "Icaro/Ocean"
                 float3 H = normalize(L + V);
                 float nh = saturate(dot(N, H));
                 float spec = pow(nh, _SpecPower) * _SpecStrength + pow(nh, 60) * _Sheen * 0.3;
-                float glint = step(0.93, Hash(floor(p * 14 + floor(Clock() * 6) * 0.37))) * pow(nh, 140) * _Sparkle * 6;
+                float glint = step(0.93, Hash(floor(p * 14 + floor(Clock() * 6) * 0.37))) * pow(nh, 140) * _Sparkle * 6 *
+                              still;
                 color += light.color * (spec + glint) * shadow * (0.4 + fresnel);
 
                 // Espuma: na beira de tudo que sai da água (faixas que chegam à margem) e nas cristas
@@ -278,7 +304,7 @@ Shader "Icaro/Ocean"
                 float foamNoise = saturate(ripple.z * 2 + 0.55);
                 float foam = saturate(shore * shore * (0.55 + bands * 0.6) * foamNoise * 1.6);
                 foam = max(foam, saturate((crest - 0.78) * 4) * foamNoise * _CrestFoam * fade);
-                foam = step(0.42, foam) * saturate(foam + 0.3);
+                foam = step(0.42, foam) * saturate(foam + 0.3) * still;
                 color = lerp(color, _Foam.rgb * (ambient * 1.4 + light.color * 0.5), foam);
 
                 float alpha = lerp(0.35, _Alpha, saturate(waterDepth / max(_ClearDepth, 0.01)));

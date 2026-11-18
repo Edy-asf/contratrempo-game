@@ -41,9 +41,34 @@ namespace Icaro.EditorTools
             }
         }
 
+        // Parte de dentro das construções do Bairro (lado inteiro em x e z, altura), onde inimigo nenhum nasce; os
+        // objetos soltos (PR_) não têm
+        static Vector3 BairroInterior(string model)
+        {
+            switch (model)
+            {
+                case "AR_Bairro_Mercado": return new Vector3(16.6f, 12f, 8.6f);
+                case "AR_Bairro_Termas": return new Vector3(14.6f, 16f, 14.6f);
+                case "AR_Bairro_Templo": return new Vector3(8f, 14f, 13f);
+                case "AR_Bairro_Arco_Rua": return Vector3.zero;
+            }
+
+            if (!model.StartsWith("AR_Bairro_Casa"))
+                return Vector3.zero;
+            Vector2 size = BairroHouseSize(model);
+            return new Vector3(size.x, 16f, size.y);
+        }
+
         static void BairroModel(RuinMesh mesh, MeshData bronze, string model, Vector3 position, Quaternion rotation) =>
-            AutoPiece(model.Replace("AR_", "").Replace("PR_", ""), position, () => AddTowerModel(mesh, PieceBronze(bronze),
-                model, Matrix4x4.TRS(position, rotation, Vector3.one), k_BairroFolder));
+            AutoPiece(model.Replace("AR_", "").Replace("PR_", ""), position, () =>
+            {
+                Matrix4x4 place = Matrix4x4.TRS(position, rotation, Vector3.one);
+                if (!AddTowerModel(mesh, PieceBronze(bronze), model, place, k_BairroFolder))
+                    return;
+                Vector3 inside = BairroInterior(model);
+                if (inside.x > 0f)
+                    AddNoSpawnZone(model.Replace("AR_", ""), place, Vector2.zero, inside);
+            });
 
         // Giro que deixa a frente (+z do modelo) virada para 'target' (no plano)
         static Quaternion BairroFacing(Vector3 from, Vector3 target)

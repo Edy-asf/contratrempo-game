@@ -47,6 +47,8 @@ namespace Icaro.EditorTools
             var random = new System.Random(2323);
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
             float ground = k_Islands[k_Santuario].Height;
+            AddCalmWater("Agua_Parada_Santuario", parent, SL(0f, 0f, 0f), new Vector2(k_BasinHalf * 2f, k_BasinHalf * 2f),
+                1.5f);
 
             // ---- a bacia: paredes de cantaria, o pódio do meio e as pontes ----
             float top = ground + 0.05f;

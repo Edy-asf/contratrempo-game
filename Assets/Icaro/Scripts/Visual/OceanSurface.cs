@@ -30,6 +30,11 @@ namespace Icaro
         static readonly int s_Top = Shader.PropertyToID("_OceanSkyTop");
         static readonly int s_Aurora = Shader.PropertyToID("_OceanAurora");
         static readonly int s_UseDepth = Shader.PropertyToID("_OceanUseDepth");
+        static readonly int s_Calm = Shader.PropertyToID("_OceanCalm");
+        static readonly int s_CalmAxis = Shader.PropertyToID("_OceanCalmAxis");
+        static readonly int s_CalmCount = Shader.PropertyToID("_OceanCalmCount");
+        static readonly Vector4[] s_CalmData = new Vector4[OceanCalmZone.Max];
+        static readonly Vector4[] s_CalmAxisData = new Vector4[OceanCalmZone.Max];
 
         Camera m_DepthCamera;
 
@@ -59,6 +64,7 @@ namespace Icaro
         void Update()
         {
             CopySky();
+            CopyCalmZones();
             if (Application.isPlaying)
                 EnsureDepth();
         }
@@ -90,6 +96,34 @@ namespace Icaro
             Shader.SetGlobalVector(s_Mid, mid * bright);
             Shader.SetGlobalVector(s_Top, top * bright);
             Shader.SetGlobalVector(s_Aurora, aurora);
+        }
+
+        // Água parada (OceanCalmZone): centro e meio lado no plano, o eixo x girado e a faixa de transição
+        static void CopyCalmZones()
+        {
+            int count = 0;
+            foreach (OceanCalmZone zone in OceanCalmZone.Zones)
+            {
+                if (!zone || count >= OceanCalmZone.Max)
+                    continue;
+                Transform t = zone.transform;
+                Vector3 scale = t.lossyScale;
+                float yaw = t.eulerAngles.y * Mathf.Deg2Rad;
+                s_CalmData[count] = new Vector4(t.position.x, t.position.z, Mathf.Abs(scale.x) * 0.5f,
+                    Mathf.Abs(scale.z) * 0.5f);
+                s_CalmAxisData[count] = new Vector4(Mathf.Cos(yaw), Mathf.Sin(yaw), Mathf.Max(0.1f, zone.Feather), 0f);
+                count++;
+            }
+
+            for (int i = count; i < OceanCalmZone.Max; i++)
+            {
+                s_CalmData[i] = Vector4.zero;
+                s_CalmAxisData[i] = new Vector4(1f, 0f, 1f, 0f);
+            }
+
+            Shader.SetGlobalVectorArray(s_Calm, s_CalmData);
+            Shader.SetGlobalVectorArray(s_CalmAxis, s_CalmAxisData);
+            Shader.SetGlobalFloat(s_CalmCount, count);
         }
 
         // Espuma na beira e o raso transparente precisam da profundidade da cena

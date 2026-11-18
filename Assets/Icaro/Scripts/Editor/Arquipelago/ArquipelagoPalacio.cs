@@ -20,6 +20,17 @@ namespace Icaro.EditorTools
         static Vector3 PL(float x, float y, float z) =>
             new Vector3(PalacioCenter.x + x, y, PalacioCenter.z + z);
 
+        // Água parada (OceanCalmZone) num retângulo do plano, em coordenadas do bioma (pedido do usuário em 2026-11-17:
+        // no pátio do Palácio e na bacia do Santuário a água não ondula)
+        static void AddCalmWater(string name, Transform parent, Vector3 center, Vector2 size, float feather)
+        {
+            var zone = new GameObject(name).transform;
+            zone.SetParent(parent, false);
+            zone.localPosition = center;
+            zone.localScale = new Vector3(size.x, 1f, size.y);
+            zone.gameObject.AddComponent<OceanCalmZone>().Feather = feather;
+        }
+
         static float PalacioMoss(Vector3 p)
         {
             // O pódio e o piso das galerias mais limpos no meio; musgo nas beiras e nas partes baixas
@@ -56,6 +67,8 @@ namespace Icaro.EditorTools
             var random = new System.Random(2222);
             float R(float min, float max) => min + (float)random.NextDouble() * (max - min);
             float ground = k_Islands[k_Palacio].Height;
+            AddCalmWater("Agua_Parada_Palacio", parent, PL(0f, k_CourtFloor, (k_CourtSouth + k_CourtNorth) * 0.5f),
+                new Vector2(k_CourtHalfX * 2f, k_CourtNorth - k_CourtSouth), 1.5f);
 
             // ---- o pátio inundado ----
             // Piso de lajes de 4 m (juntas de 6 cm) com o corpo até o fundo do mar

@@ -142,6 +142,38 @@ namespace Icaro.EditorTools
                       $"{seaCount} no mar.");
         }
 
+        // Parte de dentro de cada torre (centro no plano e lado inteiro, no espaço do modelo), onde inimigo nenhum
+        // nasce (pedido do usuário em 2026-11-17): o fuste oco; nas gêmeas as duas torres, no aqueduto só a torre
+        static readonly (string model, Vector2 center, Vector2 size)[] k_TowerInteriors =
+        {
+            ("AR_Torre_Relogio", Vector2.zero, new Vector2(9.6f, 9.6f)),
+            ("AR_Campanario", Vector2.zero, new Vector2(7.2f, 7.2f)),
+            ("AR_Torre_Aneis", Vector2.zero, new Vector2(6.8f, 6.8f)),
+            ("AR_Torres_Gemeas", new Vector2(-9.5f, 0f), new Vector2(7.2f, 7.2f)),
+            ("AR_Torres_Gemeas", new Vector2(9.5f, 0f), new Vector2(7.2f, 7.2f)),
+            ("AR_Torre_Casa", Vector2.zero, new Vector2(10.4f, 8.8f)),
+            ("AR_Torre_Inclinada", Vector2.zero, new Vector2(8f, 8f)),
+            ("AR_Torre_Vigia", Vector2.zero, new Vector2(7f, 7f)),
+            ("AR_Torre_Aqueduto", Vector2.zero, new Vector2(9.6f, 9.6f)),
+            ("AR_Toco_Oco", Vector2.zero, new Vector2(13f, 13f)),
+        };
+
+        // Caixa sem spawn (NoSpawnZone) presa à peça em montagem: 'size' é o lado inteiro, da base para cima
+        static void AddNoSpawnZone(string name, Matrix4x4 place, Vector2 center, Vector3 size)
+        {
+            Transform parent = PieceParent(s_PieceWorld);
+            if (!parent)
+                return;
+            var zone = new GameObject("SemSpawn_" + name).transform;
+            zone.SetParent(parent, false);
+            zone.position = place.MultiplyPoint3x4(new Vector3(center.x, size.y / 2f - 1f, center.y));
+            zone.rotation = place.rotation;
+            zone.localScale = Vector3.one;
+            Vector3 lossy = zone.lossyScale;
+            zone.localScale = new Vector3(size.x / lossy.x, size.y / lossy.y, size.z / lossy.z);
+            zone.gameObject.AddComponent<NoSpawnZone>();
+        }
+
         static (float, float) TowerFootprint(string model)
         {
             foreach ((string m, float hx, float hz) in k_TowerModels)
@@ -193,6 +225,9 @@ namespace Icaro.EditorTools
             Matrix4x4 place = Matrix4x4.TRS(basePoint, rotation, Vector3.one);
             if (!AddTowerModel(mesh, bronze, model, place))
                 return;
+            foreach ((string m, Vector2 center, Vector2 size) in k_TowerInteriors)
+                if (m == model)
+                    AddNoSpawnZone(model.Replace("AR_", ""), place, center, new Vector3(size.x, 45f, size.y));
             (float hx, float hz) = TowerFootprint(model);
             Reserve(basePoint, new Vector2(hx + 1f, hz + 1f), yaw);
 
@@ -265,27 +300,13 @@ namespace Icaro.EditorTools
                         target = mesh.Tones[(tone - 1) % mesh.Tones.Length];
                     else if (name.StartsWith("MAT_Vao"))
                         target = mesh.Dark;
+                    else if (name.StartsWith("MAT_Abertura"))
+                        target = mesh.Openings;   // portas e janelas modeladas no Blender, UV no atlas das aberturas
                     else if (name.StartsWith("MAT_Bronze"))
                         target = bronze;
                     else
                         target = mesh.Tones[0];
                     int[] triangles = source.GetTriangles(sub);
-                    if (name.StartsWith("MAT_Vao"))
-                    {
-                        // Vãos: portas e janelas de verdade (ArquipelagoOpenings); o resto continua escuro
-                        var positions = new List<Vector3>(vertices.Length);
-                        var worldNormals = new List<Vector3>(vertices.Length);
-                        for (int i = 0; i < vertices.Length; i++)
-                        {
-                            positions.Add(matrix.MultiplyPoint3x4(vertices[i]));
-                            worldNormals.Add(normals.Length > i ? matrix.MultiplyVector(normals[i]).normalized : Vector3.up);
-                        }
-
-                        AddModelOpenings(mesh, positions, worldNormals, new List<int>(triangles),
-                            place.MultiplyVector(Vector3.up).normalized);
-                        continue;
-                    }
-
                     var map = new Dictionary<int, int>();
                     foreach (int index in triangles)
                     {
