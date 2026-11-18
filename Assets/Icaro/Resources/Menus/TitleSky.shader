@@ -1,7 +1,7 @@
 // Fundo da tela de início (pedido do usuário em 2026-11-18): céu preto em pixels grandes como na cutscene da cápsula,
-// com estrelas em três camadas que deslizam devagar e cintilam, estrelas cadentes, um cometa de tempos em tempos, o sol
-// eclipsado (disco preto, coroa respirando com o vento solar correndo para fora e erupções subindo da borda, alinhado
-// ao último O do título) e Kairós na lateral esquerda, iluminado por trás, girando devagar, com nuvens soltas,
+// com estrelas paradas em três camadas que cintilam, o sol eclipsado (disco preto, coroa respirando com o vento solar
+// correndo para fora, alinhado ao último O do título; cometa, estrelas cadentes, erupções e estrelas deslizando foram
+// recusados pelo usuário) e Kairós na lateral esquerda, iluminado por trás, girando devagar, com nuvens soltas,
 // relâmpagos lilases no lado escuro e uma lua pequena que passa na frente dele. Tudo calculado por célula de pixel (a
 // tela dividida em ~270 linhas), com paleta em degraus e pontilhado Bayer, sem estado: cada coisa é função do relógio.
 // Só o disco do eclipse é feito na resolução cheia, para encaixar no anel da letra. Usado numa RawImage em tela cheia
@@ -57,8 +57,6 @@ Shader "Icaro/TitleSky"
             static const float3 k_Planet[8] = { float3(6, 9, 14), float3(11, 18, 25), float3(17, 29, 38), float3(26, 42, 54),
                                                float3(52, 58, 70), float3(130, 86, 74), float3(214, 136, 88), float3(250, 196, 140) };
             static const float3 k_Atmo[5] = { float3(0, 0, 0), float3(18, 34, 56), float3(40, 70, 100), float3(90, 70, 80), float3(200, 120, 80) };
-            static const float3 k_Meteor[4] = { float3(0, 0, 0), float3(60, 70, 110), float3(150, 170, 220), float3(240, 245, 255) };
-            static const float3 k_Comet[5] = { float3(0, 0, 0), float3(20, 40, 60), float3(60, 110, 140), float3(140, 200, 220), float3(230, 250, 255) };
             static const float3 k_Bolt[4] = { float3(0, 0, 0), float3(60, 50, 110), float3(150, 120, 230), float3(230, 220, 255) };
             static const float3 k_Moon[6] = { float3(10, 10, 14), float3(24, 22, 28), float3(46, 42, 48), float3(110, 90, 84),
                                              float3(220, 170, 130), float3(250, 220, 190) };
@@ -107,17 +105,10 @@ Shader "Icaro/TitleSky"
 
             int Step(float v, float d, int n) { return clamp((int)round(saturate(v) * n + d * 0.9), 0, n); }
 
-            float SegDist(float2 q, float2 a, float2 b, out float t)
+            // Uma camada de estrelas paradas, cintilando
+            float3 Stars(float2 cell, float seed, float density, float dim)
             {
-                float2 v = b - a;
-                t = saturate(dot(q - a, v) / max(dot(v, v), 1e-6));
-                return length(q - (a + t * v));
-            }
-
-            // Uma camada de estrelas: o campo desliza para a esquerda e um pouco para cima, de pixel em pixel
-            float3 Stars(float2 cell, float seed, float speed, float density, float dim)
-            {
-                float2 s = floor(cell + float2(_T * speed, -_T * speed * 0.18));
+                float2 s = cell;
                 float3 result = 0;
                 [unroll] for (int n = 0; n < 5; n++)
                 {
@@ -136,80 +127,6 @@ Shader "Icaro/TitleSky"
                     result = max(result, col * (0.25 + 0.75 * b) * twinkle * dim * (n == 0 ? 1 : 0.35));
                 }
                 return result;
-            }
-
-            // Estrela cadente: um evento por janela de tempo, sorteado pela janela
-            float Meteor(float2 p, float chan, float k, float2 sky)
-            {
-                float period = chan < 0.5 ? 4.1 : 6.7, dur = chan < 0.5 ? 0.8 : 0.65;
-                float tt = _T + chan * 1.9;
-                float slot = floor(tt / period);
-                float u = (tt - slot * period) / dur;
-                if (u > 1 || Hash(float2(slot, 50 + chan)) < 0.25)
-                    return 0;
-                float2 start = float2((0.15 + 0.7 * Hash(float2(slot, 1 + chan * 7))) * sky.x,
-                                      (0.55 + 0.4 * Hash(float2(slot, 2 + chan * 7))) * sky.y);
-                float ang = radians(200 + 50 * Hash(float2(slot, 3 + chan * 7)));
-                float len = (60 + 60 * Hash(float2(slot, 4 + chan * 7))) * k;
-                float2 dir = float2(cos(ang), sin(ang));
-                float2 head = start + dir * len * u * 1.6;
-                float2 tail = head - dir * len * 0.35 * min(1, u * 4);
-                float t;
-                float d = SegDist(p, tail, head, t);
-                return d < 0.75 ? pow(t, 1.5) * pow(1 - u, 0.7) : 0;
-            }
-
-            // Cometa: cruza a tela a cada 38 s, com a cauda para longe do sol
-            float Comet(float2 p, float2 e, float k, float2 sky)
-            {
-                float period = 38;
-                float slot = floor(_T / period);
-                float u = (_T - slot * period) / period;
-                if (u > 0.75)
-                    return 0;
-                u /= 0.75;
-                float2 head = float2((1.05 - 1.2 * u) * sky.x, (0.70 + 0.2 * Hash(float2(slot, 80))) * sky.y - 0.08 * sky.y * u);
-                float2 td = normalize(head - e);
-                float2 v = p - head;
-                float along = dot(v, td);
-                float perp = abs(dot(v, float2(-td.y, td.x)));
-                float L = 70 * k;
-                float width = 0.8 + along / L * 6;
-                float tailV = along > 0 && along < L ? saturate(1 - perp / width) * pow(saturate(1 - along / L), 1.3) : 0;
-                tailV *= 0.55 + 0.45 * Noise(float2(along / 6 - _T * 2, perp / 3));
-                float headV = saturate(1.6 - length(v) / 1.4);
-                return max(tailV * 0.8, headV);
-            }
-
-            // Erupções: arcos que sobem da borda do sol e se desfazem, em dois ritmos
-            float Prominences(float dE, float ang, float rd)
-            {
-                float best = 0;
-                [unroll] for (int c = 0; c < 2; c++)
-                {
-                    float period = c == 0 ? 5.3 : 8.9;
-                    float tt = _T + c * 2.4;
-                    float slot = floor(tt / period);
-                    float u = (tt - slot * period) / (period * 0.8);
-                    if (u > 1)
-                        continue;
-                    float a = Hash(float2(slot, 120 + c)) * 6.2831853;
-                    float w = 0.18 + 0.14 * Hash(float2(slot, 130 + c));
-                    float hmax = rd * (0.55 + 0.6 * Hash(float2(slot, 140 + c)));
-                    float grow = min(1, u / 0.45), fade = 1 - max(0, (u - 0.55) / 0.45);
-                    float da = atan2(sin(ang - a), cos(ang - a));
-                    float x = da / w;
-                    if (abs(x) >= 1)
-                        continue;
-                    float height = hmax * grow * sqrt(saturate(1 - x * x));
-                    float r = dE - rd;
-                    float thick = 0.9 + 0.6 * (1 - abs(x));
-                    if (abs(r - height) < thick && r > -0.5)
-                        best = max(best, 0.9 * fade);
-                    else if (r > 0 && r < height)
-                        best = max(best, 0.35 * fade);
-                }
-                return best;
             }
 
             fixed4 frag(v2f i) : SV_Target
@@ -231,23 +148,15 @@ Shader "Icaro/TitleSky"
                 float baseV = 0.10 + 0.55 * neb * (0.4 + 0.6 * neb2) + 0.35 * exp(-dE / (110 * k));
                 float3 col = k_Sky[Step(baseV * 0.55, dither, 4)];
 
-                // Estrelas em três camadas (as de longe fracas e lentas)
-                col = max(col, Stars(cell, 0, 0.35 * k, 0.0022, 0.55));
-                col = max(col, Stars(cell, 311, 0.8 * k, 0.0016, 0.8));
-                col = max(col, Stars(cell, 733, 1.6 * k, 0.0009, 1.0));
+                // Estrelas em três camadas (as de longe mais fracas)
+                col = max(col, Stars(cell, 0, 0.0022, 0.55));
+                col = max(col, Stars(cell, 311, 0.0016, 0.8));
+                col = max(col, Stars(cell, 733, 0.0009, 1.0));
 
-                float comet = Comet(p, e, k, sky);
-                if (comet > 0.04)
-                    col = max(col, k_Comet[Step(comet, dither, 4)]);
-                float meteor = max(Meteor(p, 0, k, sky), Meteor(p, 1, k, sky));
-                if (meteor > 0.03)
-                    col = max(col, k_Meteor[Step(meteor, dither, 3)]);
-
-                // Coroa: raios girando bem devagar, respirando, com manchas correndo para fora; e as erupções
+                // Coroa: raios girando bem devagar, respirando, com manchas correndo para fora
                 if (_Eclipse.z > 0)
                 {
-                    float angRaw = atan2(p.y - e.y, p.x - e.x);
-                    float ang = angRaw + _T * 0.004;
+                    float ang = atan2(p.y - e.y, p.x - e.x) + _T * 0.004;
                     float rays = 0.5 * sin(ang * 5 + 1.3) + 0.8 * sin(ang * 9 + 4.1) + 0.6 * sin(ang * 14 + 2.2) +
                                  0.45 * sin(ang * 23 + 5.0) + 0.35 * sin(ang * 37 + 0.7) + 0.25 * sin(ang * 61 + 3.3);
                     rays = pow(saturate(rays / 2.95 * 0.8 + 0.5), 2.2);
@@ -257,7 +166,6 @@ Shader "Icaro/TitleSky"
                     float corona = exp(-outD / (rd * 0.18 * breath)) * 0.95 +
                                    exp(-outD / (rd * (0.35 + 1.5 * rays) * (0.7 + 0.6 * flow) * breath)) * 0.55 +
                                    exp(-outD / (rd * 3.0)) * 0.12;
-                    corona = max(corona, Prominences(dE, angRaw, rd));
                     corona *= dE > rd * 0.95 ? 1 : 0;
                     col = max(col, k_Corona[Step(corona, dither, 6)]);
                 }
