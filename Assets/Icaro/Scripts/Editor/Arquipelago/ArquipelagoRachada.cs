@@ -13,13 +13,13 @@ namespace Icaro.EditorTools
         // Ângulos das três fendas (graus, 0 = leste, 90 = norte), raio do poço do meio e alturas dos três pedaços
         // (pedaço entre a fenda i e a i+1: 0 = sul, 1 = leste, 2 = oeste)
         static readonly float[] k_RachadaCracks = { 100f, 220f, 335f };
-        const float k_RachadaPit = 5f;   // células (era 3,5)
+        const float k_RachadaPit = 7f;   // células (era 3,5, depois 5)
         static readonly float[] k_RachadaHeights = { 3f, 4.5f, 6f };
 
-        // Meia largura da fenda (células) a 'r' células do meio (1,6 célula a mais desde 2026-11-17, pedido do usuário:
-        // os pedaços quase se encostavam)
+        // Meia largura da fenda (células) a 'r' células do meio (pedidos do usuário em 2026-11-17: 1,6 célula a mais,
+        // os pedaços quase se encostavam; depois mais 2 células, ~19 m de fenda, o vão ainda era curto)
         static float RachadaCrackHalf(int crack, float r) =>
-            2.75f + 0.35f * Mathf.Sin(r * 0.55f + crack * 2.1f) + 0.25f * Mathf.Sin(r * 1.7f + crack) +
+            4.75f + 0.35f * Mathf.Sin(r * 0.55f + crack * 2.1f) + 0.25f * Mathf.Sin(r * 1.7f + crack) +
             Mathf.Max(0f, 0.6f - r * 0.05f);
 
         // Pedaço da célula pelo ângulo em volta do meio
@@ -102,7 +102,7 @@ namespace Icaro.EditorTools
             Vector3 center = CellToWorld(island.Center, 0f);
 
             // ---- pontes de rocha naturais: uma em cada fenda (a do oeste-sul com duas) ----
-            (int crack, float r)[] arches = { (1, 9f), (1, 20f), (2, 13f) };
+            (int crack, float r)[] arches = { (1, 11f), (1, 22f), (2, 15f) };
             foreach ((int crack, float r) in arches)
             {
                 (Vector3 middle, Vector3 across) = RachadaCrackPoint(crack, r);
@@ -113,7 +113,7 @@ namespace Icaro.EditorTools
 
             // ---- a torre tombada por cima da fenda do norte, do leste (4,5 m) ao oeste (6 m) ----
             {
-                (Vector3 middle, Vector3 across) = RachadaCrackPoint(0, 14f);
+                (Vector3 middle, Vector3 across) = RachadaCrackPoint(0, 16f);
                 Vector3 a = FirstGround(middle, across), b = FirstGround(middle, -across);
                 if (a.y > b.y)
                     (a, b) = (b, a);
@@ -140,15 +140,15 @@ namespace Icaro.EditorTools
             // ---- beiras das fendas levantadas em lascas (a ilha abrindo) ----
             for (int crack = 0; crack < k_RachadaCracks.Length; crack++)
             {
-                for (float r = 6f; r < 30f; r += R(3.2f, 4.6f))
+                for (float r = 8f; r < 33f; r += R(3.2f, 4.6f))
                 {
                     (Vector3 middle, Vector3 across) = RachadaCrackPoint(crack, r);
                     foreach (float s in new[] { -1f, 1f })
                     {
                         if (random.NextDouble() < 0.35)
                             continue;
-                        Vector3 edge = FirstGround(middle, across * s, 12f);
-                        if (Vector3.Distance(new Vector3(edge.x, 0f, edge.z), middle) > 10.5f)
+                        Vector3 edge = FirstGround(middle, across * s, 16f);
+                        if (Vector3.Distance(new Vector3(edge.x, 0f, edge.z), middle) > 14.5f)
                             continue;
                         if (s_ConnectionPoints.Exists(q => Vector3.Distance(new Vector3(q.x, 0f, q.z),
                                 new Vector3(edge.x, 0f, edge.z)) < 5f))

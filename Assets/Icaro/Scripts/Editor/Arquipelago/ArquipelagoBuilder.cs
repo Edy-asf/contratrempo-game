@@ -136,7 +136,7 @@ namespace Icaro.EditorTools
             // 14 Cemitério de Anéis: a ilha central (os anéis são ruínas em volta dela)
             new Island { Center = new Vector2(170, 1095), RadiusX = 11f, RadiusZ = 11f, Height = 2f, Arena = 5, Seed = 15 },
             // 15 Ilha Rachada (sala 11): partida em três pedaços pelas fendas (ShapeRachada dá as alturas)
-            new Island { Center = new Vector2(150, 425), RadiusX = 33, RadiusZ = 28, Height = 3f, Arena = 6, Seed = 16 },
+            new Island { Center = new Vector2(150, 425), RadiusX = 36, RadiusZ = 31, Height = 3f, Arena = 6, Seed = 16 },
             // 16 Palácio Afogado (sala 13): o chão do palácio (pátio, galerias, trono e torres são ruínas)
             new Island { Center = new Vector2(150, 760), RadiusX = 36, RadiusZ = 31, Height = 2f, Arena = 7, Seed = 17 },
             // 17 Santuário dos Guardiões (sala 14): o claustro em volta da bacia (ShapeSantuario abre a bacia)
