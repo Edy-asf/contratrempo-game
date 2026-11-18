@@ -85,7 +85,6 @@ namespace Icaro
             Color target = TargetColor;
             target.a = color.a;
             m_Image.color = Color.Lerp(color, target, TargetBlend);
-            m_Image.enabled = GameSettings.CrosshairEnabled;
         }
 
         public static int PixelScale => Mathf.Max(1, Mathf.FloorToInt(Screen.height / 1080f + 0.25f));

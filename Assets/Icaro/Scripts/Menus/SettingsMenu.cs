@@ -11,7 +11,7 @@ namespace Icaro
     // a aba aberta fica num painel de vidro à direita, com "Restaurar padrão" (só daquela aba). Abas:
     // - Jogo: mira assistida e intensidade, números de dano, marcador de acerto, tremor de câmera, setas de ameaça,
     //   contador de FPS.
-    // - Mira: liga e desliga a mira, formato (colchetes do Ícaro, cruz, cruz em T, círculo, só o ponto), cor, opacidade,
+    // - Mira: liga e desliga a mira assistida (a mesma opção da aba Jogo), formato (colchetes do Ícaro, cruz, cruz em T, círculo, só o ponto), cor, opacidade,
     //   comprimento, espessura, espaço central, ponto, contorno e o âmbar com alvo; a prévia fica à direita, num fundo
     //   escuro, num claro e ampliada 4x, e muda na hora (CrosshairGraphic, a mesma da mira do jogo).
     // - Vídeo: modo de tela, resolução, qualidade, VSync, limite de FPS, escala de renderização, sombras, brilho,
@@ -219,8 +219,7 @@ namespace Icaro
             // 11 linhas: passo um pouco menor para caberem no painel
             float Y(int row) => -row * 52f;
             string Pixels(float v) => $"{Mathf.RoundToInt(v)} px";
-            m_Rows.Toggle(c, "Mostrar mira", Y(0), () => GameSettings.CrosshairEnabled,
-                v => GameSettings.CrosshairEnabled = v);
+            m_Rows.Toggle(c, "Mira assistida", Y(0), () => GameSettings.AimAssist, v => GameSettings.AimAssist = v);
             m_Rows.Choice(c, "Estilo", Y(1), () => GameSettings.CrosshairStyles, () => GameSettings.CrosshairStyle,
                 v => GameSettings.CrosshairStyle = v);
             m_Rows.Choice(c, "Cor", Y(2), () => GameSettings.CrosshairColorNames, () => GameSettings.CrosshairColor,

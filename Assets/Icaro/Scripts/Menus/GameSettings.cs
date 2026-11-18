@@ -33,7 +33,6 @@ namespace Icaro
         }
 
         // ---------- Mira (aba própria; CrosshairGraphic desenha) ----------
-        public static bool CrosshairEnabled = true;  // desligada, nada aparece no centro da tela
         public static int CrosshairStyle;            // CrosshairShape
         public static int CrosshairColor;            // índice em CrosshairColors
         public static float CrosshairOpacity = 0.85f;
@@ -144,7 +143,6 @@ namespace Icaro
             ShowFps = GetBool("MostrarFps", ShowFps);
             EnemyHighlight = PlayerPrefs.GetFloat(k_Prefix + "DestaqueInimigos", EnemyHighlight);
 
-            CrosshairEnabled = GetBool("MiraLigada", CrosshairEnabled);
             CrosshairStyle = PlayerPrefs.GetInt(k_Prefix + "MiraEstilo", CrosshairStyle);
             CrosshairColor = PlayerPrefs.GetInt(k_Prefix + "MiraCor", CrosshairColor);
             CrosshairOpacity = PlayerPrefs.GetFloat(k_Prefix + "MiraOpacidade", CrosshairOpacity);
@@ -193,7 +191,6 @@ namespace Icaro
             SetBool("MostrarFps", ShowFps);
             PlayerPrefs.SetFloat(k_Prefix + "DestaqueInimigos", EnemyHighlight);
 
-            SetBool("MiraLigada", CrosshairEnabled);
             PlayerPrefs.SetInt(k_Prefix + "MiraEstilo", CrosshairStyle);
             PlayerPrefs.SetInt(k_Prefix + "MiraCor", CrosshairColor);
             PlayerPrefs.SetFloat(k_Prefix + "MiraOpacidade", CrosshairOpacity);
@@ -289,7 +286,6 @@ namespace Icaro
                     EnemyHighlight = 0.7f;
                     break;
                 case 1:
-                    CrosshairEnabled = true;
                     CrosshairStyle = 0;
                     CrosshairColor = 0;
                     CrosshairOpacity = 0.85f;
