@@ -51,9 +51,10 @@ namespace Icaro.EditorTools
         // das pontas dos patamares (deixava um poço entre o platô e a escadaria)
         static float StairCut(float wx, float wz, float raw)
         {
-            // A faixa ao lado vai uma célula além dos 2,5 m e as pontas uma célula além dos patamares (2026-11-17: a
-            // média dos cantos do chão subia a rocha por cima do guarda-corpo e para dentro da quina dos patamares)
-            const float margin = 2.5f + k_Cell, endMargin = k_Cell + 0.2f;
+            // A faixa ao lado vai uma célula além dos 2,5 m (2026-11-17: a média dos cantos do chão subia a rocha por cima
+            // do guarda-corpo). Nas pontas, nada além dos patamares: cortar ali (tentado no mesmo dia) abriu de novo o
+            // buraco na frente da escadaria e deixou as muretas das pontas no ar; a rocha da quina fica com o StairRockFill
+            const float margin = 2.5f + k_Cell, endMargin = 0f;
             float west = k_StairX0 - k_StairLanding, east = k_StairX1 + k_StairLanding;
             if (wx < west - k_ArrivalExtra - endMargin || wx > east + endMargin || wz < k_StairSouth - margin ||
                 wz > k_StairSouth + 4f * k_StairLane + margin)

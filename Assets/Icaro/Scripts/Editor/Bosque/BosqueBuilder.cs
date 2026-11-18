@@ -778,7 +778,8 @@ namespace Icaro.EditorTools
             System.Action<Scene, Transform> extend)
         {
             s_SceneName = sceneName;
-            // Guarda o que o usuário mexeu na cena aberta antes de apagá-la (ajustes manuais)
+            // Guarda os ajustes de relevo e o que o usuário mexeu na cena aberta antes de apagá-la (ajustes manuais)
+            BosqueTerrainPatches.BeginGeneration();
             ManualAdjustmentsTool.AutoSave(ScenePath);
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
@@ -880,6 +881,7 @@ namespace Icaro.EditorTools
                     spawns += PlaceSpawns(rooms[i].arena, rooms[i].room);
                 }
 
+                BosqueTerrainPatches.PlaceInScene();
                 EditorSceneManager.MarkSceneDirty(scene);
                 EditorSceneManager.SaveScene(scene);
                 EditorUtility.DisplayProgressBar("Bosque", "Oclusão (alguns minutos)", 0.97f);
@@ -894,6 +896,7 @@ namespace Icaro.EditorTools
             finally
             {
                 ManualAdjustmentsTool.End();
+                BosqueTerrainPatches.EndGeneration();
                 GridSceneKit.ActiveBatch = null;
                 ArquipelagoRuinKit.Vines = null;
                 EditorUtility.ClearProgressBar();
@@ -1104,8 +1107,9 @@ namespace Icaro.EditorTools
 
         // Relevo de fundo (metros): o platô da queda ao sul, os morros da planta e duas camadas de ruído; perto da
         // borda norte desce ao 0 (o desfiladeiro da Via começa nessa altura). A cratera não entra aqui: é somada
-        // depois, em detalhe (BosqueCrater)
-        static float BaseTerrain(float wx, float wz) => StairCut(wx, wz, RawTerrain(wx, wz));
+        // depois, em detalhe (BosqueCrater). Por cima, o corte da escadaria e os ajustes de relevo à mão (BosqueTerrainPatches)
+        static float BaseTerrain(float wx, float wz) =>
+            BosqueTerrainPatches.Apply(wx, wz, StairCut(wx, wz, RawTerrain(wx, wz)));
 
         static float RawTerrain(float wx, float wz)
         {
