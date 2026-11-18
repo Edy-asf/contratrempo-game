@@ -5,37 +5,32 @@ using UnityEngine.UI;
 
 namespace Icaro
 {
-    // Mira do Ícaro: um ponto central e dois colchetes [ ] cuja área interna é a zona da assistência de mira
-    // (AimAssistSettings.ZoneRadius x intensidade, em fração da altura da tela, então colchetes e detecção nunca
-    // ficam diferentes). Com um alvo válido na zona, os colchetes se aproximam e ficam âmbar, e um losango discreto
-    // marca o inimigo escolhido. Depuração (AimAssistSettings.DebugView ou a tecla): desenha o círculo da zona e
+    // Mira do Ícaro, desenhada pelos ajustes da aba Mira das configurações (CrosshairGraphic): por padrão um ponto
+    // central e dois colchetes [ ] cuja área interna é a zona da assistência de mira (AimAssistSettings.ZoneRadius x
+    // intensidade, em fração da altura da tela, então colchetes e detecção nunca ficam diferentes); o jogador pode
+    // trocar por cruz, cruz em T, círculo ou só o ponto. Com um alvo válido na zona, os colchetes se aproximam, a mira
+    // fica âmbar (se ligado) e um losango discreto marca o inimigo escolhido. Depuração (AimAssistSettings.DebugView ou a tecla): desenha o círculo da zona e
     // marca o alvo em vermelho. Esconde a mira por sprite do Microgame (CrosshairManager), sem editá-lo.
     public class AimAssistHUD : MonoBehaviour
     {
         public AimAssist Assist;
 
-        public Color IdleColor = new Color(0.85f, 0.95f, 1f, 0.85f);
         public Color TargetColor = new Color(1f, 0.72f, 0.2f, 1f);
         public Color DebugColor = new Color(1f, 0.25f, 0.2f, 0.9f);
 
         [Tooltip("Quanto os colchetes se aproximam com alvo (1 = não se mexem)")]
         public float TargetSqueeze = 0.88f;
 
-        const float k_Thickness = 2.5f;
-        const float k_TickLength = 9f;
         const int k_DebugDots = 32;
 
         Canvas m_Canvas;
-        RectTransform m_Left;
-        RectTransform m_Right;
-        readonly List<Image> m_BracketParts = new List<Image>();
-        Image m_Dot;
+        CrosshairGraphic m_Crosshair;
         RectTransform m_Marker;
         Image m_MarkerImage;
         readonly List<RectTransform> m_DebugRing = new List<RectTransform>();
         GameObject m_HiddenCrosshair;
         float m_Squeeze = 1f;
-        Color m_Color;
+        float m_Blend;
 
         void Start()
         {
@@ -43,9 +38,11 @@ namespace Icaro
             Transform root = m_Canvas.transform;
             var center = new Vector2(0.5f, 0.5f);
 
-            m_Left = Bracket(root, -1f);
-            m_Right = Bracket(root, 1f);
-            m_Dot = ItemUI.Panel("Ponto", root, center, Vector2.zero, Vector2.one * 4f, IdleColor);
+            RectTransform crosshair = ItemUI.Rect("Retícula", root, center, Vector2.zero, Vector2.one);
+            crosshair.gameObject.AddComponent<RawImage>();
+            m_Crosshair = crosshair.gameObject.AddComponent<CrosshairGraphic>();
+            m_Crosshair.SnapToScreenCenter = true;
+            m_Crosshair.ManualTick = true;
 
             m_MarkerImage = ItemUI.Panel("Alvo", root, new Vector2(0f, 0f), Vector2.zero, Vector2.one * 12f, TargetColor);
             m_Marker = m_MarkerImage.rectTransform;
@@ -60,22 +57,7 @@ namespace Icaro
                 dot.gameObject.SetActive(false);
             }
 
-            m_Color = IdleColor;
             HideMicrogameCrosshair();
-        }
-
-        // Colchete: barra vertical com duas pontas para dentro (side -1 = "[", +1 = "]")
-        RectTransform Bracket(Transform parent, float side)
-        {
-            RectTransform bracket = ItemUI.Rect(side < 0f ? "Colchete_E" : "Colchete_D", parent, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.one);
-            m_BracketParts.Add(ItemUI.Panel("Barra", bracket, new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(k_Thickness, 1f), IdleColor));
-            m_BracketParts.Add(ItemUI.Panel("Topo", bracket, new Vector2(0.5f, 1f), Vector2.zero,
-                new Vector2(k_TickLength, k_Thickness), IdleColor));
-            m_BracketParts.Add(ItemUI.Panel("Base", bracket, new Vector2(0.5f, 0f), Vector2.zero,
-                new Vector2(k_TickLength, k_Thickness), IdleColor));
-            return bracket;
         }
 
         void HideMicrogameCrosshair()
@@ -107,33 +89,14 @@ namespace Icaro
             bool hasTarget = Assist.PreviewTarget;
             float dt = Time.unscaledDeltaTime;
             m_Squeeze = Mathf.MoveTowards(m_Squeeze, hasTarget ? TargetSqueeze : 1f, dt * 2.5f);
-            m_Color = Color.Lerp(m_Color, hasTarget ? TargetColor : IdleColor, 1f - Mathf.Exp(-14f * dt));
-
-            float x = radius * m_Squeeze;
-            float height = radius * 2f * m_Squeeze;
-            PlaceBracket(m_Left, -x, height, -1f);
-            PlaceBracket(m_Right, x, height, 1f);
-            foreach (Image part in m_BracketParts)
-                part.color = m_Color;
-            m_Dot.color = m_Color;
+            bool tint = hasTarget && GameSettings.CrosshairTargetTint;
+            m_Blend = Mathf.Lerp(m_Blend, tint ? 1f : 0f, 1f - Mathf.Exp(-14f * dt));
+            m_Crosshair.BracketZone = zone * m_Squeeze;
+            m_Crosshair.TargetBlend = m_Blend;
+            m_Crosshair.Tick();
 
             UpdateMarker(hasTarget, settings.DebugView);
             UpdateDebugRing(settings.DebugView, radius);
-        }
-
-        void PlaceBracket(RectTransform bracket, float x, float height, float side)
-        {
-            bracket.anchoredPosition = new Vector2(x, 0f);
-            bracket.sizeDelta = new Vector2(k_TickLength * 2f, height);
-            // As pontas apontam para dentro da zona
-            for (int i = 0; i < bracket.childCount; i++)
-            {
-                var part = (RectTransform)bracket.GetChild(i);
-                if (part.name == "Barra")
-                    part.sizeDelta = new Vector2(k_Thickness, height);
-                else
-                    part.anchoredPosition = new Vector2(-side * k_TickLength * 0.5f, 0f);
-            }
         }
 
         // Losango sobre o ponto de mira do alvo (vermelho na depuração)

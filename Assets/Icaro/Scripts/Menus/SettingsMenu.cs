@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace Icaro
 {
@@ -10,6 +11,9 @@ namespace Icaro
     // a aba aberta fica num painel de vidro à direita, com "Restaurar padrão" (só daquela aba). Abas:
     // - Jogo: mira assistida e intensidade, números de dano, marcador de acerto, tremor de câmera, setas de ameaça,
     //   contador de FPS.
+    // - Mira: liga e desliga a mira, formato (colchetes do Ícaro, cruz, cruz em T, círculo, só o ponto), cor, opacidade,
+    //   comprimento, espessura, espaço central, ponto, contorno e o âmbar com alvo; a prévia fica à direita, num fundo
+    //   escuro, num claro e ampliada 4x, e muda na hora (CrosshairGraphic, a mesma da mira do jogo).
     // - Vídeo: modo de tela, resolução, qualidade, VSync, limite de FPS, escala de renderização, sombras, brilho,
     //   campo de visão e intensidade dos efeitos de tempo na tela.
     // - Áudio: volume geral e da música.
@@ -18,7 +22,8 @@ namespace Icaro
     // aplicado e salvo na hora (GameSettings).
     public class SettingsMenu
     {
-        static readonly string[] k_Tabs = { "Jogo", "Vídeo", "Áudio", "Controles" };
+        static readonly string[] k_Tabs = { "Jogo", "Mira", "Vídeo", "Áudio", "Controles" };
+        const int k_CrosshairTab = 1;
         const float k_RowStep = 55f;
         const float k_TabFade = 0.18f;
 
@@ -35,6 +40,7 @@ namespace Icaro
         Action m_Back;
         int m_Tab;
         float m_TabAge;
+        float m_ContentX;
         bool m_Closing;
 
         public bool IsWaitingKey => m_Rows.Waiting != null;
@@ -130,7 +136,7 @@ namespace Icaro
             m_TabAge += Time.unscaledDeltaTime;
             float u = Mathf.Clamp01(m_TabAge / k_TabFade);
             m_ContentGroup.alpha = Mathf.Ceil(u * 4f) / 4f;
-            m_Content.anchoredPosition = new Vector2(Mathf.Round((1f - u * (2f - u)) * 24f / 3f) * 3f, -96f);
+            m_Content.anchoredPosition = new Vector2(m_ContentX + Mathf.Round((1f - u * (2f - u)) * 24f / 3f) * 3f, -96f);
         }
 
         void Close()
@@ -150,16 +156,26 @@ namespace Icaro
                 UnityEngine.Object.Destroy(m_Content.GetChild(i).gameObject);
             m_Header.text = k_Tabs[tab].ToUpperInvariant();
 
+            // Na aba Mira as linhas ficam à esquerda e a prévia à direita do painel
+            RectTransform panel = (RectTransform)m_Content.parent;
+            bool crosshair = tab == k_CrosshairTab;
+            m_ContentX = crosshair ? -(k_PreviewWidth + 50f) * 0.5f : 0f;
+            m_Content.sizeDelta = new Vector2(crosshair ? -(k_PreviewWidth + 70f) : -20f, 580f);
+            m_Rows.ControlWidth = crosshair ? 330f : 430f;
+            Transform preview = panel.Find("Previa_Mira");
+            if (preview)
+                UnityEngine.Object.Destroy(preview.gameObject);
+
             switch (tab)
             {
                 case 0: BuildGame(); break;
-                case 1: BuildVideo(); break;
-                case 2: BuildAudio(); break;
+                case k_CrosshairTab: BuildCrosshair(panel); break;
+                case 2: BuildVideo(); break;
+                case 3: BuildAudio(); break;
                 default: BuildControls(); break;
             }
 
             // O botão de restaurar fica no cabeçalho do painel, mas entra na lista depois das linhas (último com W/S)
-            RectTransform panel = (RectTransform)m_Content.parent;
             Transform old = panel.Find("Botao_Restaurar padrão");
             if (old)
                 UnityEngine.Object.Destroy(old.gameObject);
@@ -193,6 +209,74 @@ namespace Icaro
             m_Rows.Toggle(c, "Mostrar FPS", Y(6), () => GameSettings.ShowFps, v => GameSettings.ShowFps = v);
             m_Rows.Slider(c, "Destaque dos inimigos", Y(7), 0f, 1f, 0.05f, () => GameSettings.EnemyHighlight,
                 v => GameSettings.EnemyHighlight = v, v => v < 0.001f ? "Desligado" : Percent(v));
+        }
+
+        const float k_PreviewWidth = 400f;
+
+        void BuildCrosshair(RectTransform panel)
+        {
+            Transform c = m_Content;
+            // 11 linhas: passo um pouco menor para caberem no painel
+            float Y(int row) => -row * 52f;
+            string Pixels(float v) => $"{Mathf.RoundToInt(v)} px";
+            m_Rows.Toggle(c, "Mostrar mira", Y(0), () => GameSettings.CrosshairEnabled,
+                v => GameSettings.CrosshairEnabled = v);
+            m_Rows.Choice(c, "Estilo", Y(1), () => GameSettings.CrosshairStyles, () => GameSettings.CrosshairStyle,
+                v => GameSettings.CrosshairStyle = v);
+            m_Rows.Choice(c, "Cor", Y(2), () => GameSettings.CrosshairColorNames, () => GameSettings.CrosshairColor,
+                v => GameSettings.CrosshairColor = v);
+            m_Rows.Slider(c, "Opacidade", Y(3), 0.1f, 1f, 0.05f, () => GameSettings.CrosshairOpacity,
+                v => GameSettings.CrosshairOpacity = v, Percent);
+            m_Rows.Slider(c, "Comprimento", Y(4), 0f, 20f, 1f, () => GameSettings.CrosshairLength,
+                v => GameSettings.CrosshairLength = Mathf.RoundToInt(v), Pixels);
+            m_Rows.Slider(c, "Espessura", Y(5), 1f, 6f, 1f, () => GameSettings.CrosshairThickness,
+                v => GameSettings.CrosshairThickness = Mathf.RoundToInt(v), Pixels);
+            m_Rows.Slider(c, "Espaço / raio", Y(6), 0f, 20f, 1f, () => GameSettings.CrosshairGap,
+                v => GameSettings.CrosshairGap = Mathf.RoundToInt(v), Pixels);
+            m_Rows.Toggle(c, "Ponto central", Y(7), () => GameSettings.CrosshairDot, v => GameSettings.CrosshairDot = v);
+            m_Rows.Slider(c, "Tamanho do ponto", Y(8), 1f, 8f, 1f, () => GameSettings.CrosshairDotSize,
+                v => GameSettings.CrosshairDotSize = Mathf.RoundToInt(v), Pixels);
+            m_Rows.Slider(c, "Contorno", Y(9), 0f, 3f, 1f, () => GameSettings.CrosshairOutline,
+                v => GameSettings.CrosshairOutline = Mathf.RoundToInt(v), v => v < 0.5f ? "Não" : Pixels(v));
+            m_Rows.Toggle(c, "Âmbar com alvo", Y(10), () => GameSettings.CrosshairTargetTint,
+                v => GameSettings.CrosshairTargetTint = v);
+
+            BuildCrosshairPreview(panel);
+        }
+
+        // Prévia: a mira no tamanho do jogo sobre um fundo escuro e um claro, e ampliada 4x
+        static void BuildCrosshairPreview(RectTransform panel)
+        {
+            var topLeft = new Vector2(0f, 1f);
+            float x = k_PanelSize.x - 40f - k_PreviewWidth;
+            RectTransform root = ItemUI.Rect("Previa_Mira", panel, topLeft, new Vector2(x, -96f),
+                new Vector2(k_PreviewWidth, 570f));
+            MenuKit.Label("Titulo", root, topLeft, Vector2.zero, new Vector2(k_PreviewWidth, 30f), 20f,
+                TextAlignmentOptions.TopLeft, MenuKit.Muted, ItemFonts.VisorWide).text = "PRÉVIA";
+
+            Band(root, "FUNDO ESCURO", 34f, 190f, new Color(0.05f, 0.08f, 0.09f, 1f), 1f);
+            Band(root, "FUNDO CLARO", 232f, 190f, new Color(0.7f, 0.77f, 0.8f, 1f), 1f);
+            Band(root, "AMPLIADA 4X", 430f, 140f, new Color(0.17f, 0.2f, 0.23f, 1f), 4f);
+        }
+
+        static void Band(RectTransform root, string label, float top, float height, Color background, float zoom)
+        {
+            var topLeft = new Vector2(0f, 1f);
+            Image band = ItemUI.Panel("Fundo_" + label, root, topLeft, new Vector2(0f, -top),
+                new Vector2(k_PreviewWidth, height), background);
+            band.gameObject.AddComponent<RectMask2D>();
+            Image line = ItemUI.Panel("Linha", band.transform, new Vector2(0.5f, 0f), Vector2.zero,
+                new Vector2(k_PreviewWidth, 2f), new Color(MenuKit.Accent.r, MenuKit.Accent.g, MenuKit.Accent.b, 0.35f));
+
+            RectTransform crosshair = ItemUI.Rect("Mira", band.transform, new Vector2(0.5f, 0.5f), Vector2.zero,
+                Vector2.one);
+            crosshair.gameObject.AddComponent<RawImage>();
+            crosshair.gameObject.AddComponent<CrosshairGraphic>().Zoom = zoom;
+
+            bool light = background.grayscale > 0.5f;
+            MenuKit.Label("Rotulo", band.transform, topLeft, new Vector2(10f, -6f), new Vector2(240f, 24f), 16f,
+                TextAlignmentOptions.TopLeft, light ? new Color(0.1f, 0.12f, 0.14f) : MenuKit.Muted,
+                ItemFonts.Visor).text = label;
         }
 
         void BuildVideo()

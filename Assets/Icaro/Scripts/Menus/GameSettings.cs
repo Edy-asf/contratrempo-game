@@ -32,6 +32,46 @@ namespace Icaro
             set => CameraShake.Enabled = value;
         }
 
+        // ---------- Mira (aba própria; CrosshairGraphic desenha) ----------
+        public static bool CrosshairEnabled = true;  // desligada, nada aparece no centro da tela
+        public static int CrosshairStyle;            // CrosshairShape
+        public static int CrosshairColor;            // índice em CrosshairColors
+        public static float CrosshairOpacity = 0.85f;
+        public static int CrosshairLength = 6;       // medidas em pixels de 1080p
+        public static int CrosshairThickness = 2;
+        public static int CrosshairGap = 4;
+        public static bool CrosshairDot = true;
+        public static int CrosshairDotSize = 4;
+        public static int CrosshairOutline = 1;
+        public static bool CrosshairTargetTint = true; // âmbar com alvo na zona da mira assistida
+
+        public static readonly string[] CrosshairStyles =
+            { "Colchetes do Ícaro", "Cruz", "Cruz em T", "Círculo", "Só o ponto" };
+        public static readonly string[] CrosshairColorNames =
+            { "Gelo", "Branco", "Ciano", "Verde", "Amarelo", "Magenta", "Vermelho" };
+        public static readonly Color[] CrosshairColors =
+        {
+            new Color(0.85f, 0.95f, 1f), Color.white, new Color(0.45f, 0.9f, 1f), new Color(0.35f, 1f, 0.45f),
+            new Color(1f, 0.92f, 0.3f), new Color(1f, 0.35f, 0.9f), new Color(1f, 0.3f, 0.3f),
+        };
+
+        public static CrosshairParams Crosshair => new CrosshairParams
+        {
+            Shape = (CrosshairShape)Mathf.Clamp(CrosshairStyle, 0, CrosshairStyles.Length - 1),
+            Length = CrosshairLength, Thickness = CrosshairThickness, Gap = CrosshairGap, Dot = CrosshairDot,
+            DotSize = CrosshairDotSize, Outline = CrosshairOutline,
+        };
+
+        public static Color CrosshairTint
+        {
+            get
+            {
+                Color color = CrosshairColors[Mathf.Clamp(CrosshairColor, 0, CrosshairColors.Length - 1)];
+                color.a = Mathf.Clamp01(CrosshairOpacity);
+                return color;
+            }
+        }
+
         // ---------- Vídeo ----------
         public static int ScreenMode;          // 0 tela cheia, 1 janela sem borda, 2 janela
         public static int ResolutionIndex = -1; // -1 = a atual
@@ -104,6 +144,18 @@ namespace Icaro
             ShowFps = GetBool("MostrarFps", ShowFps);
             EnemyHighlight = PlayerPrefs.GetFloat(k_Prefix + "DestaqueInimigos", EnemyHighlight);
 
+            CrosshairEnabled = GetBool("MiraLigada", CrosshairEnabled);
+            CrosshairStyle = PlayerPrefs.GetInt(k_Prefix + "MiraEstilo", CrosshairStyle);
+            CrosshairColor = PlayerPrefs.GetInt(k_Prefix + "MiraCor", CrosshairColor);
+            CrosshairOpacity = PlayerPrefs.GetFloat(k_Prefix + "MiraOpacidade", CrosshairOpacity);
+            CrosshairLength = PlayerPrefs.GetInt(k_Prefix + "MiraComprimento", CrosshairLength);
+            CrosshairThickness = PlayerPrefs.GetInt(k_Prefix + "MiraEspessura", CrosshairThickness);
+            CrosshairGap = PlayerPrefs.GetInt(k_Prefix + "MiraEspaco", CrosshairGap);
+            CrosshairDot = GetBool("MiraPonto", CrosshairDot);
+            CrosshairDotSize = PlayerPrefs.GetInt(k_Prefix + "MiraTamanhoPonto", CrosshairDotSize);
+            CrosshairOutline = PlayerPrefs.GetInt(k_Prefix + "MiraContorno", CrosshairOutline);
+            CrosshairTargetTint = GetBool("MiraCorAlvo", CrosshairTargetTint);
+
             ScreenMode = PlayerPrefs.GetInt(k_Prefix + "ModoTela", ScreenMode);
             ResolutionIndex = PlayerPrefs.GetInt(k_Prefix + "Resolucao", ResolutionIndex);
             Quality = PlayerPrefs.GetInt(k_Prefix + "Qualidade", Quality);
@@ -140,6 +192,18 @@ namespace Icaro
             SetBool("SetasAmeaca", ThreatIndicators);
             SetBool("MostrarFps", ShowFps);
             PlayerPrefs.SetFloat(k_Prefix + "DestaqueInimigos", EnemyHighlight);
+
+            SetBool("MiraLigada", CrosshairEnabled);
+            PlayerPrefs.SetInt(k_Prefix + "MiraEstilo", CrosshairStyle);
+            PlayerPrefs.SetInt(k_Prefix + "MiraCor", CrosshairColor);
+            PlayerPrefs.SetFloat(k_Prefix + "MiraOpacidade", CrosshairOpacity);
+            PlayerPrefs.SetInt(k_Prefix + "MiraComprimento", CrosshairLength);
+            PlayerPrefs.SetInt(k_Prefix + "MiraEspessura", CrosshairThickness);
+            PlayerPrefs.SetInt(k_Prefix + "MiraEspaco", CrosshairGap);
+            SetBool("MiraPonto", CrosshairDot);
+            PlayerPrefs.SetInt(k_Prefix + "MiraTamanhoPonto", CrosshairDotSize);
+            PlayerPrefs.SetInt(k_Prefix + "MiraContorno", CrosshairOutline);
+            SetBool("MiraCorAlvo", CrosshairTargetTint);
 
             PlayerPrefs.SetInt(k_Prefix + "ModoTela", ScreenMode);
             PlayerPrefs.SetInt(k_Prefix + "Resolucao", ResolutionIndex);
@@ -209,7 +273,7 @@ namespace Icaro
             Commit();
         }
 
-        // Volta uma aba das configurações aos valores de fábrica (0 Jogo, 1 Vídeo, 2 Áudio, 3 Controles) e salva
+        // Volta uma aba das configurações aos valores de fábrica (0 Jogo, 1 Mira, 2 Vídeo, 3 Áudio, 4 Controles) e salva
         public static void ResetTab(int tab)
         {
             switch (tab)
@@ -225,6 +289,19 @@ namespace Icaro
                     EnemyHighlight = 0.7f;
                     break;
                 case 1:
+                    CrosshairEnabled = true;
+                    CrosshairStyle = 0;
+                    CrosshairColor = 0;
+                    CrosshairOpacity = 0.85f;
+                    CrosshairLength = 6;
+                    CrosshairThickness = 2;
+                    CrosshairGap = 4;
+                    CrosshairDot = true;
+                    CrosshairDotSize = 4;
+                    CrosshairOutline = 1;
+                    CrosshairTargetTint = true;
+                    break;
+                case 2:
                     ScreenMode = 0;
                     ResolutionIndex = -1;
                     Quality = -1;
@@ -236,7 +313,7 @@ namespace Icaro
                     FieldOfView = 70f;
                     ScreenEffects = 1f;
                     break;
-                case 2:
+                case 3:
                     MasterVolume = 0.8f;
                     MusicVolume = 1f;
                     break;

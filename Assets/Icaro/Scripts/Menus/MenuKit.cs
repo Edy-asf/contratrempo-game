@@ -25,7 +25,6 @@ namespace Icaro
         public static readonly Color Slot = new Color(0.15f, 0.18f, 0.22f, 1f);
 
         public const float RowHeight = 50f;
-        const float k_ControlWidth = 430f;
         const float k_RepeatDelay = 0.35f;
         const float k_RepeatRate = 0.055f;
 
@@ -45,6 +44,9 @@ namespace Icaro
 
         // Teclado navega por este kit (desligado nos kits que só respondem ao mouse, como as abas das configurações)
         public bool Keyboard { get; set; } = true;
+
+        // Largura da área do controle à direita de cada linha (a barra de blocos afina abaixo de 430)
+        public float ControlWidth { get; set; } = 430f;
 
         // Navegação em grade: W/A/S/D e as setas levam ao controle mais perto naquela direção (pela posição na tela),
         // em vez de andar pela lista; A/D não ajustam (as grades do Bestiário e do Arsenal)
@@ -863,7 +865,7 @@ namespace Icaro
         }
 
         // Fundo da linha, realce, rótulo e área do controle (à direita); a linha ocupa a largura do 'parent'
-        static RectTransform Row(Transform parent, string label, float y, out RectTransform area, out Image tint,
+        RectTransform Row(Transform parent, string label, float y, out RectTransform area, out Image tint,
             out Image bar, out TextMeshProUGUI caption)
         {
             RectTransform row = ItemUI.Rect("Linha_" + label, parent, new Vector2(0.5f, 1f), new Vector2(0f, y),
@@ -890,7 +892,7 @@ namespace Icaro
             caption.text = label;
 
             area = ItemUI.Rect("Controle", row, new Vector2(1f, 0.5f), new Vector2(-30f, 0f),
-                new Vector2(k_ControlWidth, RowHeight));
+                new Vector2(ControlWidth, RowHeight));
             area.pivot = new Vector2(1f, 0.5f);
             return row;
         }
@@ -940,7 +942,9 @@ namespace Icaro
         {
             RectTransform row = Row(parent, label, y, out RectTransform area, out Image tint, out Image bar,
                 out TextMeshProUGUI caption);
-            const float cell = 15f, gap = 3f;
+            const float gap = 3f;
+            float cell = ControlWidth >= 430f ? 15f
+                : Mathf.Max(6f, Mathf.Floor((ControlWidth - 84f + gap) / SliderRow.Blocks - gap));
             float width = SliderRow.Blocks * (cell + gap) - gap;
             var right = new Vector2(1f, 0.5f);
             RectTransform cells = ItemUI.Rect("Blocos", area, right, new Vector2(-84f, 0f), new Vector2(width, 25f));
@@ -975,7 +979,7 @@ namespace Icaro
             var control = new ChoiceRow
             {
                 Left = left, Right = right, Options = options, Get = get, Set = set,
-                Value = Value(area, center, center, new Vector2(0f, 1f), k_ControlWidth - 60f, 26f,
+                Value = Value(area, center, center, new Vector2(0f, 1f), ControlWidth - 60f, 26f,
                     TextAlignmentOptions.Center),
             };
             control.Value.enableAutoSizing = true;

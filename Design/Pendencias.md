@@ -26,6 +26,12 @@ HUD do menu (com a tela da retícula), depois NPCs, inimigos e música.
 
 ## 4. Configurações da retícula (aba nova nas Configurações)
 
+- Protótipo feito em 2026-11-18 (ainda a conferir em jogo): aba Mira com mostrar ou não, estilo (colchetes do
+  Ícaro, cruz, cruz em T, círculo, só o ponto), cor, opacidade, comprimento, espessura, espaço/raio, ponto e
+  tamanho, contorno e âmbar com alvo, com a prévia ao lado (fundo escuro, claro e ampliada 4x). Os colchetes
+  viraram um dos estilos. Falta: misturar mais de um tipo ao mesmo tempo (ex.: cruz e círculo), retícula
+  abrindo com o recuo, predefinições prontas e a prévia sobre uma imagem do jogo.
+
 - Uma parte do menu de configurações só para o visual da retícula (a mira), com várias opções:
   - tipos: ponto, setas, círculo, cruz etc., podendo misturar um ou mais tipos ao mesmo tempo;
   - tamanho de cada um, para mais ou para menos;
