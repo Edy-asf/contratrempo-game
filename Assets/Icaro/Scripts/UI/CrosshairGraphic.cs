@@ -121,7 +121,7 @@ namespace Icaro
             }
 
             float radius = m_Assist ? m_Assist.ZoneRadius : 0.08f;
-            bool active = GameSettings.AimAssist && GameSettings.AimAssistIntensity > 0f;
+            bool active = GameSettings.AimAssistIntensity > 0f;
             return active ? radius * GameSettings.AimAssistIntensity : radius;
         }
     }

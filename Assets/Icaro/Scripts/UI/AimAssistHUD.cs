@@ -83,7 +83,8 @@ namespace Icaro
 
             AimAssistSettings settings = Assist.Settings;
             // Raio em unidades do canvas: fração da altura da tela convertida pelo fator de escala do canvas
-            float zone = settings.IsActive ? settings.EffectiveZoneRadius : settings.ZoneRadius;
+            // O tamanho não depende de a assistência estar ligada: desligar só tira a ajuda
+            float zone = settings.Intensity > 0f ? settings.ZoneRadius * settings.Intensity : settings.ZoneRadius;
             float radius = zone * Screen.height / Mathf.Max(0.01f, m_Canvas.scaleFactor);
 
             bool hasTarget = Assist.PreviewTarget;
