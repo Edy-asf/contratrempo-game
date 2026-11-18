@@ -37,11 +37,32 @@ namespace Icaro
         // Recarga depois que o ocupante morre (reforços infinitos do chefe: BossDefinition.ReinforcementRespawn)
         public float ReadyAt { get; set; }
 
+        // Vale com linha de visão até o centro OU a entrada, medidos no chão de verdade (2026-11-18: os alvos ficavam na
+        // altura base da sala e caíam dentro do pódio do Templo, da muralha do Portal, dos terraços e do relógio de sol
+        // da arena do chefe; com os dois exigidos, quase nenhum poleiro valia e a Flor-canhão não nascia)
         public bool Validate()
         {
             IsValid = transform.position.y - ArenaFloorHeight >= MinHeightAboveFloor &&
-                      HasLineOfSight(ArenaCenter) && HasLineOfSight(ArenaEntrance);
+                      (HasLineOfSight(OnFloor(ArenaCenter)) || HasLineOfSight(OnFloor(ArenaEntrance)));
             return IsValid;
+        }
+
+        // O chão mais alto embaixo do alvo (até 12 m acima dele; personagens não contam)
+        public static Vector3 OnFloor(Vector3 target)
+        {
+            RaycastHit[] hits = Physics.RaycastAll(target + Vector3.up * 12f, Vector3.down, 40f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float best = float.NegativeInfinity;
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.collider.GetComponentInParent<Actor>() || hit.collider.GetComponent<IgnoreHitDetection>())
+                    continue;
+                best = Mathf.Max(best, hit.point.y);
+            }
+
+            if (!float.IsNegativeInfinity(best))
+                target.y = best;
+            return target;
         }
 
         // Linha livre do cano até o alvo; personagens (inimigos, jogador) não contam como obstáculo

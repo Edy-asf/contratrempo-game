@@ -536,9 +536,8 @@ namespace Icaro.EditorTools
             if (!set)
                 Debug.LogWarning("[Ícaro] Bosque: folha do Pé-de-Musgo não achada; o vulto da outra margem fica de fora.");
 
-            MossSilhouette(events, set);
-            MossFootprints(events);
-            MossClaws();
+            // O vulto, as pegadas com o rosnado e os muros com garras saíram (pedido do usuário em 2026-11-18); o código
+            // fica sem uso
             MetonSpot(events, "Sala3_4", P(455, 868), 3);
             MetonSpot(events, "Sala6_7", P(530, 1375), 6);
         }

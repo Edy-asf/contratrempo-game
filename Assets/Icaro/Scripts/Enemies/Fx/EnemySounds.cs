@@ -135,6 +135,10 @@ namespace Icaro
         public static AudioClip ClodHit => Clip("MusgoTorrao", EnemySoundSynth.ClodHit);
         public static AudioClip SporeCloud => Clip("MusgoNuvem", EnemySoundSynth.SporeCloud);
         public static AudioClip MossStun => Clip("MusgoAtordoado", EnemySoundSynth.MossStun);
+        public static AudioClip MossRoarPhase2 => Clip("MusgoRugidoFase2", EnemySoundSynth.MossRoarPhase2);
+        public static AudioClip MossRoarPhase3 => Clip("MusgoRugidoFase3", EnemySoundSynth.MossRoarPhase3);
+        public static AudioClip MossDeath => Clip("MusgoMorte", EnemySoundSynth.MossDeath);
+        public static AudioClip MossStep => Clip("MusgoPasso", EnemySoundSynth.MossStep);
         public static AudioClip GolemRumble => Clip("GolemTremor", EnemySoundSynth.GolemRumble);
         public static AudioClip GolemEmerge => Clip("GolemEmerge", EnemySoundSynth.GolemEmerge);
         public static AudioClip PlantCrack => Clip("PlantaRacha", EnemySoundSynth.PlantCrack);

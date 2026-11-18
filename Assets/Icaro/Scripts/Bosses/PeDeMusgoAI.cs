@@ -34,6 +34,15 @@ namespace Icaro
         bool m_ClipWarning;
         bool m_Hidden;
 
+        // Passos e gritos entre os ataques (pedido do usuário em 2026-11-18)
+        const float k_Stride = 3.6f;              // metros entre um passo e outro (~10 m de bicho)
+        static readonly Vector2[] k_RoarGap =     // segundos entre os gritos de quando ele ronda, por fase
+            { new Vector2(16f, 24f), new Vector2(11f, 17f), new Vector2(7f, 12f) };
+        Vector3 m_LastStep;
+        float m_Walked;
+        bool m_LeftFoot;
+        float m_NextRoar = -1f;
+
         bool m_RoarWindup;
         bool m_Interrupted;
         bool m_ApplyingWeakDamage;
@@ -78,10 +87,63 @@ namespace Icaro
             CombatEvents.OnDamage += OnAnyDamage;
             Health.OnDie += () =>
             {
+                // O último urro caindo de tom e o corpo desabando, ouvido da arena inteira
+                EnemySounds.Play(EnemySounds.MossDeath, transform.position + Vector3.up * 6f, 1f, 1f, 0.02f, 60f);
                 ClearClip();
                 m_Hidden = false;
                 m_AimWeak = false;
             };
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            if (Health.CurrentHealth <= 0f || Entering)
+                return;
+            bool walking = Agent && Agent.enabled && !Agent.isStopped && Agent.velocity.sqrMagnitude > 0.25f &&
+                           !m_Hidden;
+            Steps(walking);
+            Roars(walking);
+        }
+
+        // Um baque a cada passada enquanto anda pelo NavMesh (nos saltos o agente fica desligado)
+        void Steps(bool walking)
+        {
+            Vector3 here = transform.position;
+            if (!walking)
+            {
+                m_LastStep = here;
+                m_Walked = k_Stride * 0.6f;   // o primeiro passo sai logo depois de voltar a andar
+                return;
+            }
+
+            Vector3 move = here - m_LastStep;
+            move.y = 0f;
+            m_Walked += move.magnitude;
+            m_LastStep = here;
+            if (m_Walked < k_Stride)
+                return;
+            m_Walked -= k_Stride;
+            m_LeftFoot = !m_LeftFoot;
+            Vector3 side = transform.right * (m_LeftFoot ? -1.6f : 1.6f);
+            EnemySounds.Play(EnemySounds.MossStep, here + side, 0.9f, m_LeftFoot ? 0.94f : 1.04f, 0.05f, 14f);
+            if (BossTarget.Exists && Vector3.Distance(BossTarget.Feet, here) < 22f)
+                CameraShake.AddTrauma(0.04f);
+        }
+
+        // De vez em quando, rondando entre os ataques, solta o grito da fase (mais vezes quanto mais ferido)
+        void Roars(bool walking)
+        {
+            int phase = Mathf.Clamp(Phase, 1, k_RoarGap.Length);
+            if (m_NextRoar < 0f)
+                m_NextRoar = CombatTiming.Now + Random.Range(k_RoarGap[phase - 1].x, k_RoarGap[phase - 1].y);
+            if (!walking || CombatTiming.Now < m_NextRoar)
+                return;
+            m_NextRoar = CombatTiming.Now + Random.Range(k_RoarGap[phase - 1].x, k_RoarGap[phase - 1].y);
+            AudioClip clip = phase == 1 ? EnemySounds.MossGrowl : phase == 2 ? EnemySounds.MossRoarPhase2
+                : EnemySounds.MossRoarPhase3;
+            EnemySounds.Play(clip, transform.position + Vector3.up * 8f, phase == 1 ? 1f : 0.75f,
+                Random.Range(0.94f, 1.06f), 0.03f, 60f);
         }
 
         void OnDestroy()
@@ -94,6 +156,11 @@ namespace Icaro
         protected override void OnPhaseChanged(int phase)
         {
             Squash(-0.4f);
+            // Um grito próprio de cada fase: fúria na 2, o urro grave da caçada na 3
+            EnemySounds.Play(phase >= 3 ? EnemySounds.MossRoarPhase3 : EnemySounds.MossRoarPhase2,
+                transform.position + Vector3.up * 8f, 1f, 1f, 0.02f, 120f);
+            CameraShake.AddTrauma(phase >= 3 ? 0.45f : 0.35f);
+            m_NextRoar = CombatTiming.Now + Random.Range(k_RoarGap[phase - 1].x, k_RoarGap[phase - 1].y);
             if (m_Def && m_Def.QuietFight)
                 return;   // sem faixas no meio do visor (pedido do usuário em 2026-11-14)
             if (phase == 2)

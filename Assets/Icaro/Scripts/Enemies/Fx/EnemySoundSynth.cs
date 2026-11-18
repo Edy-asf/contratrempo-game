@@ -15,7 +15,8 @@ namespace Icaro
         {
             "PlasmaCarga", "PlasmaTiro", "PlasmaImpacto", "MariposaCarga", "MariposaTiro", "MariposaImpacto",
             "MorteiroTiro", "MorteiroVoo", "MorteiroExplosao", "OrbeImpacto", "MusgoRugido", "MusgoRosnado", "MusgoPouso",
-            "MusgoGarra", "MusgoArranca", "MusgoTorrao", "MusgoNuvem", "MusgoAtordoado", "GolemTremor", "GolemEmerge", "PlantaRacha", "PlantaBrota",
+            "MusgoGarra", "MusgoArranca", "MusgoTorrao", "MusgoNuvem", "MusgoAtordoado", "MusgoRugidoFase2",
+            "MusgoRugidoFase3", "MusgoMorte", "MusgoPasso", "GolemTremor", "GolemEmerge", "PlantaRacha", "PlantaBrota",
         };
 
         public static float[] ByName(string name)
@@ -40,6 +41,10 @@ namespace Icaro
                 case "MusgoTorrao": return ClodHit();
                 case "MusgoNuvem": return SporeCloud();
                 case "MusgoAtordoado": return MossStun();
+                case "MusgoRugidoFase2": return MossRoarPhase2();
+                case "MusgoRugidoFase3": return MossRoarPhase3();
+                case "MusgoMorte": return MossDeath();
+                case "MusgoPasso": return MossStep();
                 case "GolemTremor": return GolemRumble();
                 case "GolemEmerge": return GolemEmerge();
                 case "PlantaRacha": return PlantCrack();
@@ -355,6 +360,101 @@ namespace Icaro
             float moan = Saw(s.Phase(3, 90f - 40f * t / d)) * SynthMath.Clamp01((t - 0.1f) * 5f) * SynthMath.Exp(-t * 2f);
             return Drive(pop + s.Low(0, moan, 0.06f) * 1.2f, 1.4f);
         });
+
+        // Rugido de fúria da fase 2 (1,9 s): três latidos curtos subindo e o urro aberto, mais agudo que o da entrada,
+        // com o chiado dos cogumelos do ombro no fim
+        public static float[] MossRoarPhase2() => Render("MusgoRugidoFase2", 1.9f, (t, d, s) =>
+        {
+            float u = t / d;
+            float barks = 0f;
+            for (int i = 0; i < 3; i++)
+            {
+                float k = t - i * 0.16f;
+                if (k >= 0f && k < 0.13f)
+                    barks += SynthMath.Sin(SynthMath.PI * k / 0.13f) * (0.7f + 0.15f * i);
+            }
+
+            float open = SynthMath.Clamp01((t - 0.5f) / 0.1f) * SynthMath.Clamp01((d - t) / 0.45f);
+            float env = System.Math.Max(barks, open);
+            float rise = SynthMath.Clamp01((t - 0.5f) / 0.5f);
+            float f = (t < 0.5f ? 95f + 40f * t : 90f + 45f * rise - 25f * SynthMath.Clamp01((u - 0.7f) * 3f)) +
+                      6f * SynthMath.Sin(2f * SynthMath.PI * 9f * t);
+            float throat = Saw(s.Phase(0, f)) * 0.55f + Saw(s.Phase(1, f * 2.01f)) * 0.25f +
+                           Square(s.Phase(2, f * 0.5f), 0.35f) * 0.3f;
+            float body = s.Low(0, throat, 0.11f + 0.05f * SynthMath.Sin(2f * SynthMath.PI * 14f * t));
+            float rasp = s.Band(0, s.Noise(), 650f + 400f * rise, 0.92f) *
+                         (0.55f + 0.45f * SynthMath.Sin(2f * SynthMath.PI * 31f * t));
+            float spores = s.Band(1, s.Noise(), 4200f, 0.65f) * SynthMath.Clamp01((u - 0.6f) * 4f) * 0.4f;
+            return Drive((body * 1.5f + rasp * 1.4f + spores) * env, 2.1f);
+        });
+
+        // Rugido da caçada, fase 3 (2,4 s): puxa o ar num rosnado que cresce e solta o urro mais grave e sujo da luta,
+        // com uma sub-oitava rachada e a voz falhando
+        public static float[] MossRoarPhase3() => Render("MusgoRugidoFase3", 2.4f, (t, d, s) =>
+        {
+            const float inhale = 0.6f;
+            float u = SynthMath.Clamp01((t - inhale) / (d - inhale));
+            float breath = t < inhale ? s.Band(0, s.Noise(), 300f + 500f * t / inhale, 0.9f) * (t / inhale) * 0.7f : 0f;
+            float growl = t < inhale
+                ? s.Low(1, Saw(s.Phase(4, 40f + 12f * t)), 0.05f) * (t / inhale) *
+                  (0.5f + 0.5f * SynthMath.Sin(2f * SynthMath.PI * 15f * t))
+                : 0f;
+            float env = SynthMath.Clamp01((t - inhale) / 0.06f) * SynthMath.Clamp01((d - t) / 0.6f);
+            float f = 48f + 58f * SynthMath.Sin(SynthMath.PI * SynthMath.Clamp01(u * 1.4f)) +
+                      5f * SynthMath.Sin(2f * SynthMath.PI * 6f * t);
+            float crack = 0.75f + 0.25f * Square(s.Phase(3, 17f + 10f * u), 0.5f);
+            float throat = Saw(s.Phase(0, f)) * 0.6f + Saw(s.Phase(1, f * 1.49f)) * 0.3f +
+                           Square(s.Phase(2, f * 0.5f), 0.45f) * 0.45f;
+            float body = s.Low(0, throat * crack, 0.07f + 0.04f * SynthMath.Sin(2f * SynthMath.PI * 8f * t));
+            float rasp = s.Band(1, s.Noise(), 380f + 260f * u, 0.94f) * (0.6f + 0.4f * crack);
+            return Drive(breath + growl * 1.4f + (body * 1.7f + rasp * 1.3f) * env, 2.3f);
+        });
+
+        // Morte (3,6 s): o último urro, alto e rasgado, caindo de tom com o vibrato perdendo a força, o ar saindo num
+        // gorgolejo e o corpo enorme desabando no chão no fim (sem bits reduzidos, por causa do baque)
+        public static float[] MossDeath() => Render("MusgoMorte", 3.6f, (t, d, s) =>
+        {
+            const float fall = 2.55f;
+            float u = SynthMath.Clamp01(t / fall);
+            float env = SynthMath.Clamp01(t / 0.08f) * SynthMath.Clamp01((fall - t) / 0.9f);
+            float wobble = (7f - 4f * u) * SynthMath.Sin(2f * SynthMath.PI * (8f - 5f * u) * t) * (1f - u * 0.5f);
+            float f = 125f - 85f * u * u + wobble;
+            float throat = Saw(s.Phase(0, f)) * 0.55f + Saw(s.Phase(1, f * 1.5f)) * 0.25f +
+                           Square(s.Phase(2, f * 0.5f), 0.4f) * 0.35f;
+            float body = s.Low(0, throat, 0.1f - 0.05f * u);
+            float rasp = s.Band(0, s.Noise(), 700f - 400f * u, 0.93f) * (1.1f - 0.5f * u);
+            float gurgle = s.Low(1, s.Noise(), 0.06f) * (0.5f + 0.5f * SynthMath.Sin(2f * SynthMath.PI * 21f * t)) *
+                           SynthMath.Clamp01((t - 1.4f) * 2f) * SynthMath.Clamp01((fall + 0.3f - t) * 3f) * 0.8f;
+            float voice = Drive((body * 1.6f + rasp * 1.2f) * env + gurgle, 2f) * 0.8f;
+
+            float k = t - fall;
+            float drop = 0f;
+            if (k >= 0f)
+            {
+                float sub = SynthMath.Sin(s.Phase(3, 24f + 55f * SynthMath.Exp(-k * 7f)) * 2f * SynthMath.PI) *
+                            SynthMath.Exp(-k * 3.2f) * 1.1f;
+                float cut = SynthMath.Lerp(0.25f, 0.012f, k / 0.4f);
+                float thud = s.Low(3, s.Low(2, s.Noise(), cut), cut) * SynthMath.Exp(-k * 4.5f) * 4.5f;
+                float branches = s.Random() < 0.02f * SynthMath.Exp(-k * 5f) ? s.Noise() * 0.6f : 0f;
+                float moss = s.Low(4, s.Band(2, s.Noise(), 1100f, 0.5f), 0.3f) * SynthMath.Clamp01(k * 8f) *
+                             SynthMath.Exp(-k * 3f) * 0.45f;
+                drop = Drive(sub + thud + branches + moss, 1.4f);
+            }
+
+            return voice + drop;
+        }, false);
+
+        // Passo (0,55 s): pé enorme afundando no musgo, grave e abafado, com o capim esmagado e um galho de vez em quando
+        public static float[] MossStep() => Render("MusgoPasso", 0.55f, (t, d, s) =>
+        {
+            float sub = SynthMath.Sin(s.Phase(0, 30f + 45f * SynthMath.Exp(-t * 14f)) * 2f * SynthMath.PI) *
+                        SynthMath.Exp(-t * 7f);
+            float cut = SynthMath.Lerp(0.18f, 0.02f, t / 0.2f);
+            float thud = s.Low(1, s.Low(0, s.Noise(), cut), cut) * SynthMath.Exp(-t * 9f) * 3f;
+            float crush = s.Band(0, s.Noise(), 1700f, 0.55f) * SynthMath.Clamp01(t * 60f) * SynthMath.Exp(-t * 16f) * 0.3f;
+            float twig = t > 0.03f && t < 0.06f && s.Random() < 0.08f ? s.Noise() * 0.35f : 0f;
+            return Drive(sub * 1.1f + thud + crush + twig, 1.3f);
+        }, false);
 
         delegate float Voice(float t, float duration, Synth s);
 
