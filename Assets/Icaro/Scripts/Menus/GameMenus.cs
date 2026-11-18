@@ -27,10 +27,10 @@ namespace Icaro
     // Aplica as configurações que dependem da cena (sensibilidade, inverter Y, campo de visão, brilho) e mostra o
     // contador de FPS. Desliga o InGameMenuManager e o GameFlowManager do Microgame (este último antes do Start dele,
     // para não zerar o volume nem carregar a cena de derrota). O PlayerBalance cria este componente.
-    // Visual (do Luciano, polido): no título, o logotipo CONTRATEMPO em pixel art (TitleLogo); nas outras telas, títulos
+    // Visual (do Luciano, polido): no título, a tela de início com CONTRATEMPO em traço fino (TitleWordmark); nas outras telas, títulos
     // no alto à esquerda na fonte FonteRE (MenuTitle: contorno branco, sombra e os acentos desenhados), faixas
     // encostadas na borda esquerda (MenuKit.Strip) sobre um degradê escuro. Fundo das telas do título: a janela da
-    // cápsula em órbita renderizada ao vivo (MenuPodBackdrop). Com uma tela aberta, o HUD do jogo some (os outros Canvas ligados são desligados e, ao fechar, só
+    // céu em pixels com o eclipse e Kairós (TitleSkyBackdrop). Com uma tela aberta, o HUD do jogo some (os outros Canvas ligados são desligados e, ao fechar, só
     // esses voltam).
     [DefaultExecutionOrder(-200)]
     public class GameMenus : MonoBehaviour
@@ -80,11 +80,11 @@ namespace Icaro
         ColorAdjustments m_Exposure;
         bool m_Dead;
         float m_DeathTime;
-        MenuPodBackdrop m_Backdrop;
+        TitleSkyBackdrop m_Backdrop;
         readonly List<Canvas> m_HiddenCanvases = new List<Canvas>();
 
         // Título esperando a primeira tecla
-        TextMeshProUGUI m_PressAnyKey;
+        TitleWordmark m_Wordmark;
         RectTransform m_TitlePanel;
 
         // Saída do título para o jogo (m_StartAction: o que vem depois do escuro; sem ela, a abertura)
@@ -247,7 +247,7 @@ namespace Icaro
                 return;
             }
 
-            if (m_Page == Page.Title && m_PressAnyKey)
+            if (m_Page == Page.Title && m_Wordmark)
             {
                 UpdatePressAnyKey();
                 return;
@@ -419,7 +419,7 @@ namespace Icaro
                 Destroy(m_PageRoot.gameObject);
             m_PageRoot = null;
             m_PageGroup = null;
-            m_PressAnyKey = null;
+            m_Wordmark = null;
             m_TitlePanel = null;
             m_ItemCells.Clear();
             m_ItemTooltip = null;
@@ -496,7 +496,7 @@ namespace Icaro
 
         // ---------- fundo ----------
 
-        // A janela da cápsula em órbita, ao vivo (MenuPodBackdrop). Fica fora da página (não recomeça ao trocar entre
+        // O céu em pixels com o eclipse e Kairós (TitleSkyBackdrop). Fica fora da página (não recomeça ao trocar entre
         // o título, os espaços de save, as configurações e os créditos).
         void ShowBackdrop(bool show)
         {
@@ -504,7 +504,7 @@ namespace Icaro
             {
                 if (!show)
                     return;
-                m_Backdrop = MenuPodBackdrop.Create(transform, m_Layer);
+                m_Backdrop = TitleSkyBackdrop.Create(transform, m_Layer);
             }
             m_Backdrop.Show(show);
         }
@@ -531,24 +531,24 @@ namespace Icaro
 
         // ---------- título ----------
 
+        // Primeira vez de cada Play: a tela de início, só com o título e "pressione qualquer tecla" (TitleWordmark);
+        // depois da tecla, o título some e entram as opções (pedido do usuário em 2026-11-18)
         void BuildTitle()
         {
-            MenuKit.LeftShade(m_PageRoot, 1150f, 0.86f);
             m_TitlePanel = m_PageRoot;
-            TitleLogo.Create(m_PageRoot, new Vector2(78f, -62f), !s_TitleIntroDone);
-
             if (!s_TitleIntroDone)
             {
-                m_PressAnyKey = MenuKit.Label("PressioneQualquerTecla", m_PageRoot, new Vector2(0f, 1f),
-                    new Vector2(102f, -420f), new Vector2(900f, 40f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Text,
-                    ItemFonts.VisorWide);
-                m_PressAnyKey.rectTransform.pivot = new Vector2(0f, 1f);
-                m_PressAnyKey.text = "PRESSIONE QUALQUER TECLA";
-                MenuKit.Footer(m_PageRoot, new (string, string)[0], MenuKit.VersionText);
+                m_Wordmark = TitleWordmark.Create(m_PageRoot);
                 return;
             }
+            BuildTitleOptions(0.05f);
+        }
 
-            BuildTitleButtons(0.05f);
+        void BuildTitleOptions(float delay)
+        {
+            RawImage shade = MenuKit.LeftShade(m_PageRoot, 1150f, 0.86f);
+            shade.transform.SetAsFirstSibling();
+            BuildTitleButtons(delay);
         }
 
         void BuildTitleButtons(float delay)
@@ -568,13 +568,10 @@ namespace Icaro
             m_Kit.FocusFirst();
         }
 
-        // Texto piscando em degraus até qualquer tecla ou clique (depois que as letras do título caem)
+        // Espera qualquer tecla ou clique; então o título se apaga e as opções entram
         void UpdatePressAnyKey()
         {
-            float blink = Mathf.Repeat(Time.unscaledTime * 1.1f, 1f) < 0.6f ? 1f : 0.35f;
-            float enter = Mathf.Clamp01((m_PageAge - 0.7f) / 0.2f);
-            m_PressAnyKey.alpha = Mathf.Ceil(enter * 4f) / 4f * blink;
-            if (m_PageAge < 0.8f)
+            if (m_Wordmark.Leaving || !m_Wordmark.Ready)
                 return;
 
             Keyboard keyboard = Keyboard.current;
@@ -586,12 +583,9 @@ namespace Icaro
 
             s_TitleIntroDone = true;
             UiSounds.Play(UiSounds.Confirm, 0.6f);
-            Destroy(m_PressAnyKey.gameObject);
-            m_PressAnyKey = null;
-            Transform footer = m_PageRoot.Find("Rodape");
-            if (footer)
-                Destroy(footer.gameObject);
-            BuildTitleButtons(0f);
+            m_Wordmark.Leave();
+            m_Wordmark = null;
+            BuildTitleOptions(0.35f);
         }
 
         // Jogar: as faixas voltam para a esquerda e a tela some; então o jogo começa (a abertura, ou 'then')
@@ -618,7 +612,7 @@ namespace Icaro
             // O fundo escurece até o preto, sempre opaco: ficar transparente deixava a cena aparecer por trás antes
             // da abertura cobrir a tela
             if (m_Backdrop && m_Backdrop.Image)
-                m_Backdrop.Image.color = Color.Lerp(m_Backdrop.Image.texture ? Color.white : MenuKit.Dark, Color.black, fade);
+                m_Backdrop.Image.color = Color.Lerp(Color.white, Color.black, fade);
             if (fade >= 1f)
             {
                 if (m_StartAction != null)
