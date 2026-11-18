@@ -300,11 +300,17 @@ namespace Icaro.EditorTools
                 // e até o mirante da confluência, no caminho 6→7 (BosqueMoments)
                 new PathSpec { Name = "Mina", Points = new[] { P(500, 876), P(532, 874), P(568, 865), P(612, 843), P(645, 826) } },
                 new PathSpec { Name = "Mirante", Points = new[] { P(509, 1395), P(501, 1399.5f), P(493, 1404) } },
-                // Saída do chefe até a borda norte do mapa (onde o desfiladeiro da Via continua), descendo até o 0
+                // Saída do chefe até a borda norte do mapa (onde o desfiladeiro da Via continua), descendo até o 0:
+                // reta para o norte desde a porta, sem curva (pedido do usuário em 2026-11-17; antes virava para oeste
+                // perto da borda); a boca do desfiladeiro acompanha (OpenEndPoint)
                 new PathSpec
                 {
                     Name = "Saida", From = a[7], EndHeight = 0f,
-                    Points = new[] { Out(a[7]), Out2(a[7]), P(412, 1785), new Vector2(190.5f, k_MapDepth - 0.5f) },
+                    Points = new[]
+                    {
+                        Out(a[7]), Out2(a[7]), new Vector2(Out(a[7]).x, (Out2(a[7]).y + k_MapDepth) * 0.5f),
+                        new Vector2(Out(a[7]).x, k_MapDepth - 0.5f),
+                    },
                 },
             };
         }

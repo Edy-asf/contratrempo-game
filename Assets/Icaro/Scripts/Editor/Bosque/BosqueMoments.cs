@@ -516,10 +516,10 @@ namespace Icaro.EditorTools
                 }
             });
 
-            // A vista: a mata abre num cone descendo na direção da confluência
+            // Só a volta da plataforma fica sem árvores (pedido do usuário em 2026-11-17: o cone de 70 m que abria a
+            // vista chegava à entrada do Portal e deixava um trecho desmatado atrás da parede invisível)
             BlockTrees(end, 7f);
-            for (float d = 8f; d <= 70f; d += 6f)
-                BlockTrees(end + forward * d, 2.5f + d * 0.22f);
+            BlockTrees(end + forward * 8f, 4.3f);
         }
 
         // ---------- etapa 5: o Pé-de-Musgo rondando e o Méton nos caminhos ----------
