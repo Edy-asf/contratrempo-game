@@ -4,17 +4,20 @@ using UnityEngine;
 namespace Icaro
 {
     // Pixelização da arte pintada das armas (pedido do usuário em 2026-11-18: o céu e as armas eram as únicas coisas
-    // lisas num jogo de pixel art). Cada quadro importado (Resources/Armas/<chave>/) é reduzido na placa de vídeo para
-    // que um pixel dele ocupe GameSettings.PixelSize pixels de tela a 1080p (escala com a altura da tela) e mostrado
-    // sem filtro. As cópias ficam guardadas por quadro e tamanho; o desenho em código já é pixel art e não passa aqui.
+    // lisas num jogo de pixel art; fixo em 4 px, sem opção). A arte pintada (quadros em Resources/Armas/<chave>/ e as
+    // artes de lado e das skins do Arsenal) é reduzida na placa de vídeo para que um pixel dela ocupe PixelSize pixels
+    // de tela a 1080p (escala com a altura da tela) e mostrada sem filtro. As cópias ficam guardadas por imagem e
+    // tamanho; o desenho em código já é pixel art e não passa aqui. O céu (Icaro/NightSky) usa o mesmo tamanho.
     public static class WeaponPixelator
     {
+        public const int PixelSize = 4;
+
         static Material s_Material;
         static bool s_Missing;
         static readonly Dictionary<(Texture2D, int), Texture2D> s_Cache = new Dictionary<(Texture2D, int), Texture2D>();
 
         // screenFraction: quanto da altura da tela a imagem inteira ocupa
-        public static Texture Get(Texture2D source, float screenFraction, int pixelSize)
+        public static Texture Get(Texture2D source, float screenFraction, int pixelSize = PixelSize)
         {
             if (!source || pixelSize <= 1 || s_Missing)
                 return source;

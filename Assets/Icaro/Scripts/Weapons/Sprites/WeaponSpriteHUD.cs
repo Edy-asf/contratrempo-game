@@ -524,10 +524,9 @@ namespace Icaro
             foreach (Side side in akimbo ? new[] { m_Right, m_Left } : new[] { m_Right })
             {
                 Texture frame = FrameFor(frames, icaro, side);
-                // Arte pintada vira pixel art no tamanho da pixelização das configurações (WeaponPixelator)
+                // Arte pintada vira pixel art (WeaponPixelator, pixel de 4 px a 1080p)
                 if (frames.Imported)
-                    frame = WeaponPixelator.Get((Texture2D)frame, definition.SpriteHeight * (1f + overscan),
-                        GameSettings.PixelSize);
+                    frame = WeaponPixelator.Get((Texture2D)frame, definition.SpriteHeight * (1f + overscan));
                 side.Material.mainTexture = frame;
                 side.Material.SetColor("_BaseColor", tint);
                 Vector2 position = anchor + motion + ImportedMotion(frames, icaro, side) * height +

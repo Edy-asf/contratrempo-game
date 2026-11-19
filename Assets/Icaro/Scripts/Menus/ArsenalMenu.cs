@@ -726,9 +726,9 @@ namespace Icaro
                 }
             }
 
-            image.texture = texture;
-            image.uvRect = uv;
             image.rectTransform.sizeDelta = Fit(pixels, box);
+            image.texture = Pixelated(texture, uv, image.rectTransform.sizeDelta);
+            image.uvRect = uv;
             image.color = !owned ? k_Locked : own || skin == null ? Color.white : skin.Tint;
             image.enabled = true;
             return true;
@@ -757,11 +757,19 @@ namespace Icaro
                 FromSprite(thumb, out texture, out uv, out pixels);
             }
 
-            image.texture = texture;
-            image.uvRect = uv;
             image.rectTransform.sizeDelta = Fit(pixels, box);
+            image.texture = Pixelated(texture, uv, image.rectTransform.sizeDelta);
+            image.uvRect = uv;
             image.enabled = true;
         }
+
+        // Arte pintada inteira (lateral, skins) vira pixel art no tamanho em que aparece (pedido do usuário em
+        // 2026-11-18); o Canvas tem 1080 de altura de referência, então o tamanho já está em pixels de 1080p.
+        // Recortes de sprite (miniaturas da loja, já em pixel art) ficam como estão.
+        static Texture Pixelated(Texture texture, Rect uv, Vector2 size) =>
+            texture is Texture2D file && uv == new Rect(0f, 0f, 1f, 1f)
+                ? WeaponPixelator.Get(file, size.y / 1080f)
+                : texture;
 
         static void FromSprite(Sprite sprite, out Texture texture, out Rect uv, out Vector2 pixels)
         {
