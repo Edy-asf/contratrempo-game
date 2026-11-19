@@ -523,8 +523,7 @@ namespace Icaro
             Color tint = AmbientColor(camera.transform.position);
             foreach (Side side in akimbo ? new[] { m_Right, m_Left } : new[] { m_Right })
             {
-                Texture frame = FrameFor(frames, icaro, side);
-                side.Material.mainTexture = frame;
+                side.Material.mainTexture = FrameFor(frames, icaro, side);
                 side.Material.SetColor("_BaseColor", tint);
                 Vector2 position = anchor + motion + ImportedMotion(frames, icaro, side) * height +
                                    new Vector2(m_Pose.x, m_Pose.y) * height;

@@ -281,8 +281,6 @@ namespace Icaro
         void BuildVideo()
         {
             Transform c = m_Content;
-            // 11 linhas: passo um pouco menor para caberem no painel
-            float Y(int row) => -row * 52f;
             m_Rows.Choice(c, "Modo de tela", Y(0), () => GameSettings.ScreenModes, () => GameSettings.ScreenMode,
                 v => GameSettings.ScreenMode = v);
             m_Rows.Choice(c, "Resolução", Y(1), ResolutionNames, CurrentResolution,
@@ -303,8 +301,6 @@ namespace Icaro
                 () => GameSettings.FieldOfView, v => GameSettings.FieldOfView = v, v => $"{v:0}°");
             m_Rows.Slider(c, "Efeitos de tempo na tela", Y(9), 0f, 1f, 0.05f, () => GameSettings.ScreenEffects,
                 v => GameSettings.ScreenEffects = v, Percent);
-            m_Rows.Choice(c, "Pixelização da tela", Y(10), () => GameSettings.PixelationLevels,
-                () => GameSettings.Pixelation, v => GameSettings.Pixelation = v);
         }
 
         void BuildAudio()

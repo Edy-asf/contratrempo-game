@@ -114,7 +114,6 @@ Shader "Icaro/NightSky"
             float4 _IcaroAurora2;    // aurora: densidade dos raios, pedaços, comprimento e altura dos pedaços
             float4 _IcaroAurora3;    // aurora: força dos pedaços, distância deles, deslocamento leste-oeste; w = 1 se definido
             float4 _IcaroAurora4;    // pedaços: deslocamento leste-oeste, deslocamento sul-norte, espalhamento, deslize
-            float _IcaroSkyPixel;    // pixelização do céu (GameSettings): lado do bloco em pixels a 1080p; 0 ou 1 = sem
 
             struct Attributes
             {
@@ -248,11 +247,6 @@ Shader "Icaro/NightSky"
             }
 
             // rgb = estrelas e rastros; a = intensidade da faixa densa no pixel (para a nebulosa)
-            // Pixelização (pedido do usuário em 2026-11-18): a direção de cada pixel vira a do meio do bloco dele, então
-            // as larguras medidas por fwidth usam a direção de verdade (s_RawDir) vezes o lado do bloco (s_SkyBlock)
-            static float3 s_RawDir;
-            static float s_SkyBlock;
-
             half4 Stars(float3 d)
             {
                 const float PI2 = 6.2831853;
@@ -272,8 +266,7 @@ Shader "Icaro/NightSky"
                 float cellWidth = PI2 / cellsInBand;
                 float cell = floor(phi / cellWidth);
 
-                float thetaRaw = acos(clamp(dot(s_RawDir, axis), -1.0, 1.0));
-                float pixel = max(fwidth(thetaRaw) * s_SkyBlock, 1e-5);
+                float pixel = max(fwidth(theta), 1e-5);
                 float pixelPhi = pixel / max(sin(theta), 0.05);
                 // Perto dos dois polos o rastro encurta até sumir (lá ele viraria um redemoinho): só estrelas paradas
                 float poleDistance = min(theta, PI - theta);
@@ -477,15 +470,7 @@ Shader "Icaro/NightSky"
 
             half4 Frag(Varyings input) : SV_Target
             {
-                // Pixelização: o pixel usa a direção do meio do bloco de pixels da tela (extrapolada pelas derivadas, que
-                // são quase constantes no céu); sem ela, bloco 1 e nada muda
-                float block = _IcaroSkyPixel > 1.0 ? max(1.0, round(_IcaroSkyPixel * _ScreenParams.y / 1080.0)) : 1.0;
-                float2 screen = input.positionCS.xy;
-                float2 offset = (floor(screen / block) + 0.5) * block - screen;
-                float3 rawDirection = input.direction;
-                s_RawDir = normalize(rawDirection);
-                s_SkyBlock = block;
-                float3 d = normalize(rawDirection + ddx(rawDirection) * offset.x + ddy(rawDirection) * offset.y);
+                float3 d = normalize(input.direction);
                 float h = d.y;
                 // Degradê grande e visível acima das árvores: azul no horizonte, roxo no meio, preto da metade do céu para cima
                 half3 sky = lerp(_HorizonTint.rgb, _MidColor.rgb, smoothstep(0.0, _GradientBlue, h));
@@ -494,7 +479,7 @@ Shader "Icaro/NightSky"
                 if (h < 0.0)
                     sky = lerp(_HorizonColor.rgb * 0.6, half3(0, 0, 0), saturate(-h * 4.0));
 
-                s_AuroraZPixel = fwidth(s_RawDir.z / max(s_RawDir.y, 0.01)) * 1.3 * block;
+                s_AuroraZPixel = fwidth(d.z / max(d.y, 0.01)) * 1.3;
                 if (_AuroraStrength > 0.0 && h > 0.0)
                     sky += Aurora(d);
 
