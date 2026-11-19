@@ -83,6 +83,12 @@ namespace Icaro
         public static float FieldOfView = 70f;
         public const float MinFieldOfView = 60f, MaxFieldOfView = 90f;   // teto pedido pelo usuário (2026-10-31)
         public static float ScreenEffects = 1f; // vinheta e aberração do multiplicador, 0 a 1
+        // Pixelização do céu e da arte das armas (pedido do usuário em 2026-11-18), índice em PixelSizes
+        public static int Pixelation = 2;
+        public static readonly string[] PixelationLevels = { "Desligada", "Leve", "Média", "Forte" };
+        static readonly int[] k_PixelSizes = { 1, 2, 3, 4 };
+        // Lado do pixel em pixels de tela a 1080p (1 = sem pixelização)
+        public static int PixelSize => k_PixelSizes[Mathf.Clamp(Pixelation, 0, k_PixelSizes.Length - 1)];
 
         public static readonly int[] FpsLimits = { 30, 60, 120, 144, 240, -1 };
         public static readonly string[] ScreenModes = { "Tela cheia", "Janela sem borda", "Janela" };
@@ -164,6 +170,7 @@ namespace Icaro
             Brightness = PlayerPrefs.GetFloat(k_Prefix + "Brilho", Brightness);
             FieldOfView = Mathf.Clamp(PlayerPrefs.GetFloat(k_Prefix + "Fov", FieldOfView), MinFieldOfView, MaxFieldOfView);
             ScreenEffects = PlayerPrefs.GetFloat(k_Prefix + "EfeitosTela", ScreenEffects);
+            Pixelation = PlayerPrefs.GetInt(k_Prefix + "Pixelizacao", Pixelation);
 
             MasterVolume = PlayerPrefs.GetFloat(k_Prefix + "VolumeGeral", MasterVolume);
             MusicVolume = PlayerPrefs.GetFloat(k_Prefix + "VolumeMusica", MusicVolume);
@@ -212,6 +219,7 @@ namespace Icaro
             PlayerPrefs.SetFloat(k_Prefix + "Brilho", Brightness);
             PlayerPrefs.SetFloat(k_Prefix + "Fov", FieldOfView);
             PlayerPrefs.SetFloat(k_Prefix + "EfeitosTela", ScreenEffects);
+            PlayerPrefs.SetInt(k_Prefix + "Pixelizacao", Pixelation);
 
             PlayerPrefs.SetFloat(k_Prefix + "VolumeGeral", MasterVolume);
             PlayerPrefs.SetFloat(k_Prefix + "VolumeMusica", MusicVolume);
@@ -249,6 +257,8 @@ namespace Icaro
             ApplyScreen();
 #endif
             ApplyPipeline();
+            // Céu (shader Icaro/NightSky); as armas leem PixelSize a cada quadro
+            Shader.SetGlobalFloat("_IcaroSkyPixel", PixelSize);
             Changed?.Invoke();
         }
 
@@ -308,6 +318,7 @@ namespace Icaro
                     Brightness = 0f;
                     FieldOfView = 70f;
                     ScreenEffects = 1f;
+                    Pixelation = 2;
                     break;
                 case 3:
                     MasterVolume = 0.8f;

@@ -523,7 +523,12 @@ namespace Icaro
             Color tint = AmbientColor(camera.transform.position);
             foreach (Side side in akimbo ? new[] { m_Right, m_Left } : new[] { m_Right })
             {
-                side.Material.mainTexture = FrameFor(frames, icaro, side);
+                Texture frame = FrameFor(frames, icaro, side);
+                // Arte pintada vira pixel art no tamanho da pixelização das configurações (WeaponPixelator)
+                if (frames.Imported)
+                    frame = WeaponPixelator.Get((Texture2D)frame, definition.SpriteHeight * (1f + overscan),
+                        GameSettings.PixelSize);
+                side.Material.mainTexture = frame;
                 side.Material.SetColor("_BaseColor", tint);
                 Vector2 position = anchor + motion + ImportedMotion(frames, icaro, side) * height +
                                    new Vector2(m_Pose.x, m_Pose.y) * height;
