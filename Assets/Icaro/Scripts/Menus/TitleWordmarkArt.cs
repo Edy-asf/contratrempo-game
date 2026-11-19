@@ -127,6 +127,13 @@ namespace Icaro
             return image;
         }
 
+        // Texto solto nas letras finas (telas do menu), com o canto de cima à esquerda das letras em (0, 0): a imagem
+        // começa em (Left, Top), que são negativos (folga do traço e dos acentos). Minúsculas viram maiúsculas.
+        public static Image PaintText(string text, float height, float track = 0.6f, float half = 0.8f) =>
+            Paint(text, 0, 0, height, track, half);
+
+        public static float TextWidth(string text, float height, float track = 0.6f) => TextWidth(text, height, track, out _);
+
         static float TextWidth(string text, float h, float track, out float lastX)
         {
             float x = 0f;
@@ -214,6 +221,8 @@ namespace Icaro
         static float Glyph(char c, List<Prim> prims)
         {
             void Add(Prim p) => prims?.Add(p);
+            void Dot(float x, float y) => Add(Prim.L(x, y, x + 0.001f, y));
+            c = char.ToUpperInvariant(c);
 
             // Letras com sinal: a base e o sinal centrado nela (acima das letras; a cedilha embaixo do C)
             char mark = '\0', bare = c;
@@ -231,6 +240,17 @@ namespace Icaro
                 case 'Õ': bare = 'O'; mark = 't'; break;
                 case 'Ú': bare = 'U'; mark = 'a'; break;
                 case 'Ç': bare = 'C'; mark = 'z'; break;
+                case 'È': bare = 'E'; mark = 'g'; break;
+                case 'Ì': bare = 'I'; mark = 'g'; break;
+                case 'Ò': bare = 'O'; mark = 'g'; break;
+                case 'Ù': bare = 'U'; mark = 'g'; break;
+                case 'Î': bare = 'I'; mark = 'c'; break;
+                case 'Û': bare = 'U'; mark = 'c'; break;
+                case 'Ä': bare = 'A'; mark = 'd'; break;
+                case 'Ë': bare = 'E'; mark = 'd'; break;
+                case 'Ï': bare = 'I'; mark = 'd'; break;
+                case 'Ö': bare = 'O'; mark = 'd'; break;
+                case 'Ü': bare = 'U'; mark = 'd'; break;
             }
             if (mark != '\0')
             {
@@ -244,6 +264,9 @@ namespace Icaro
                     case 't':                                                                  // til
                         Add(Prim.L(m - 0.16f, -0.10f, m - 0.06f, -0.20f)); Add(Prim.L(m - 0.06f, -0.20f, m + 0.06f, -0.10f));
                         Add(Prim.L(m + 0.06f, -0.10f, m + 0.16f, -0.20f));
+                        break;
+                    case 'd':                                                                  // trema
+                        Dot(m - 0.1f, -0.15f); Dot(m + 0.1f, -0.15f);
                         break;
                     default:                                                                   // cedilha
                         Add(Prim.L(m, 1.0f, m, 1.09f)); Add(Prim.L(m, 1.09f, m + 0.08f, 1.15f));
@@ -299,6 +322,103 @@ namespace Icaro
                     Add(Prim.L(0, 0, w / 2, 1)); Add(Prim.L(w / 2, 1, w, 0));
                     return w;
                 }
+                case 'K':
+                {
+                    const float w = 0.62f;
+                    Add(Prim.L(0, 0, 0, 1)); Add(Prim.L(w, 0, 0, 0.6f)); Add(Prim.L(0.24f, 0.44f, w, 1));
+                    return w;
+                }
+                case 'W':
+                    Add(Prim.L(0, 0, 0.27f, 1)); Add(Prim.L(0.27f, 1, 0.55f, 0.1f)); Add(Prim.L(0.55f, 0.1f, 0.83f, 1));
+                    Add(Prim.L(0.83f, 1, 1.1f, 0));
+                    return 1.1f;
+                case 'X':
+                {
+                    const float w = 0.70f;
+                    Add(Prim.L(0, 0, w, 1)); Add(Prim.L(w, 0, 0, 1));
+                    return w;
+                }
+                case 'Y':
+                {
+                    const float w = 0.72f;
+                    Add(Prim.L(0, 0, w / 2, 0.5f)); Add(Prim.L(w, 0, w / 2, 0.5f)); Add(Prim.L(w / 2, 0.5f, w / 2, 1));
+                    return w;
+                }
+                case 'Z':
+                {
+                    const float w = 0.62f;
+                    Add(Prim.L(0, 0, w, 0)); Add(Prim.L(w, 0, 0, 1)); Add(Prim.L(0, 1, w, 1));
+                    return w;
+                }
+                // Algarismos
+                case '0':
+                    Add(Prim.Ar(0.3f, 0.3f, 0.3f, 180f, 360f)); Add(Prim.Ar(0.3f, 0.7f, 0.3f, 0f, 180f));
+                    Add(Prim.L(0, 0.3f, 0, 0.7f)); Add(Prim.L(0.6f, 0.3f, 0.6f, 0.7f));
+                    return 0.6f;
+                case '1':
+                    Add(Prim.L(0.02f, 0.2f, 0.24f, 0)); Add(Prim.L(0.24f, 0, 0.24f, 1));
+                    return 0.3f;
+                case '2':
+                    Add(Prim.Ar(0.3f, 0.3f, 0.3f, 180f, 390f)); Add(Prim.L(0.56f, 0.45f, 0, 1)); Add(Prim.L(0, 1, 0.6f, 1));
+                    return 0.6f;
+                case '3':
+                    Add(Prim.Ar(0.3f, 0.26f, 0.26f, 190f, 450f)); Add(Prim.Ar(0.3f, 0.76f, 0.24f, -90f, 160f));
+                    return 0.56f;
+                case '4':
+                    Add(Prim.L(0.46f, 1, 0.46f, 0)); Add(Prim.L(0.46f, 0, 0, 0.7f)); Add(Prim.L(0, 0.7f, 0.62f, 0.7f));
+                    return 0.62f;
+                case '5':
+                    Add(Prim.L(0.56f, 0, 0.06f, 0)); Add(Prim.L(0.06f, 0, 0.04f, 0.45f)); Add(Prim.L(0.04f, 0.45f, 0.15f, 0.4f));
+                    Add(Prim.Ar(0.3f, 0.68f, 0.32f, -118f, 150f));
+                    return 0.62f;
+                case '6':
+                    Add(Prim.Ar(0.3f, 0.7f, 0.3f, 0f, 360f)); Add(Prim.L(0.02f, 0.62f, 0.42f, 0));
+                    return 0.6f;
+                case '7':
+                    Add(Prim.L(0, 0, 0.6f, 0)); Add(Prim.L(0.6f, 0, 0.18f, 1));
+                    return 0.6f;
+                case '8':
+                    Add(Prim.Ar(0.3f, 0.25f, 0.25f, 0f, 360f)); Add(Prim.Ar(0.3f, 0.74f, 0.26f, 0f, 360f));
+                    return 0.6f;
+                case '9':
+                    Add(Prim.Ar(0.3f, 0.3f, 0.3f, 0f, 360f)); Add(Prim.L(0.58f, 0.38f, 0.18f, 1));
+                    return 0.6f;
+                // Pontuação
+                case '.': Dot(0.04f, 0.97f); return 0.08f;
+                case ',': Add(Prim.L(0.08f, 0.94f, 0.02f, 1.12f)); return 0.1f;
+                case ':': Dot(0.04f, 0.32f); Dot(0.04f, 0.97f); return 0.08f;
+                case ';': Dot(0.06f, 0.32f); Add(Prim.L(0.08f, 0.94f, 0.02f, 1.12f)); return 0.1f;
+                case '\'': Add(Prim.L(0, 0, 0, 0.25f)); return 0f;
+                case '"': Add(Prim.L(0, 0, 0, 0.25f)); Add(Prim.L(0.14f, 0, 0.14f, 0.25f)); return 0.14f;
+                case '/': Add(Prim.L(0, 1, 0.45f, 0)); return 0.45f;
+                case '-': Add(Prim.L(0, 0.55f, 0.36f, 0.55f)); return 0.36f;
+                case '—': Add(Prim.L(0, 0.55f, 0.9f, 0.55f)); return 0.9f;
+                case '+': Add(Prim.L(0, 0.55f, 0.5f, 0.55f)); Add(Prim.L(0.25f, 0.3f, 0.25f, 0.8f)); return 0.5f;
+                case '·': Add(Prim.Ar(0.06f, 0.55f, 0.04f, 0f, 360f)); return 0.12f;
+                case '°': Add(Prim.Ar(0.12f, 0.12f, 0.12f, 0f, 360f)); return 0.24f;
+                case '%':
+                    Add(Prim.Ar(0.13f, 0.15f, 0.13f, 0f, 360f)); Add(Prim.Ar(0.57f, 0.85f, 0.13f, 0f, 360f));
+                    Add(Prim.L(0.06f, 1, 0.64f, 0));
+                    return 0.7f;
+                case '?':
+                    Add(Prim.Ar(0.26f, 0.26f, 0.26f, 180f, 450f)); Add(Prim.L(0.26f, 0.52f, 0.26f, 0.7f)); Dot(0.26f, 0.97f);
+                    return 0.52f;
+                case '!': Add(Prim.L(0, 0, 0, 0.7f)); Dot(0, 0.97f); return 0f;
+                case '(': Add(Prim.Ar(0.62f, 0.5f, 0.6f, 145f, 215f)); return 0.24f;
+                case ')': Add(Prim.Ar(-0.38f, 0.5f, 0.6f, -35f, 35f)); return 0.24f;
+                case '[': Add(Prim.L(0.18f, -0.04f, 0, -0.04f)); Add(Prim.L(0, -0.04f, 0, 1.04f)); Add(Prim.L(0, 1.04f, 0.18f, 1.04f)); return 0.18f;
+                case ']': Add(Prim.L(0, -0.04f, 0.18f, -0.04f)); Add(Prim.L(0.18f, -0.04f, 0.18f, 1.04f)); Add(Prim.L(0.18f, 1.04f, 0, 1.04f)); return 0.18f;
+                case '=': Add(Prim.L(0, 0.42f, 0.46f, 0.42f)); Add(Prim.L(0, 0.68f, 0.46f, 0.68f)); return 0.46f;
+                case '*': Add(Prim.L(0.15f, 0, 0.15f, 0.3f)); Add(Prim.L(0, 0.08f, 0.3f, 0.22f)); Add(Prim.L(0.3f, 0.08f, 0, 0.22f)); return 0.3f;
+                case '_': Add(Prim.L(0, 1, 0.5f, 1)); return 0.5f;
+                case '–': Add(Prim.L(0, 0.55f, 0.55f, 0.55f)); return 0.55f;
+                case '…': Dot(0.04f, 0.97f); Dot(0.24f, 0.97f); Dot(0.44f, 0.97f); return 0.48f;
+                case '×': Add(Prim.L(0, 0.35f, 0.4f, 0.75f)); Add(Prim.L(0.4f, 0.35f, 0, 0.75f)); return 0.4f;
+                case '#': Add(Prim.L(0.2f, 0.1f, 0.12f, 0.9f)); Add(Prim.L(0.44f, 0.1f, 0.36f, 0.9f)); Add(Prim.L(0, 0.35f, 0.56f, 0.35f)); Add(Prim.L(0, 0.65f, 0.56f, 0.65f)); return 0.56f;
+                case '&': Add(Prim.Ar(0.22f, 0.2f, 0.18f, 120f, 420f)); Add(Prim.L(0.32f, 0.36f, 0.62f, 1)); Add(Prim.L(0.14f, 0.36f, 0.5f, 0.7f));
+                    Add(Prim.Ar(0.26f, 0.72f, 0.26f, 40f, 300f)); return 0.62f;
+                case '<': case '‹': Add(Prim.L(0.32f, 0.22f, 0, 0.55f)); Add(Prim.L(0, 0.55f, 0.32f, 0.88f)); return 0.32f;
+                case '>': case '›': Add(Prim.L(0, 0.22f, 0.32f, 0.55f)); Add(Prim.L(0.32f, 0.55f, 0, 0.88f)); return 0.32f;
                 case 'C': Add(Prim.Ar(0.5f, 0.5f, 0.5f, 40f, 320f)); return 0.88f;
                 case 'O': Add(Prim.Ar(0.5f, 0.5f, 0.5f, 0f, 360f)); return 1f;
                 case 'Q':

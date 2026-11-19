@@ -375,6 +375,8 @@ namespace Icaro
             m_PageRoot.sizeDelta = Vector2.zero;
             m_PageGroup = m_PageRoot.gameObject.AddComponent<CanvasGroup>();
             m_PageGroup.alpha = 0f;
+            // Todo texto da tela nas letras finas do título (2026-11-19)
+            m_PageRoot.gameObject.AddComponent<ThinTextScope>();
             m_PageAge = 0f;
 
             switch (page)
@@ -518,7 +520,7 @@ namespace Icaro
                 m_Kit.Strip(panel, buttons[i].Label, top - i * 75f, buttons[i].Action, delay + i * 0.055f);
         }
 
-        void Footer(params (string Key, string Label)[] hints) => MenuKit.Footer(m_PageRoot, hints, MenuKit.VersionText);
+        void Footer(params (string Key, string Label)[] hints) => MenuKit.ThinFooter(m_PageRoot, hints, MenuKit.VersionText);
 
         static TextMeshProUGUI Header(Transform panel, string text, Vector2 position)
         {
@@ -626,8 +628,8 @@ namespace Icaro
         // Espaço vazio: novo jogo direto. Espaço com save: Continuar, Novo jogo (com confirmação) e Apagar.
         void BuildSaves()
         {
-            MenuKit.LeftShade(m_PageRoot, 1150f, 0.86f);
-            MenuTitle.Create(m_PageRoot, "JOGAR", new Vector2(96f, -70f), 112f, TitleBlue, false);
+            MenuKit.Veil(m_PageRoot, 0.3f);
+            MenuKit.Heading(m_PageRoot, "JOGAR", new Vector2(96f, -84f));
             for (int i = 0; i < SaveSystem.SlotCount; i++)
             {
                 m_SlotData[i] = SaveSystem.Read(i);
@@ -640,7 +642,7 @@ namespace Icaro
             m_Kit.Strip(m_PageRoot, "Voltar", -330f - SaveSystem.SlotCount * 75f - 30f, () => ShowPage(Page.Title),
                 SaveSystem.SlotCount * 0.055f);
 
-            m_SlotPanel = MenuKit.Glass(m_PageRoot, "Espaco", new Vector2(780f, -300f), new Vector2(1050f, 520f));
+            m_SlotPanel = MenuKit.Area(m_PageRoot, "Espaco", new Vector2(780f, -300f), new Vector2(1050f, 520f));
             Footer(("ENTER", "SELECIONAR"), ("W/S", "NAVEGAR"), ("ESC", "VOLTAR"));
             m_Kit.FocusFirst();
             if (m_Slot >= 0 && m_Slot < m_SlotStrips.Count)
@@ -725,8 +727,8 @@ namespace Icaro
 
         void BuildSlot()
         {
-            MenuKit.LeftShade(m_PageRoot, 1150f, 0.86f);
-            MenuTitle.Create(m_PageRoot, $"ESPAÇO {m_Slot + 1}", new Vector2(96f, -70f), 112f, TitleBlue, false);
+            MenuKit.Veil(m_PageRoot, 0.3f);
+            MenuKit.Heading(m_PageRoot, $"ESPAÇO {m_Slot + 1}", new Vector2(96f, -84f));
             m_SlotData[m_Slot] = SaveSystem.Read(m_Slot);
             int slot = m_Slot;
             Buttons(m_PageRoot, -330f, 0f,
@@ -741,7 +743,7 @@ namespace Icaro
                         ShowPage(Page.Saves);
                     })),
                 ("Voltar", () => ShowPage(Page.Saves)));
-            RectTransform panel = MenuKit.Glass(m_PageRoot, "Espaco", new Vector2(780f, -300f), new Vector2(1050f, 520f));
+            RectTransform panel = MenuKit.Area(m_PageRoot, "Espaco", new Vector2(780f, -300f), new Vector2(1050f, 520f));
             SlotDetail(panel, slot);
             Footer(("ENTER", "SELECIONAR"), ("W/S", "NAVEGAR"), ("ESC", "VOLTAR"));
         }
@@ -758,8 +760,8 @@ namespace Icaro
         // Confirmação: "Não" vem primeiro (e com o foco), para um Enter sem querer não apagar nada
         void BuildConfirm()
         {
-            MenuKit.LeftShade(m_PageRoot, 1150f, 0.9f);
-            MenuTitle.Create(m_PageRoot, m_ConfirmTitle, new Vector2(96f, -70f), 112f, k_DeathRed, false);
+            MenuKit.Veil(m_PageRoot, 0.3f);
+            MenuKit.Heading(m_PageRoot, m_ConfirmTitle, new Vector2(96f, -84f)).color = k_DeathRed;
             TextMeshProUGUI text = MenuKit.Label("Texto", m_PageRoot, new Vector2(0f, 1f), new Vector2(102f, -222f),
                 new Vector2(1200f, 40f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Text, ItemFonts.Visor);
             text.rectTransform.pivot = new Vector2(0f, 1f);
@@ -808,8 +810,8 @@ namespace Icaro
         void BuildPause()
         {
             ItemUI.Fill("Escurecer", m_PageRoot, 0f, new Color(MenuKit.Dark.r, MenuKit.Dark.g, MenuKit.Dark.b, 0.45f));
-            MenuKit.LeftShade(m_PageRoot, 1000f, 0.85f);
-            MenuTitle.Create(m_PageRoot, "PAUSADO", new Vector2(96f, -70f), 112f, TitleBlue, false);
+            MenuKit.Veil(m_PageRoot, 0.3f);
+            MenuKit.Heading(m_PageRoot, "PAUSADO", new Vector2(96f, -84f));
             Buttons(m_PageRoot, -330f, 0f,
                 ("Continuar", Resume),
                 ("Configurações", () => OpenSettings(Page.Pause)),
@@ -817,7 +819,7 @@ namespace Icaro
                 ("Menu principal", () => Reload(false)),
                 ("Sair do jogo", Quit));
 
-            RectTransform panel = MenuKit.Glass(m_PageRoot, "Resumo", new Vector2(780f, -240f), new Vector2(1050f, 690f));
+            RectTransform panel = MenuKit.Area(m_PageRoot, "Resumo", new Vector2(780f, -240f), new Vector2(1050f, 690f));
             Header(panel, "RESUMO DA RUN", new Vector2(40f, -30f));
             RunStats stats = RunStats.Instance;
             if (stats)
@@ -946,8 +948,8 @@ namespace Icaro
         void BuildDeath()
         {
             ItemUI.Fill("Vermelho", m_PageRoot, 0f, new Color(0.1f, 0.01f, 0.02f, 0.62f));
-            MenuKit.LeftShade(m_PageRoot, 1150f, 0.8f);
-            MenuTitle.Create(m_PageRoot, "ÍCARO-9 FOI DESTRUÍDO", new Vector2(96f, -70f), 104f, k_DeathRed, true, false);
+            MenuKit.Veil(m_PageRoot, 0.3f);
+            MenuKit.Heading(m_PageRoot, "ÍCARO-9 FOI DESTRUÍDO", new Vector2(96f, -84f)).color = k_DeathRed;
             TextMeshProUGUI sub = MenuKit.Label("Subtitulo", m_PageRoot, new Vector2(0f, 1f), new Vector2(102f, -222f),
                 new Vector2(1200f, 40f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Muted, ItemFonts.Visor);
             sub.rectTransform.pivot = new Vector2(0f, 1f);
@@ -956,7 +958,7 @@ namespace Icaro
                 ? "Volte ao último checkpoint com a run como estava nele"
                 : "Os itens e as Cronitas desta run se perderam";
 
-            RectTransform panel = MenuKit.Glass(m_PageRoot, "Estatisticas", new Vector2(900f, -300f), new Vector2(930f, 600f));
+            RectTransform panel = MenuKit.Area(m_PageRoot, "Estatisticas", new Vector2(900f, -300f), new Vector2(930f, 600f));
             Header(panel, "RELATÓRIO DA RUN", new Vector2(40f, -30f));
             RunStats stats = RunStats.Instance;
             var lines = new List<(string, float, System.Func<float, string>)>();
@@ -1032,10 +1034,10 @@ namespace Icaro
                 ItemUI.Fill("Escurecer", m_PageRoot, 0f, new Color(MenuKit.Dark.r, MenuKit.Dark.g, MenuKit.Dark.b, 0.45f));
             else
                 ItemUI.Fill("Escurecer", m_PageRoot, 0f, new Color(MenuKit.Dark.r, MenuKit.Dark.g, MenuKit.Dark.b, 0.37f));
-            MenuKit.LeftShade(m_PageRoot, 900f, 0.9f);
-            MenuTitle.Create(m_PageRoot, "CRÉDITOS", new Vector2(96f, -70f), 112f, TitleBlue, false);
+            MenuKit.Veil(m_PageRoot, 0.3f);
+            MenuKit.Heading(m_PageRoot, "CRÉDITOS", new Vector2(96f, -84f));
 
-            RectTransform panel = MenuKit.Glass(m_PageRoot, "Lista", new Vector2(660f, -240f), new Vector2(1170f, 690f));
+            RectTransform panel = MenuKit.Area(m_PageRoot, "Lista", new Vector2(660f, -240f), new Vector2(1170f, 690f));
             Header(panel, "ÍCARO", new Vector2(40f, -30f));
             TextMeshProUGUI text = MenuKit.Label("Texto", panel, new Vector2(0f, 1f), new Vector2(40f, -96f),
                 new Vector2(1090f, 560f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Text, ItemFonts.Visor);

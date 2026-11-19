@@ -25,6 +25,9 @@ namespace Icaro
         public static readonly Color Slot = new Color(0.15f, 0.18f, 0.22f, 1f);
 
         public const float RowHeight = 50f;
+
+        // Opacidade do que está fora do foco (estilo das letras finas)
+        public const float DimAlpha = 0.5f;
         const float k_RepeatDelay = 0.35f;
         const float k_RepeatRate = 0.055f;
 
@@ -331,10 +334,9 @@ namespace Icaro
             {
                 m_Lit = Mathf.Lerp(m_Lit, focused ? 1f : 0f, Ease(18f));
                 m_Flash = Mathf.MoveTowards(m_Flash, 0f, Time.unscaledDeltaTime * 5f);
-                Fill.color = Color.Lerp(new Color(Accent.r, Accent.g, Accent.b, 0.06f + 0.14f * m_Lit), Color.white,
-                    m_Flash * 0.6f);
-                Border.color = Color.Lerp(Muted, Accent, m_Lit);
-                Label.color = Color.Lerp(Text, Color.white, m_Lit);
+                Fill.color = new Color(1f, 1f, 1f, 0.04f * m_Lit + m_Flash * 0.25f);
+                Border.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.22f, 0.9f, m_Lit));
+                Label.color = new Color(1f, 1f, 1f, Mathf.Lerp(DimAlpha, 1f, m_Lit));
                 if (click)
                     Activate(kit);
             }
@@ -351,13 +353,24 @@ namespace Icaro
         // ciano embaixo (um tique curto, ou inteira com o foco). Com o foco, alarga, escurece menos, mostra a seta e
         // empurra o texto; marcada (aba atual), fica larga e com o texto ciano. Entra deslizando da esquerda
         // (Delay) e, ao ativar, pisca e só então chama a ação.
+        // Estilo das letras finas (2026-11-19): sem fundo nem ponta; o texto fica a 50% e, com o foco, branco com um
+        // traço de cada lado (como as opções do menu principal); marcada (aba atual), branca com um traço curto embaixo.
+        // Ao ativar, pisca e só então chama a ação.
         public class StripButton : Control
         {
             public static readonly Color Normal = new Color(0.07f, 0.086f, 0.118f, 0.75f);
             public static readonly Color Lit = new Color(0.09f, 0.122f, 0.157f, 0.96f);
             public const float Height = 57f;
-            const float k_LineTick = 36f;
+            public const float TextHeight = 20f;
+            public const float TextTrack = 0.62f;
+            public const float TextX = 96f;
+            public const float DashLength = 26f;
+            public const float DashGap = 18f;
             const float k_Enter = 0.34f;
+
+            public Image RightDash;
+            public Image Underline;
+            public float TextWidth;
 
             public RectTransform Body;
             public Image Fill;
@@ -388,7 +401,7 @@ namespace Icaro
                     m_Width = Width;
                 m_Width = Mathf.Lerp(m_Width, wide ? WideWidth : Width, Ease(16f));
                 m_Lit = Mathf.Lerp(m_Lit, focused ? 1f : 0f, Ease(18f));
-                m_Flash = Mathf.MoveTowards(m_Flash, 0f, dt * 6f);
+                m_Flash = Mathf.MoveTowards(m_Flash, 0f, dt * 3f);
 
                 // Entrada (da esquerda, em degraus de opacidade) e saída (de volta para a esquerda)
                 float enter = Mathf.Clamp01((m_Age - Delay) / k_Enter);
@@ -406,23 +419,16 @@ namespace Icaro
                 Body.anchoredPosition = new Vector2(Mathf.Round(((1f - slide) + leave) * -(WideWidth + 40f)), 0f);
                 Group.alpha = Mathf.Ceil(Mathf.Clamp01(enter * 1.6f) * (1f - leave) * 4f) / 4f;
 
-                float bodyWidth = width - MenuArt.StripCapWidth;
-                Fill.rectTransform.sizeDelta = new Vector2(bodyWidth, Height);
-                Cap.rectTransform.anchoredPosition = new Vector2(bodyWidth, 0f);
-                Color fill = Color.Lerp(Selected ? Lit : Normal, Lit, m_Lit);
-                fill = Color.Lerp(fill, new Color(0.75f, 0.95f, 1f, 1f), m_Flash * 0.75f);
-                Fill.color = Cap.color = fill;
-
-                float lineFull = bodyWidth + (MenuArt.StripSteps - 1) * MenuArt.StripStep;
-                float lineAmount = Mathf.Max(m_Lit, Selected ? 1f : 0f);
-                Line.rectTransform.sizeDelta = new Vector2(Mathf.Round(Mathf.Lerp(k_LineTick, lineFull, lineAmount)), 3f);
-                Line.color = new Color(Accent.r, Accent.g, Accent.b, Mathf.Lerp(0.6f, 1f, lineAmount));
-
-                Arrow.color = new Color(1f, 1f, 1f, Mathf.Round(m_Lit * 4f) / 4f);
-                Arrow.rectTransform.anchoredPosition = new Vector2(40f + Mathf.Round((1f - m_Lit) * -8f), 0f);
-                Label.rectTransform.anchoredPosition = new Vector2(64f + Mathf.Round(m_Lit * 18f), 1f);
-                Color text = Selected ? Accent : Text;
-                Label.color = Color.Lerp(text, Color.white, m_Lit);
+                Fill.color = Cap.color = Arrow.color = Color.clear;
+                bool blink = m_Flash > 0f && Mathf.Repeat(m_Flash, 0.2f) < 0.1f;
+                float dash = Mathf.Round(m_Lit * 4f) / 4f;
+                Line.color = RightDash.color = new Color(1f, 1f, 1f, blink ? 0.25f : dash);
+                Line.rectTransform.anchoredPosition = new Vector2(TextX - DashGap - DashLength, 0f);
+                RightDash.rectTransform.anchoredPosition = new Vector2(TextX + TextWidth + DashGap, 0f);
+                Label.rectTransform.anchoredPosition = new Vector2(TextX, 0f);
+                float alpha = Selected ? 1f : Mathf.Lerp(DimAlpha, 1f, m_Lit);
+                Label.color = new Color(1f, 1f, 1f, blink ? 0.25f : alpha);
+                Underline.color = new Color(1f, 1f, 1f, Selected ? 0.6f * (1f - dash) : 0f);
 
                 if (click && enter >= 1f && !Leaving)
                     Activate(kit);
@@ -434,7 +440,7 @@ namespace Icaro
                     return;
                 m_Flash = 1f;
                 UiSounds.Play(UiSounds.Click, 0.75f);
-                kit.Defer(OnClick, 0.09f);
+                kit.Defer(OnClick, 0.3f);
             }
         }
 
@@ -447,15 +453,17 @@ namespace Icaro
             public TextMeshProUGUI Caption;
             public TextMeshProUGUI Value;
             protected float Lit;
+            protected float ValueAlpha = 0.7f;
 
             public override RectTransform HitRect => Rect;
 
             public override void Tick(MenuKit kit, bool focused, bool click, bool held, Vector2 mouse)
             {
                 Lit = Mathf.Lerp(Lit, focused ? 1f : 0f, Ease(20f));
-                Tint.color = new Color(Accent.r, Accent.g, Accent.b, 0.1f * Lit);
-                Bar.color = new Color(Accent.r, Accent.g, Accent.b, Mathf.Round(Lit * 4f) / 4f);
-                Caption.color = Color.Lerp(Text, Color.white, Lit);
+                Tint.color = Color.clear;
+                Bar.color = new Color(1f, 1f, 1f, Mathf.Round(Lit * 4f) / 4f);
+                Caption.color = new Color(1f, 1f, 1f, Mathf.Lerp(DimAlpha, 1f, Lit));
+                ValueAlpha = Mathf.Lerp(0.7f, 1f, Lit);
             }
         }
 
@@ -477,9 +485,8 @@ namespace Icaro
                 if (m_Knob < 0f)
                     m_Knob = on ? 1f : 0f;
                 m_Knob = Mathf.MoveTowards(m_Knob, on ? 1f : 0f, Time.unscaledDeltaTime * 9f);
-                Knob.anchoredPosition = new Vector2(Mathf.Round(Mathf.Lerp(3f, 48f, m_Knob) / 3f) * 3f, 0f);
-                Switch.color = Color.Lerp(Slot, Accent, m_Knob);
-                KnobImage.color = Color.Lerp(new Color(0.47f, 0.51f, 0.55f), new Color(0.94f, 0.98f, 1f), m_Knob);
+                Switch.color = new Color(1f, 1f, 1f, ValueAlpha);
+                KnobImage.color = new Color(1f, 1f, 1f, Mathf.Round(m_Knob * 4f) / 4f * ValueAlpha);
                 Refresh();
             }
 
@@ -497,7 +504,7 @@ namespace Icaro
             {
                 bool on = Get();
                 Value.text = on ? "Ligado" : "Desligado";
-                Value.color = on ? Text : Muted;
+                Value.color = new Color(1f, 1f, 1f, on ? ValueAlpha : ValueAlpha * 0.6f);
             }
         }
 
@@ -512,7 +519,7 @@ namespace Icaro
             public float Step;
             public Func<float, string> Format;
             public RectTransform Bar_;
-            public Image[] Cells;
+            public Image Track, Filled, Marker;
             bool m_Dragging;
 
             public override void Tick(MenuKit kit, bool focused, bool click, bool held, Vector2 mouse)
@@ -568,14 +575,11 @@ namespace Icaro
             public override void Refresh()
             {
                 float value = Get();
-                int lit = Mathf.RoundToInt(Mathf.InverseLerp(Min, Max, value) * Blocks);
-                for (int i = 0; i < Cells.Length; i++)
-                {
-                    Color color = i < lit ? Accent : Slot;
-                    if (i == lit - 1 && Lit > 0.5f)
-                        color = new Color(0.92f, 0.99f, 1f);
-                    Cells[i].color = color;
-                }
+                float x = Mathf.Round(Mathf.InverseLerp(Min, Max, value) * Bar_.rect.width);
+                Filled.rectTransform.sizeDelta = new Vector2(x, 2f);
+                Marker.rectTransform.anchoredPosition = new Vector2(x - 1f, 0f);
+                Track.color = new Color(1f, 1f, 1f, 0.2f);
+                Filled.color = Marker.color = Value.color = new Color(1f, 1f, 1f, ValueAlpha);
 
                 Value.text = Format != null ? Format(value) : value.ToString("0.0");
             }
@@ -587,8 +591,8 @@ namespace Icaro
             public Func<int> Get;
             public Action<int> Set;
             public Func<string[]> Options;
-            public Image Left;
-            public Image Right;
+            public Graphic Left;
+            public Graphic Right;
             float m_Nudge;
 
             public override void Tick(MenuKit kit, bool focused, bool click, bool held, Vector2 mouse)
@@ -601,11 +605,10 @@ namespace Icaro
                 }
 
                 m_Nudge = Mathf.MoveTowards(m_Nudge, 0f, Time.unscaledDeltaTime * 40f);
-                float alpha = Mathf.Lerp(0.65f, 1f, Lit);
-                var color = new Color(Accent.r, Accent.g, Accent.b, alpha);
-                Left.color = Right.color = color;
-                Left.rectTransform.anchoredPosition = new Vector2(12f + Mathf.Min(0f, m_Nudge) * 1f, 0f);
-                Right.rectTransform.anchoredPosition = new Vector2(-12f + Mathf.Max(0f, m_Nudge), 0f);
+                Left.color = Right.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.3f, 0.8f, Lit));
+                Value.color = new Color(1f, 1f, 1f, ValueAlpha);
+                Left.rectTransform.anchoredPosition = new Vector2(12f + Mathf.Round(Mathf.Min(0f, m_Nudge)), 0f);
+                Right.rectTransform.anchoredPosition = new Vector2(-12f + Mathf.Round(Mathf.Max(0f, m_Nudge)), 0f);
                 Refresh();
             }
 
@@ -653,7 +656,7 @@ namespace Icaro
                     return;
                 }
 
-                CapBorder.color = Color.Lerp(Muted, Accent, Lit);
+                CapBorder.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.25f, 0.9f, Lit));
                 Refresh();
             }
 
@@ -673,7 +676,7 @@ namespace Icaro
                 UnityEngine.InputSystem.Keyboard keyboard = UnityEngine.InputSystem.Keyboard.current;
                 Mouse mouse = Mouse.current;
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
-                Value.color = Color.Lerp(Accent, Color.white, pulse);
+                Value.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.35f, 1f, pulse));
                 CapBorder.color = Value.color;
                 if (!m_Armed)
                 {
@@ -770,7 +773,7 @@ namespace Icaro
             {
                 if (m_Listening)
                     return;
-                Value.color = Text;
+                Value.color = new Color(1f, 1f, 1f, ValueAlpha);
                 if (!string.IsNullOrEmpty(ActionPath))
                 {
                     InputAction action = InputSystem.actions ? InputSystem.actions.FindAction(ActionPath) : null;
@@ -826,19 +829,31 @@ namespace Icaro
             fill.rectTransform.pivot = topLeft;
             Image cap = Sprite("Ponta", body, MenuArt.StripCap, topLeft, topLeft, new Vector2(width - MenuArt.StripCapWidth, 0f),
                 new Vector2(MenuArt.StripCapWidth, StripButton.Height), StripButton.Normal);
-            Image line = ItemUI.Panel("Linha", body, new Vector2(0f, 0f), Vector2.zero, new Vector2(36f, 3f), Accent);
-            line.rectTransform.pivot = Vector2.zero;
-            Image arrow = Sprite("Seta", body, MenuArt.Arrow, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(40f, 0f), new Vector2(12f, 24f), new Color(1f, 1f, 1f, 0f));
-            TextMeshProUGUI text = Label("Texto", body, new Vector2(0f, 0.5f), new Vector2(64f, 1f),
-                new Vector2(wideWidth - 80f, StripButton.Height), 28f, TextAlignmentOptions.MidlineLeft, Text,
+            var midLeft = new Vector2(0f, 0.5f);
+            Image line = ItemUI.Panel("Traco", body, midLeft, Vector2.zero, new Vector2(StripButton.DashLength, 2f),
+                Color.clear);
+            line.rectTransform.pivot = midLeft;
+            Image rightDash = ItemUI.Panel("TracoDireita", body, midLeft, Vector2.zero,
+                new Vector2(StripButton.DashLength, 2f), Color.clear);
+            rightDash.rectTransform.pivot = midLeft;
+            Image arrow = Sprite("Seta", body, MenuArt.Arrow, midLeft, midLeft, new Vector2(40f, 0f), new Vector2(12f, 24f),
+                Color.clear);
+            TextMeshProUGUI text = Label("Texto", body, midLeft, new Vector2(StripButton.TextX, 0f),
+                new Vector2(wideWidth + 400f, StripButton.Height), 28f, TextAlignmentOptions.MidlineLeft, Text,
                 ItemFonts.VisorWide);
-            text.rectTransform.pivot = new Vector2(0f, 0.5f);
+            text.rectTransform.pivot = midLeft;
             text.text = label.ToUpperInvariant();
+            ThinText.On(text, StripButton.TextHeight, StripButton.TextTrack);
+            float textWidth = Mathf.Round(TitleWordmarkArt.TextWidth(text.text, StripButton.TextHeight,
+                StripButton.TextTrack));
+            Image underline = ItemUI.Panel("Sublinhado", body, midLeft, new Vector2(StripButton.TextX, -20f),
+                new Vector2(Mathf.Min(40f, textWidth), 1f), Color.clear);
+            underline.rectTransform.pivot = midLeft;
 
             var button = new StripButton
             {
                 Rect = root, Body = body, Fill = fill, Cap = cap, Line = line, Arrow = arrow, Label = text, Group = group,
+                RightDash = rightDash, Underline = underline, TextWidth = textWidth,
                 OnClick = onClick, Width = width, WideWidth = wideWidth, Delay = delay,
             };
             Add(button);
@@ -849,9 +864,9 @@ namespace Icaro
         public ButtonControl OutlineButton(Transform parent, string label, Vector2 position, Vector2 size, Action onClick)
         {
             var topRight = new Vector2(1f, 1f);
-            Image fill = ItemUI.Panel("Botao_" + label, parent, topRight, position, size, new Color(1f, 1f, 1f, 0.06f));
+            Image fill = ItemUI.Panel("Botao_" + label, parent, topRight, position, size, Color.clear);
             fill.rectTransform.pivot = topRight;
-            Image border = Sprite("Contorno", fill.transform, MenuArt.Outline, new Vector2(0.5f, 0.5f),
+            Image border = Sprite("Contorno", fill.transform, MenuArt.Hairline, new Vector2(0.5f, 0.5f),
                 new Vector2(0.5f, 0.5f), Vector2.zero, size, Muted, true);
             TextMeshProUGUI text = Label("Texto", fill.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), size, 18f,
                 TextAlignmentOptions.Center, Text, ItemFonts.VisorWide);
@@ -877,14 +892,14 @@ namespace Icaro
             row.anchoredPosition = new Vector2(0f, y);
 
             tint = ItemUI.Fill("Realce", row, 0f, new Color(0f, 0f, 0f, 0f));
-            bar = ItemUI.Panel("Barra", row, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(5f, RowHeight),
+            bar = ItemUI.Panel("Barra", row, new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(16f, 2f),
                 new Color(0f, 0f, 0f, 0f));
             bar.rectTransform.pivot = new Vector2(0f, 0.5f);
             Image separator = ItemUI.Panel("Separador", row, new Vector2(0.5f, 0f), new Vector2(0f, -3f),
-                new Vector2(0f, 2f), new Color(1f, 1f, 1f, 0.06f));
+                new Vector2(0f, 1f), new Color(1f, 1f, 1f, 0.07f));
             separator.rectTransform.anchorMin = new Vector2(0f, 0f);
             separator.rectTransform.anchorMax = new Vector2(1f, 0f);
-            separator.rectTransform.sizeDelta = new Vector2(-48f, 2f);
+            separator.rectTransform.sizeDelta = new Vector2(-48f, 1f);
 
             caption = Label("Rotulo", row, new Vector2(0f, 0.5f), new Vector2(30f, 0f),
                 new Vector2(560f, RowHeight), 24f, TextAlignmentOptions.MidlineLeft, Text, ItemFonts.Visor);
@@ -924,15 +939,14 @@ namespace Icaro
             RectTransform row = Row(parent, label, y, out RectTransform area, out Image tint, out Image bar,
                 out TextMeshProUGUI caption);
             var right = new Vector2(1f, 0.5f);
-            Image track = ItemUI.Panel("Chave", area, right, new Vector2(-3f, 0f), new Vector2(75f, 26f), Slot);
-            track.rectTransform.pivot = right;
-            Image knob = ItemUI.Panel("Pino", track.transform, new Vector2(0f, 0.5f), new Vector2(3f, 0f),
-                new Vector2(24f, 20f), Color.white);
-            knob.rectTransform.pivot = new Vector2(0f, 0.5f);
+            Image track = Sprite("Caixa", area, MenuArt.Hairline, right, right, new Vector2(-3f, 0f), new Vector2(20f, 20f),
+                Color.white, true);
+            Image knob = ItemUI.Panel("Marca", track.transform, new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(10f, 10f), Color.white);
             var control = new ToggleRow
             {
                 Get = get, Set = set, Switch = track, Knob = knob.rectTransform, KnobImage = knob,
-                Value = Value(area, right, right, new Vector2(-96f, 1f), 260f, 26f, TextAlignmentOptions.MidlineRight),
+                Value = Value(area, right, right, new Vector2(-40f, 1f), 260f, 26f, TextAlignmentOptions.MidlineRight),
             };
             return Setup(control, row, area, tint, bar, caption);
         }
@@ -942,25 +956,23 @@ namespace Icaro
         {
             RectTransform row = Row(parent, label, y, out RectTransform area, out Image tint, out Image bar,
                 out TextMeshProUGUI caption);
-            const float gap = 3f;
-            float cell = ControlWidth >= 430f ? 15f
-                : Mathf.Max(6f, Mathf.Floor((ControlWidth - 84f + gap) / SliderRow.Blocks - gap));
-            float width = SliderRow.Blocks * (cell + gap) - gap;
+            // Barra fina com marcador (estilo das letras finas)
+            float width = Mathf.Round(ControlWidth - 104f);
             var right = new Vector2(1f, 0.5f);
-            RectTransform cells = ItemUI.Rect("Blocos", area, right, new Vector2(-84f, 0f), new Vector2(width, 25f));
+            var left = new Vector2(0f, 0.5f);
+            RectTransform cells = ItemUI.Rect("Barra", area, right, new Vector2(-100f, 0f), new Vector2(width, 25f));
             cells.pivot = right;
-            var images = new Image[SliderRow.Blocks];
-            for (int i = 0; i < images.Length; i++)
-            {
-                images[i] = ItemUI.Panel("Bloco", cells, new Vector2(0f, 0.5f), new Vector2(i * (cell + gap), 0f),
-                    new Vector2(cell, 25f), Slot);
-                images[i].rectTransform.pivot = new Vector2(0f, 0.5f);
-            }
+            Image track = ItemUI.Panel("Trilho", cells, left, Vector2.zero, new Vector2(width, 1f), Color.white);
+            track.rectTransform.pivot = left;
+            Image filled = ItemUI.Panel("Cheio", cells, left, Vector2.zero, new Vector2(0f, 2f), Color.white);
+            filled.rectTransform.pivot = left;
+            Image marker = ItemUI.Panel("Marca", cells, left, Vector2.zero, new Vector2(2f, 14f), Color.white);
+            marker.rectTransform.pivot = left;
 
             var control = new SliderRow
             {
-                Bar_ = cells, Cells = images, Min = min, Max = max, Step = step, Get = get, Set = set, Format = format,
-                Value = Value(area, right, right, new Vector2(0f, 1f), 76f, 26f, TextAlignmentOptions.MidlineRight),
+                Bar_ = cells, Track = track, Filled = filled, Marker = marker, Min = min, Max = max, Step = step, Get = get, Set = set, Format = format,
+                Value = Value(area, right, right, new Vector2(0f, 1f), 86f, 26f, TextAlignmentOptions.MidlineRight),
             };
             return Setup(control, row, area, tint, bar, caption);
         }
@@ -970,11 +982,15 @@ namespace Icaro
         {
             RectTransform row = Row(parent, label, y, out RectTransform area, out Image tint, out Image bar,
                 out TextMeshProUGUI caption);
-            Image left = Sprite("Esquerda", area, MenuArt.Arrow, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(12f, 0f), new Vector2(12f, 24f), Accent);
-            left.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
-            Image right = Sprite("Direita", area, MenuArt.Arrow, new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-12f, 0f), new Vector2(12f, 24f), Accent);
+            var middle = new Vector2(0.5f, 0.5f);
+            TextMeshProUGUI left = Label("Esquerda", area, new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(24f, 30f),
+                26f, TextAlignmentOptions.Center, Color.white, ItemFonts.Bold);
+            left.rectTransform.pivot = middle;
+            left.text = "‹";
+            TextMeshProUGUI right = Label("Direita", area, new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(24f, 30f),
+                26f, TextAlignmentOptions.Center, Color.white, ItemFonts.Bold);
+            right.rectTransform.pivot = middle;
+            right.text = "›";
             var center = new Vector2(0.5f, 0.5f);
             var control = new ChoiceRow
             {
@@ -1009,9 +1025,9 @@ namespace Icaro
                 out TextMeshProUGUI caption);
             var right = new Vector2(1f, 0.5f);
             var size = new Vector2(240f, 36f);
-            Image cap = ItemUI.Panel("Tecla", area, right, Vector2.zero, size, new Color(0.12f, 0.15f, 0.19f, 1f));
+            Image cap = ItemUI.Panel("Tecla", area, right, Vector2.zero, size, Color.clear);
             cap.rectTransform.pivot = right;
-            Image border = Sprite("Contorno", cap.transform, MenuArt.Outline, new Vector2(0.5f, 0.5f),
+            Image border = Sprite("Contorno", cap.transform, MenuArt.Hairline, new Vector2(0.5f, 0.5f),
                 new Vector2(0.5f, 0.5f), Vector2.zero, size, Muted, true);
             var center = new Vector2(0.5f, 0.5f);
             var control = new KeyRow
@@ -1111,6 +1127,77 @@ namespace Icaro
                     20f, TextAlignmentOptions.MidlineRight, new Color(Muted.r, Muted.g, Muted.b, 0.8f), ItemFonts.Visor);
                 version.rectTransform.pivot = rightAnchor;
                 version.text = right;
+            }
+
+            return bar;
+        }
+
+        // ---------- estilo das letras finas (2026-11-19) ----------
+
+        // Véu escuro na tela inteira, atrás de tudo: legibilidade do texto fino sobre o céu ou a cena desfocada
+        public static Image Veil(Transform parent, float strength)
+        {
+            Image veil = ItemUI.Fill("Veu", parent, 0f, new Color(Dark.r, Dark.g, Dark.b, strength));
+            veil.raycastTarget = false;
+            veil.transform.SetAsFirstSibling();
+            return veil;
+        }
+
+        // Área de conteúdo sem fundo, só com um fio de 1 px bem apagado em volta (no lugar do painel de vidro).
+        // 'position' é o canto de cima à esquerda (âncora no alto à esquerda do 'parent')
+        public static RectTransform Area(Transform parent, string name, Vector2 position, Vector2 size)
+        {
+            var topLeft = new Vector2(0f, 1f);
+            Image frame = Sprite(name, parent, MenuArt.Hairline, topLeft, topLeft, position, size,
+                new Color(1f, 1f, 1f, 0.1f), true);
+            frame.raycastTarget = false;
+            return frame.rectTransform;
+        }
+
+        // Título da tela nas letras finas (canto de cima à esquerda em 'position') com um traço curto embaixo
+        public static TextMeshProUGUI Heading(Transform parent, string text, Vector2 position, float height = 46f)
+        {
+            var topLeft = new Vector2(0f, 1f);
+            TextMeshProUGUI head = Label("Titulo", parent, topLeft, position, new Vector2(1700f, height * 1.6f), height,
+                TextAlignmentOptions.TopLeft, Color.white, ItemFonts.VisorWide);
+            head.rectTransform.pivot = topLeft;
+            head.text = text;
+            ThinText thin = ThinText.On(head, height, 0.5f);
+            thin.Half = Mathf.Max(0.7f, height / 52f);
+            Image line = ItemUI.Panel("TracoTitulo", parent, topLeft, position + new Vector2(0f, -height - 30f),
+                new Vector2(120f, 1f), new Color(1f, 1f, 1f, 0.35f));
+            line.rectTransform.pivot = topLeft;
+            return head;
+        }
+
+        // Rodapé nas letras finas: as teclas numa linha centrada e discreta, e a versão no canto
+        public static RectTransform ThinFooter(Transform parent, (string Key, string Label)[] hints, string right)
+        {
+            RectTransform bar = ItemUI.Rect("Rodape", parent, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0f, 70f));
+            bar.anchorMin = new Vector2(0f, 0f);
+            bar.anchorMax = new Vector2(1f, 0f);
+            bar.pivot = new Vector2(0.5f, 0f);
+            bar.sizeDelta = new Vector2(0f, 70f);
+            var parts = new System.Text.StringBuilder();
+            foreach ((string key, string label) in hints)
+            {
+                if (parts.Length > 0)
+                    parts.Append("     ·     ");
+                parts.Append(key).Append("  ").Append(label);
+            }
+
+            TextMeshProUGUI text = Label("Teclas", bar, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1800f, 30f), 20f,
+                TextAlignmentOptions.Center, new Color(1f, 1f, 1f, 0.45f), ItemFonts.Visor);
+            text.text = parts.ToString();
+            ThinText.On(text, 11f, 0.7f);
+            if (!string.IsNullOrEmpty(right))
+            {
+                var rightAnchor = new Vector2(1f, 0.5f);
+                TextMeshProUGUI version = Label("Direita", bar, rightAnchor, new Vector2(-48f, 0f), new Vector2(700f, 30f),
+                    16f, TextAlignmentOptions.MidlineRight, new Color(1f, 1f, 1f, 0.25f), ItemFonts.Visor);
+                version.rectTransform.pivot = rightAnchor;
+                version.text = right;
+                ThinText.On(version, 9f, 0.7f);
             }
 
             return bar;

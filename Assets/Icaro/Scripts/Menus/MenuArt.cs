@@ -17,7 +17,11 @@ namespace Icaro
         const int k_GlassSize = 64;
         const int k_GlassBorder = 22;
 
-        static Sprite s_StripCap, s_Arrow, s_Outline, s_GlassFill, s_GlassLine;
+        static Sprite s_StripCap, s_Arrow, s_Outline, s_GlassFill, s_GlassLine, s_Hairline;
+
+        // Contorno de 1 px (fatiado), das telas no estilo das letras finas
+        public static Sprite Hairline => s_Hairline ? s_Hairline : s_Hairline = Make("Menu_Fio", 3, 3,
+            (x, y) => x != 1 || y != 1, new Vector4(1, 1, 1, 1));
         static Texture2D s_Shade;
 
         public static Sprite StripCap => s_StripCap ? s_StripCap : s_StripCap = Make("Menu_PontaFaixa", StripSteps,

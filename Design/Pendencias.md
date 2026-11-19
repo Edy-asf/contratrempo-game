@@ -26,6 +26,8 @@ HUD do menu (com a tela da retícula), depois NPCs, inimigos e música.
 
 - Melhorar o menu em si (`GameMenus`, `MenuKit`, `MenuArt`): faixas, painéis, transições e organização. Falta o
   usuário dizer o que mais incomoda hoje.
+- [x] 2026-11-19: menu principal em lista sob o título e todas as outras telas (Jogar, Configurações, Bestiário,
+  Arsenal, Créditos, Pausa e Morte) nas letras finas do título, sem vidro nem faixas (`ThinText`). A conferir em jogo.
 
 ## 4. Configurações da retícula (aba nova nas Configurações)
 

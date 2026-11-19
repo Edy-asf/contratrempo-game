@@ -126,11 +126,10 @@ namespace Icaro
             m_Root.sizeDelta = Vector2.zero;
 
             ItemUI.Fill("Escurecer", m_Root, 0f, new Color(MenuKit.Dark.r, MenuKit.Dark.g, MenuKit.Dark.b, 0.4f));
-            MenuKit.LeftShade(m_Root, 1150f, 0.9f);
-            MenuTitle.Create(m_Root, mode == Mode.Bestiary ? "BESTIÁRIO" : "ARSENAL", new Vector2(96f, -70f), 112f,
-                GameMenus.TitleBlue, false);
+            MenuKit.Veil(m_Root, 0.3f);
+            MenuKit.Heading(m_Root, mode == Mode.Bestiary ? "BESTIÁRIO" : "ARSENAL", new Vector2(96f, -84f));
 
-            m_Panel = MenuKit.Glass(m_Root, "Painel", k_PanelPosition, k_PanelSize);
+            m_Panel = MenuKit.Area(m_Root, "Painel", k_PanelPosition, k_PanelSize);
 
             CodexCatalog codex = CodexCatalog.Instance;
             if (!codex)
@@ -143,7 +142,7 @@ namespace Icaro
                 BuildArsenal(codex);
 
             m_Kit.Strip(m_Root, "Voltar", -935f, Close, 0.3f, 430f, 560f);
-            MenuKit.Footer(m_Root, mode == Mode.Bestiary
+            MenuKit.ThinFooter(m_Root, mode == Mode.Bestiary
                 ? new[] { ("SETAS", "NAVEGAR"), ("ESC", "VOLTAR") }
                 : new[] { ("SETAS", "NAVEGAR"), ("ENTER", "EQUIPAR SKIN"), ("ESC", "VOLTAR") }, MenuKit.VersionText);
 

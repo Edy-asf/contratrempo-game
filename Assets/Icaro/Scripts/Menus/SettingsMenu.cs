@@ -55,8 +55,8 @@ namespace Icaro
             m_Root.sizeDelta = Vector2.zero;
 
             ItemUI.Fill("Escurecer", m_Root, 0f, new Color(MenuKit.Dark.r, MenuKit.Dark.g, MenuKit.Dark.b, 0.37f));
-            MenuKit.LeftShade(m_Root, 900f, 0.9f);
-            MenuTitle.Create(m_Root, "CONFIGURAÇÕES", new Vector2(96f, -70f), 96f, GameMenus.TitleBlue, false);
+            MenuKit.Veil(m_Root, 0.3f);
+            MenuKit.Heading(m_Root, "CONFIGURAÇÕES", new Vector2(96f, -84f));
 
             for (int i = 0; i < k_Tabs.Length; i++)
             {
@@ -67,7 +67,7 @@ namespace Icaro
 
             m_Nav.Strip(m_Root, "Voltar", -870f, Close, 0.2f, 430f, 560f);
 
-            RectTransform panel = MenuKit.Glass(m_Root, "Painel", k_PanelPosition, k_PanelSize);
+            RectTransform panel = MenuKit.Area(m_Root, "Painel", k_PanelPosition, k_PanelSize);
             m_Header = MenuKit.Label("Aba", panel, new Vector2(0f, 1f), new Vector2(40f, -30f), new Vector2(600f, 44f), 34f,
                 TextAlignmentOptions.TopLeft, MenuKit.Accent, ItemFonts.VisorWide);
             m_Header.rectTransform.pivot = new Vector2(0f, 1f);
@@ -80,7 +80,7 @@ namespace Icaro
             m_Content.anchoredPosition = new Vector2(0f, -96f);
             m_ContentGroup = m_Content.gameObject.AddComponent<CanvasGroup>();
 
-            MenuKit.Footer(m_Root, new[]
+            MenuKit.ThinFooter(m_Root, new[]
             {
                 ("ENTER", "ALTERAR"), ("W/S", "NAVEGAR"), ("A/D", "AJUSTAR"), ("Q/E", "ABAS"), ("ESC", "VOLTAR"),
             }, "AS MUDANÇAS SÃO SALVAS NA HORA");

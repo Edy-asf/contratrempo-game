@@ -226,11 +226,11 @@ namespace Icaro
             m_Weapon = null;
             NewRoot("Arsenal");
             ItemUI.Fill("Escurecer", m_Root, 0f, new Color(MenuKit.Dark.r, MenuKit.Dark.g, MenuKit.Dark.b, 0.4f));
-            MenuKit.LeftShade(m_Root, 1150f, 0.9f);
-            MenuTitle.Create(m_Root, "ARSENAL", new Vector2(96f, -70f), 112f, GameMenus.TitleBlue, false);
+            MenuKit.Veil(m_Root, 0.3f);
+            MenuKit.Heading(m_Root, "ARSENAL", new Vector2(96f, -84f));
 
             CodexCatalog codex = CodexCatalog.Instance;
-            m_Card = MenuKit.Glass(m_Root, "Cartao", k_CardPosition, k_CardSize);
+            m_Card = MenuKit.Area(m_Root, "Cartao", k_CardPosition, k_CardSize);
             if (!codex)
             {
                 Text(m_Card, "Aviso", new Vector2(40f, -40f), new Vector2(860f, 80f), 24f, MenuKit.Muted, ItemFonts.Visor)
@@ -255,7 +255,7 @@ namespace Icaro
             }
 
             m_Kit.Strip(m_Root, "Voltar", -935f, () => m_Back?.Invoke(), 0.3f, 430f, 560f);
-            MenuKit.Footer(m_Root,
+            MenuKit.ThinFooter(m_Root,
                 new[] { ("SETAS", "NAVEGAR"), ("ENTER", "VER ARMA E SKINS"), ("ESC", "VOLTAR") },
                 MenuKit.VersionText);
 
@@ -434,13 +434,13 @@ namespace Icaro
             role.text = (weapon == CodexCatalog.Instance.StarterWeapon ? "Arma inicial. " : "") + weapon.Role;
 
             // Números à direita
-            RectTransform stats = MenuKit.Glass(m_Root, "Numeros", new Vector2(1440f, -60f), new Vector2(420f, 270f));
+            RectTransform stats = MenuKit.Area(m_Root, "Numeros", new Vector2(1440f, -60f), new Vector2(420f, 270f));
             Stats(stats, new Vector2(24f, -24f), 372f, weapon, true, compact: true);
 
             BuildSkins(weapon);
 
             m_Kit.Strip(m_Root, "Voltar", -935f, () => BuildList(m_Weapon), 0.3f, 430f, 560f);
-            MenuKit.Footer(m_Root,
+            MenuKit.ThinFooter(m_Root,
                 new[] { ("A / D", "SKINS"), ("ENTER", "EQUIPAR"), ("MOUSE", "GIRAR A ARMA"), ("ESC", "VOLTAR") },
                 MenuKit.VersionText);
 
