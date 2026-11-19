@@ -5,7 +5,7 @@ namespace Icaro
 {
     // Fundo das telas do título (pedido do usuário em 2026-11-18, no lugar da cápsula em órbita): o céu em pixels do
     // shader Icaro/TitleSky numa RawImage em tela cheia, com o eclipse alinhado ao último O do título
-    // (TitleWordmarkArt.Measure) e Kairós à esquerda. Enquanto aparece, a câmera principal não desenha e as luzes do
+    // (TitleWordmarkArt.Measure, subindo com o título quando o menu abre: TitleWordmark.Lift) e Kairós à esquerda. Enquanto aparece, a câmera principal não desenha e as luzes do
     // mapa ficam desligadas (SceneTakeover), porque a imagem cobre tudo. Relógio sem escala (o menu pausa o jogo).
     public class TitleSkyBackdrop : MonoBehaviour
     {
@@ -78,7 +78,7 @@ namespace Icaro
             if (!m_Material)
                 return;
             int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
-            TitleWordmarkArt.Layout layout = TitleWordmarkArt.Measure(w, h);
+            TitleWordmarkArt.Layout layout = TitleWordmarkArt.Measure(w, h, TitleWordmark.Lift);
             m_Material.SetVector(k_Screen, new Vector4(w, h, 0f, 0f));
             m_Material.SetVector(k_Eclipse, new Vector4(layout.EclipseX, h - layout.EclipseY, layout.RingRadius, 0f));
             m_Material.SetFloat(k_Time, Time.unscaledTime);

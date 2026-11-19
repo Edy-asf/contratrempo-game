@@ -532,46 +532,38 @@ namespace Icaro
         // ---------- título ----------
 
         // Primeira vez de cada Play: a tela de início, só com o título e "pressione qualquer tecla" (TitleWordmark);
-        // depois da tecla, o título some e entram as opções (pedido do usuário em 2026-11-18)
+        // depois da tecla, o título sobe e as opções entram embaixo dele, em lista centrada nas mesmas letras finas
+        // (pedidos do usuário em 2026-11-18 e 2026-11-19). Voltando ao título depois disso, o menu já aparece aberto.
         void BuildTitle()
         {
             m_TitlePanel = m_PageRoot;
-            if (!s_TitleIntroDone)
+            m_Wordmark = TitleWordmark.Create(m_PageRoot, s_TitleIntroDone);
+            if (s_TitleIntroDone)
+                OpenTitleMenu(true);
+        }
+
+        void OpenTitleMenu(bool quick)
+        {
+            m_Wordmark.OpenMenu(new (string, System.Action)[]
             {
-                m_Wordmark = TitleWordmark.Create(m_PageRoot);
-                return;
-            }
-            BuildTitleOptions(0.05f);
-        }
-
-        void BuildTitleOptions(float delay)
-        {
-            RawImage shade = MenuKit.LeftShade(m_PageRoot, 1150f, 0.86f);
-            shade.transform.SetAsFirstSibling();
-            BuildTitleButtons(delay);
-        }
-
-        void BuildTitleButtons(float delay)
-        {
-            Buttons(m_PageRoot, -390f, delay,
-                ("Jogar", () => ShowPage(Page.Saves)),
-                ("Bestiário", () => ShowPage(Page.Bestiary)),
-                ("Arsenal", () => ShowPage(Page.Arsenal)),
-                ("Configurações", () => OpenSettings(Page.Title)),
-                ("Créditos", () =>
+                ("JOGAR", () => ShowPage(Page.Saves)),
+                ("BESTIÁRIO", () => ShowPage(Page.Bestiary)),
+                ("ARSENAL", () => ShowPage(Page.Arsenal)),
+                ("CONFIGURAÇÕES", () => OpenSettings(Page.Title)),
+                ("CRÉDITOS", () =>
                 {
                     m_ReturnPage = Page.Title;
                     ShowPage(Page.Credits);
                 }),
-                ("Sair", Quit));
+                ("SAIR", Quit),
+            }, quick);
             Footer(("ENTER", "SELECIONAR"), ("W/S", "NAVEGAR"));
-            m_Kit.FocusFirst();
         }
 
-        // Espera qualquer tecla ou clique; então o título se apaga e as opções entram
+        // Espera qualquer tecla ou clique; então o título sobe e as opções entram (o menu cuida de si depois)
         void UpdatePressAnyKey()
         {
-            if (m_Wordmark.Leaving || !m_Wordmark.Ready)
+            if (m_Wordmark.MenuOpen || !m_Wordmark.Ready)
                 return;
 
             Keyboard keyboard = Keyboard.current;
@@ -583,9 +575,7 @@ namespace Icaro
 
             s_TitleIntroDone = true;
             UiSounds.Play(UiSounds.Confirm, 0.6f);
-            m_Wordmark.Leave();
-            m_Wordmark = null;
-            BuildTitleOptions(0.35f);
+            OpenTitleMenu(false);
         }
 
         // Jogar: as faixas voltam para a esquerda e a tela some; então o jogo começa (a abertura, ou 'then')

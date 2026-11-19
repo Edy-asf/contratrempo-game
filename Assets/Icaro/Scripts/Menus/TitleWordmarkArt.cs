@@ -16,11 +16,22 @@ namespace Icaro
         const float k_TitleHeight = 104f;
         const float k_TitleTrack = 0.46f;
         const float k_TitleTop = 0.40f;     // fração da altura
+        const float k_TitleTopMenu = 0.26f; // com as opções abertas embaixo (lift 1)
         const float k_TitleHalf = 1.0f;     // meia espessura do traço (2 px a 1080p)
         const float k_PromptHeight = 13f;
         const float k_PromptTrack = 0.62f;
         const float k_PromptTop = 0.86f;
         const float k_PromptHalf = 0.62f;
+        // Opções do menu principal (lista sob o título, pedido do usuário em 2026-11-19)
+        const float k_ItemHeight = 20f;
+        const float k_ItemTrack = 0.62f;
+        const float k_ItemHalf = 0.8f;
+        const float k_ItemTop = 0.50f;      // fração da altura do topo da primeira opção
+        const float k_ItemStep = 50f;       // de uma opção à próxima, a 1080p
+        const float k_MarkLength = 1.3f;    // traço da opção em foco, em alturas da letra
+        const float k_MarkGap = 0.9f;
+        // Folga acima (acentos) e abaixo (cedilha) das letras, em alturas
+        const float k_Above = 0.32f, k_Below = 0.28f;
 
         public struct Layout
         {
@@ -48,7 +59,7 @@ namespace Icaro
 
         static float Scale(int screenHeight) => Math.Max(0.25f, screenHeight / 1080f);
 
-        public static Layout Measure(int screenWidth, int screenHeight)
+        public static Layout Measure(int screenWidth, int screenHeight, float lift = 0f)
         {
             float s = Scale(screenHeight);
             float h = (float)Math.Round(k_TitleHeight * s);
@@ -58,7 +69,7 @@ namespace Icaro
                 TitleHeight = h,
                 TitleWidth = width,
                 TitleX = (int)Math.Round((screenWidth - width) / 2f),
-                TitleY = (int)Math.Round(screenHeight * k_TitleTop),
+                TitleY = (int)Math.Round(screenHeight * (k_TitleTop + (k_TitleTopMenu - k_TitleTop) * Clamp01(lift))),
             };
             layout.EclipseX = layout.TitleX + lastX + 0.5f * h;
             layout.EclipseY = layout.TitleY + 0.5f * h;
@@ -66,9 +77,11 @@ namespace Icaro
             return layout;
         }
 
-        public static Image PaintTitle(int screenWidth, int screenHeight)
+        static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+
+        public static Image PaintTitle(int screenWidth, int screenHeight, float lift = 0f)
         {
-            Layout layout = Measure(screenWidth, screenHeight);
+            Layout layout = Measure(screenWidth, screenHeight, lift);
             float half = Math.Max(0.6f, k_TitleHalf * Scale(screenHeight));
             return Paint(Title, layout.TitleX, layout.TitleY, layout.TitleHeight, k_TitleTrack, half);
         }
@@ -83,6 +96,37 @@ namespace Icaro
             return Paint(Prompt, x, y, h, k_PromptTrack, Math.Max(0.5f, k_PromptHalf * s));
         }
 
+        // Uma opção do menu, centrada na tela, na linha 'index'; 'marked' põe o traço dos dois lados (o foco)
+        public static Image PaintItem(string text, int index, int screenWidth, int screenHeight, bool marked)
+        {
+            float s = Scale(screenHeight);
+            float h = (float)Math.Round(k_ItemHeight * s);
+            float width = TextWidth(text, h, k_ItemTrack, out _);
+            int x = (int)Math.Round((screenWidth - width) / 2f);
+            int y = (int)Math.Round(screenHeight * k_ItemTop + index * k_ItemStep * s);
+            float half = Math.Max(0.55f, k_ItemHalf * s);
+            if (!marked)
+                return Paint(text, x, y, h, k_ItemTrack, half);
+
+            // Traços: a imagem cresce para os lados e o texto fica no meio dela
+            int side = (int)Math.Ceiling((k_MarkLength + k_MarkGap) * h);
+            Image image = Paint(text, x - side, y, h, k_ItemTrack, half, side);
+            int pad = (int)Math.Ceiling(half) + 3;
+            int midY = pad + (int)Math.Round(k_Above * h + 0.5f * h);
+            int t = Math.Max(1, (int)Math.Round(half * 2f));
+            int len = (int)Math.Round(k_MarkLength * h);
+            int textLeft = pad + side, textRight = pad + side + (int)Math.Round(width);
+            int gap = (int)Math.Round(k_MarkGap * h);
+            for (int k = 0; k < t; k++)
+            for (int i = 0; i < len; i++)
+            {
+                int row = (midY - t / 2 + k) * image.Width;
+                image.Alpha[row + textLeft - gap - 1 - i] = 255;
+                image.Alpha[row + textRight + gap + i] = 255;
+            }
+            return image;
+        }
+
         static float TextWidth(string text, float h, float track, out float lastX)
         {
             float x = 0f;
@@ -95,16 +139,17 @@ namespace Icaro
             return x - track * h;
         }
 
-        static Image Paint(string text, int left, int top, float h, float track, float half)
+        static Image Paint(string text, int left, int top, float h, float track, float half, int extra = 0)
         {
             int pad = (int)Math.Ceiling(half) + 3;
             float width = TextWidth(text, h, track, out _);
+            int above = (int)Math.Round(k_Above * h);
             var image = new Image
             {
-                Width = (int)Math.Ceiling(width) + pad * 2 + 2,
-                Height = (int)Math.Ceiling(h * 1.08f) + pad * 2 + 2,
+                Width = (int)Math.Ceiling(width) + pad * 2 + 2 + extra * 2,
+                Height = (int)Math.Ceiling(h * (1f + k_Below)) + above + pad * 2 + 2,
                 Left = left - pad,
-                Top = top - pad,
+                Top = top - pad - above,
             };
             image.Alpha = new byte[image.Width * image.Height];
             var prims = new List<Prim>();
@@ -115,13 +160,13 @@ namespace Icaro
                 float w = Glyph(c, prims);
                 if (prims.Count > 0)
                 {
-                    float gx = pad + x;
-                    int x0 = Math.Max(0, (int)gx - pad), x1 = Math.Min(image.Width, (int)(gx + Math.Max(w, 0.1f) * h) + pad + 2);
-                    int y1 = Math.Min(image.Height, (int)(pad + h * 1.08f) + pad);
-                    for (int py = 0; py < y1; py++)
+                    float gx = pad + extra + x, gy = pad + above;
+                    int x0 = Math.Max(0, (int)(gx - 0.2f * h) - pad);
+                    int x1 = Math.Min(image.Width, (int)(gx + (Math.Max(w, 0.1f) + 0.2f) * h) + pad + 2);
+                    for (int py = 0; py < image.Height; py++)
                     for (int px = x0; px < x1; px++)
                     {
-                        float ux = (px + 0.5f - gx) / h, uy = (py + 0.5f - pad) / h;
+                        float ux = (px + 0.5f - gx) / h, uy = (py + 0.5f - gy) / h;
                         if (Distance(ux, uy, prims) * h <= half)
                             image.Alpha[py * image.Width + px] = 255;
                     }
@@ -169,8 +214,91 @@ namespace Icaro
         static float Glyph(char c, List<Prim> prims)
         {
             void Add(Prim p) => prims?.Add(p);
+
+            // Letras com sinal: a base e o sinal centrado nela (acima das letras; a cedilha embaixo do C)
+            char mark = '\0', bare = c;
             switch (c)
             {
+                case 'Á': bare = 'A'; mark = 'a'; break;
+                case 'Â': bare = 'A'; mark = 'c'; break;
+                case 'Ã': bare = 'A'; mark = 't'; break;
+                case 'À': bare = 'A'; mark = 'g'; break;
+                case 'É': bare = 'E'; mark = 'a'; break;
+                case 'Ê': bare = 'E'; mark = 'c'; break;
+                case 'Í': bare = 'I'; mark = 'a'; break;
+                case 'Ó': bare = 'O'; mark = 'a'; break;
+                case 'Ô': bare = 'O'; mark = 'c'; break;
+                case 'Õ': bare = 'O'; mark = 't'; break;
+                case 'Ú': bare = 'U'; mark = 'a'; break;
+                case 'Ç': bare = 'C'; mark = 'z'; break;
+            }
+            if (mark != '\0')
+            {
+                float bw = Glyph(bare, prims);
+                float m = bare == 'C' ? 0.5f : bare == 'E' ? bw * 0.45f : bw / 2f;
+                switch (mark)
+                {
+                    case 'a': Add(Prim.L(m - 0.07f, -0.08f, m + 0.09f, -0.24f)); break;      // agudo
+                    case 'g': Add(Prim.L(m + 0.07f, -0.08f, m - 0.09f, -0.24f)); break;      // grave
+                    case 'c': Add(Prim.L(m - 0.13f, -0.08f, m, -0.22f)); Add(Prim.L(m, -0.22f, m + 0.13f, -0.08f)); break;
+                    case 't':                                                                  // til
+                        Add(Prim.L(m - 0.16f, -0.10f, m - 0.06f, -0.20f)); Add(Prim.L(m - 0.06f, -0.20f, m + 0.06f, -0.10f));
+                        Add(Prim.L(m + 0.06f, -0.10f, m + 0.16f, -0.20f));
+                        break;
+                    default:                                                                   // cedilha
+                        Add(Prim.L(m, 1.0f, m, 1.09f)); Add(Prim.L(m, 1.09f, m + 0.08f, 1.15f));
+                        Add(Prim.L(m + 0.08f, 1.15f, m - 0.07f, 1.24f));
+                        break;
+                }
+                return bw;
+            }
+
+            switch (c)
+            {
+                case 'B':
+                {
+                    const float w = 0.60f, r1 = 0.235f, r2 = 0.265f;
+                    Add(Prim.L(0, 0, 0, 1));
+                    Add(Prim.L(0, 0, w - 0.04f - r1, 0)); Add(Prim.Ar(w - 0.04f - r1, r1, r1, -90f, 90f));
+                    Add(Prim.L(w - 0.04f - r1, 2 * r1, 0, 2 * r1));
+                    Add(Prim.L(0, 2 * r1, w - r2, 2 * r1)); Add(Prim.Ar(w - r2, 1 - r2, r2, -90f, 90f));
+                    Add(Prim.L(w - r2, 1, 0, 1));
+                    return w;
+                }
+                case 'D':
+                {
+                    const float w = 0.72f;
+                    Add(Prim.L(0, 0, 0, 1)); Add(Prim.L(0, 0, w - 0.5f, 0)); Add(Prim.Ar(w - 0.5f, 0.5f, 0.5f, -90f, 90f));
+                    Add(Prim.L(w - 0.5f, 1, 0, 1));
+                    return w;
+                }
+                case 'F':
+                {
+                    const float w = 0.52f;
+                    Add(Prim.L(0, 0, 0, 1)); Add(Prim.L(0, 0, w, 0)); Add(Prim.L(0, 0.5f, w * 0.84f, 0.5f));
+                    return w;
+                }
+                case 'G':
+                    Add(Prim.Ar(0.5f, 0.5f, 0.5f, 0f, 320f)); Add(Prim.L(0.52f, 0.5f, 1f, 0.5f));
+                    return 1f;
+                case 'H':
+                {
+                    const float w = 0.70f;
+                    Add(Prim.L(0, 0, 0, 1)); Add(Prim.L(w, 0, w, 1)); Add(Prim.L(0, 0.5f, w, 0.5f));
+                    return w;
+                }
+                case 'J':
+                {
+                    const float w = 0.50f, r = 0.25f;
+                    Add(Prim.L(w, 0, w, 1 - r)); Add(Prim.Ar(r, 1 - r, r, 0f, 180f));
+                    return w;
+                }
+                case 'V':
+                {
+                    const float w = 0.78f;
+                    Add(Prim.L(0, 0, w / 2, 1)); Add(Prim.L(w / 2, 1, w, 0));
+                    return w;
+                }
                 case 'C': Add(Prim.Ar(0.5f, 0.5f, 0.5f, 40f, 320f)); return 0.88f;
                 case 'O': Add(Prim.Ar(0.5f, 0.5f, 0.5f, 0f, 360f)); return 1f;
                 case 'Q':
