@@ -65,6 +65,9 @@ HUD do menu (com a tela da retícula), depois NPCs, inimigos e música.
 
 ## 7. Música
 
-- Faixas em laço com o BPM para o `TimeMusic` (`MusicSettings.Tracks`): título e menu, Bosque, Arquipélago, Picos,
-  chefes e, talvez, uma faixa baixa para o mundo congelado.
+- [x] Título e menu: "The End of Time and Space" (2026-11-19, feita em código com piano gravado e orquestra;
+  `MenuMusic`, ainda a conferir em jogo).
+- Faixas em laço com o BPM para o `TimeMusic` (`MusicSettings.Tracks`): Bosque, Arquipélago, Picos, chefes e, talvez,
+  uma faixa baixa para o mundo congelado. A Faixa 2 (92 BPM, Fá# menor) espera a opinião do usuário; as músicas do
+  grupo em `ArteFonte/Musica` podem ser remixadas (ferramentas em `D:\MusicaTools`).
 - Em aberto: compostas pelo grupo ou faixas CC0/CC-BY (registrar no `CREDITOS.md`).

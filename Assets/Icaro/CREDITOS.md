@@ -44,3 +44,10 @@ Menu (trazido da branch do Luciano):
   CC-BY: trocar por uma fonte livre ou comprar a licença antes de publicar o jogo.
 - Vídeo de fundo do título (`Assets/StreamingAssets/bg_title.webm`) e imagem de fundo (`Assets/Icaro/Resources/bg_titleimg.png`):
   origem e licença a confirmar com o Luciano.
+
+Música do menu, "The End of Time and Space" (`Assets/Icaro/Resources/Musica/TheEndOfTimeAndSpace.wav`), composta em
+código para o projeto em 2026-11-19 (fonte em `ArteFonte/Musica/Codigo/the_end_of_time_and_space.py`), tocada com:
+- Upright Piano KW (SoundFont), de Roberto (FreePats), https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html,
+  licença CC0 1.0.
+- FluidR3 Mono GM (SoundFont, as cordas, metais, coro, harpa e celesta), de Frank Wen, na versão do MuseScore
+  (https://github.com/musescore/MuseScore, `share/sound/FluidR3Mono_GM.sf3`), licença MIT.

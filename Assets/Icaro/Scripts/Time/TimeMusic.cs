@@ -130,6 +130,8 @@ namespace Icaro
                 return;
 
             float target = Settings.Volume * GameSettings.MusicVolume * set.Fade * m_Freeze;
+            // Telas do título com a música do menu (MenuMusic): a do bioma fica abaixada
+            target *= 1f - MenuMusic.Duck;
             // Parando, o volume acompanha a fita; no resto, muda devagar
             float rate = m_Freeze < 0.999f && target < set.Source.volume ? 3f : 0.6f;
             set.Source.volume = Mathf.MoveTowards(set.Source.volume, target, Time.unscaledDeltaTime * rate);

@@ -81,6 +81,7 @@ namespace Icaro
         bool m_Dead;
         float m_DeathTime;
         TitleSkyBackdrop m_Backdrop;
+        MenuMusic m_MenuMusic;
         readonly List<Canvas> m_HiddenCanvases = new List<Canvas>();
 
         // Título esperando a primeira tecla
@@ -502,6 +503,12 @@ namespace Icaro
         // o título, os espaços de save, as configurações e os créditos).
         void ShowBackdrop(bool show)
         {
+            // A música do menu acompanha o fundo do título (MenuMusic)
+            if (show && !m_MenuMusic)
+                m_MenuMusic = MenuMusic.Create(transform);
+            if (m_MenuMusic && !m_Starting)
+                m_MenuMusic.Play(show);
+
             if (!m_Backdrop)
             {
                 if (!show)
@@ -588,6 +595,8 @@ namespace Icaro
             m_StartAction = then;
             m_Starting = true;
             m_StartAge = 0f;
+            if (m_MenuMusic)
+                m_MenuMusic.FadeOut(0.15f + k_StartFade);
             foreach (MenuKit.StripButton strip in m_Kit.Strips)
                 strip.Leaving = true;
             UiSounds.Play(UiSounds.Whoosh, 0.55f, 0.9f);
