@@ -78,6 +78,11 @@ namespace Icaro
         public static bool VSync = true;
         public static int FpsLimit = 1;         // índice em FpsLimits
         public static float RenderScale = 1f;
+        // Pixelização da tela inteira (teste pedido pelo usuário em 2026-11-18): índice em PixelationLevels
+        public static int Pixelation = 2;
+        public static readonly string[] PixelationLevels = { "Desligada", "2 px", "4 px" };
+        static readonly int[] k_PixelSizes = { 1, 2, 4 };
+        public static int PixelSize => k_PixelSizes[Mathf.Clamp(Pixelation, 0, k_PixelSizes.Length - 1)];
         public static int Shadows = 3;          // 0 desligadas, 1 baixa, 2 média, 3 alta
         public static float Brightness;         // exposição, -1 a +1
         public static float FieldOfView = 70f;
@@ -119,6 +124,7 @@ namespace Icaro
         static bool s_Loaded;
         static RenderPipelineAsset s_OriginalPipeline;
         static UniversalRenderPipelineAsset s_RuntimePipeline;
+        static UpscalingFilterSelection s_DefaultUpscaling;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Initialize()
@@ -160,6 +166,7 @@ namespace Icaro
             VSync = GetBool("VSync", VSync);
             FpsLimit = PlayerPrefs.GetInt(k_Prefix + "LimiteFps", FpsLimit);
             RenderScale = PlayerPrefs.GetFloat(k_Prefix + "EscalaRender", RenderScale);
+            Pixelation = PlayerPrefs.GetInt(k_Prefix + "PixelizacaoTela", Pixelation);
             Shadows = PlayerPrefs.GetInt(k_Prefix + "Sombras", Shadows);
             Brightness = PlayerPrefs.GetFloat(k_Prefix + "Brilho", Brightness);
             FieldOfView = Mathf.Clamp(PlayerPrefs.GetFloat(k_Prefix + "Fov", FieldOfView), MinFieldOfView, MaxFieldOfView);
@@ -208,6 +215,7 @@ namespace Icaro
             SetBool("VSync", VSync);
             PlayerPrefs.SetInt(k_Prefix + "LimiteFps", FpsLimit);
             PlayerPrefs.SetFloat(k_Prefix + "EscalaRender", RenderScale);
+            PlayerPrefs.SetInt(k_Prefix + "PixelizacaoTela", Pixelation);
             PlayerPrefs.SetInt(k_Prefix + "Sombras", Shadows);
             PlayerPrefs.SetFloat(k_Prefix + "Brilho", Brightness);
             PlayerPrefs.SetFloat(k_Prefix + "Fov", FieldOfView);
@@ -249,8 +257,8 @@ namespace Icaro
             ApplyScreen();
 #endif
             ApplyPipeline();
-            // Pixelização fixa do céu (shader Icaro/NightSky); as armas usam a mesma pelo WeaponPixelator
-            Shader.SetGlobalFloat("_IcaroSkyPixel", WeaponPixelator.PixelSize);
+            // O céu não tem mais pixelização própria (a da tela inteira cobre tudo)
+            Shader.SetGlobalFloat("_IcaroSkyPixel", 1f);
             Changed?.Invoke();
         }
 
@@ -306,6 +314,7 @@ namespace Icaro
                     VSync = true;
                     FpsLimit = 1;
                     RenderScale = 1f;
+                    Pixelation = 2;
                     Shadows = 3;
                     Brightness = 0f;
                     FieldOfView = 70f;
@@ -362,12 +371,26 @@ namespace Icaro
                 if (!s_RuntimePipeline)
                     return;
                 s_RuntimePipeline.name = current.name + " (Ícaro)";
+                s_DefaultUpscaling = s_RuntimePipeline.upscalingFilter;
                 QualitySettings.renderPipeline = s_RuntimePipeline;
             }
 
             if (!s_RuntimePipeline)
                 return;
-            s_RuntimePipeline.renderScale = Mathf.Clamp(RenderScale, 0.5f, 1f);
+            // Pixelização: a imagem 3D (cenário, céu, inimigos e a câmera das armas, que vai na pilha da principal) é
+            // feita em 1/PixelSize da resolução e ampliada sem filtro, então cada pixel vira um bloco de PixelSize px.
+            // Os Canvas em Screen Space Overlay (menus, mira, cartas) ficam nítidos; ligada, ela manda na escala.
+            int pixel = PixelSize;
+            if (pixel > 1)
+            {
+                s_RuntimePipeline.renderScale = 1f / pixel;
+                s_RuntimePipeline.upscalingFilter = UpscalingFilterSelection.Point;
+            }
+            else
+            {
+                s_RuntimePipeline.renderScale = Mathf.Clamp(RenderScale, 0.5f, 1f);
+                s_RuntimePipeline.upscalingFilter = s_DefaultUpscaling;
+            }
             s_RuntimePipeline.shadowDistance = k_ShadowDistances[Mathf.Clamp(Shadows, 0, k_ShadowDistances.Length - 1)];
         }
 

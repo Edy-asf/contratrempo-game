@@ -766,10 +766,8 @@ namespace Icaro
         // Arte pintada inteira (lateral, skins) vira pixel art no tamanho em que aparece (pedido do usuário em
         // 2026-11-18); o Canvas tem 1080 de altura de referência, então o tamanho já está em pixels de 1080p.
         // Recortes de sprite (miniaturas da loja, já em pixel art) ficam como estão.
-        static Texture Pixelated(Texture texture, Rect uv, Vector2 size) =>
-            texture is Texture2D file && uv == new Rect(0f, 0f, 1f, 1f)
-                ? WeaponPixelator.Get(file, size.y / 1080f)
-                : texture;
+        // Desligado em 2026-11-18 (teste da pixelização da tela inteira, que não pega os menus)
+        static Texture Pixelated(Texture texture, Rect uv, Vector2 size) => texture;
 
         static void FromSprite(Sprite sprite, out Texture texture, out Rect uv, out Vector2 pixels)
         {
