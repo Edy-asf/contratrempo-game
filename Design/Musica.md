@@ -389,3 +389,20 @@ com o bote na 3), atacando na primeira batida do laço novo. Arquivos: `ChefeBos
 copiados para `Assets/Icaro/Resources/Musica/Chefes/PeDeMusgo` (o `BossMusic` toca); fontes copiadas para
 `ArteFonte/Musica/Codigo/bosque` e `batalha` (rodar `py chefe_trechos.py` de dentro da pasta, com o ambiente de
 `D:\MusicaTools`; grava em `chefe_trechos/` ao lado do script).
+
+### Referência do menu: "The Fire Is Gone" (Heaven Pierce Her, ULTRAKILL; 2026-11-20)
+
+Versão para piano, saxofone e trompete (2:40). Áudio baixado só para análise e apagado depois. O que serve:
+- ~89 BPM, Fá maior (lido como Lá menor pelo perfil de tom, porque o Lá pesa muito). Quase não sai do Fá: o baixo
+  segura Fá-Dó em quintas longas e uma voz do meio anda por meio-tom, Dó → Dó# → Ré (Fá, Fá aumentado, Fá com sexta) e
+  às vezes Si (a quarta aumentada, lídio). Mesmas cinco notas a música inteira (Fá, Lá, Dó, Si, Dó#).
+- A mudança de harmonia é a cada 3 tempos, e por cima uma oitava do Fá bate a cada 1,5 tempo (pontuada), cruzando o
+  compasso: um relógio hipnótico.
+- Melodia esparsa e alta, de fragmentos com meio-tom (Lá-Lá#-Lá), depois os sopros com linhas longas.
+- Começa do silêncio, fica num platô e some.
+- **Regra tirada daí:** maior, mas inquieto (a voz cromática e a quarta aumentada dão o melancólico; o maior dá a
+  esperança), pedal no tom, ostinato pontuado contra a harmonia de 3 tempos, poucas notas.
+- Resultado (2026-11-20): "Endpoint", a música do menu (`Resources/Musica/Endpoint.wav`). Caminho até ela: Lume a dois
+  (5b) → o piano de feltro do fundo escolhido e mantido → cordas por baixo (5g) → fundo mais alto + harpa + piano grave
+  (5l) → versão longa (5m) → melodia enfeitada (5n), em terças (5q, escolhida entre tercinas, arpejos e oitavas) →
+  estendida para 3:10 (5s).

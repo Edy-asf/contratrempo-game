@@ -4,14 +4,14 @@ using UnityEngine;
 namespace Icaro
 {
     // Música das telas do título (título, espaços de save, Bestiário, Arsenal e configurações e créditos abertos dele):
-    // "The End of Time and Space" (Resources/Musica/TheEndOfTimeAndSpace, feita em 2026-11-19; fonte em
-    // ArteFonte/Musica/Codigo), em laço. Entra subindo devagar, some junto com o fundo ao clicar em Jogar e não recomeça
+    // "Endpoint" (Resources/Musica/Endpoint, feita em 2026-11-20 no lugar da "The End of Time and Space"; fonte em
+    // ArteFonte/Musica/Codigo/endpoint), em laço. Entra subindo devagar, some junto com o fundo ao clicar em Jogar e não recomeça
     // ao trocar entre as telas do título. Toca com o áudio do jogo pausado (as telas pausam o AudioListener), pelo grupo
     // HUDObjective do mixer, com o volume geral e o da música das configurações. Enquanto ela toca, a música do bioma
     // (TimeMusic) fica abaixada (Duck). O GameMenus cria e comanda este componente.
     public class MenuMusic : MonoBehaviour
     {
-        public const string ClipPath = "Musica/TheEndOfTimeAndSpace";
+        public const string ClipPath = "Musica/Endpoint";
 
         [Range(0f, 1f)] public float Volume = 0.55f;
         [Min(0.01f)] public float FadeInTime = 2.5f;

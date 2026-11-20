@@ -45,7 +45,16 @@ Menu (trazido da branch do Luciano):
 - Vídeo de fundo do título (`Assets/StreamingAssets/bg_title.webm`) e imagem de fundo (`Assets/Icaro/Resources/bg_titleimg.png`):
   origem e licença a confirmar com o Luciano.
 
-Música do menu, "The End of Time and Space" (`Assets/Icaro/Resources/Musica/TheEndOfTimeAndSpace.wav`), composta em
+Música do menu, "Endpoint" (`Assets/Icaro/Resources/Musica/Endpoint.wav`), composta em código para o projeto em
+2026-11-20 (fonte em `ArteFonte/Musica/Codigo/endpoint/menu_lume_tercas_longa.py`, que usa os outros scripts da pasta),
+inspirada em traços de "The Fire Is Gone" (Heaven Pierce Her, trilha de ULTRAKILL), sem usar notas nem trechos dela,
+tocada com:
+- Salamander Grand Piano V3 (SoundFont, o piano de fundo e o principal), de Alexander Holm, na conversão SF2 de
+  2020-06-02 (https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), licença CC-BY 3.0
+  (https://creativecommons.org/licenses/by/3.0/): exige o crédito "Salamander Grand Piano por Alexander Holm".
+- FluidR3 Mono GM (SoundFont, as cordas e a harpa), de Frank Wen, na versão do MuseScore, licença MIT.
+
+Música antiga do menu, "The End of Time and Space" (`Assets/Icaro/Resources/Musica/TheEndOfTimeAndSpace.wav`, sem uso desde 2026-11-20), composta em
 código para o projeto em 2026-11-19 (fonte em `ArteFonte/Musica/Codigo/the_end_of_time_and_space.py`), tocada com:
 - Upright Piano KW (SoundFont), de Roberto (FreePats), https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html,
   licença CC0 1.0.
