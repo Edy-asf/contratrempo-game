@@ -98,7 +98,7 @@ namespace Icaro
         protected override void Update()
         {
             base.Update();
-            if (Health.CurrentHealth <= 0f || Entering)
+            if (Health.CurrentHealth <= 0f || Entering || Away)
                 return;
             bool walking = Agent && Agent.enabled && !Agent.isStopped && Agent.velocity.sqrMagnitude > 0.25f &&
                            !m_Hidden;
@@ -155,11 +155,8 @@ namespace Icaro
 
         protected override void OnPhaseChanged(int phase)
         {
-            Squash(-0.4f);
-            // Um grito próprio de cada fase: fúria na 2, o urro grave da caçada na 3
-            EnemySounds.Play(phase >= 3 ? EnemySounds.MossRoarPhase3 : EnemySounds.MossRoarPhase2,
-                transform.position + Vector3.up * 8f, 1f, 1f, 0.02f, 120f);
-            CameraShake.AddTrauma(phase >= 3 ? 0.45f : 0.35f);
+            // O grito da fase e o tremor ficam na troca de fase (PhaseTransition), que começa quando o ataque de agora
+            // acaba; até lá ele já está intocável
             m_NextRoar = CombatTiming.Now + Random.Range(k_RoarGap[phase - 1].x, k_RoarGap[phase - 1].y);
             if (m_Def && m_Def.QuietFight)
                 return;   // sem faixas no meio do visor (pedido do usuário em 2026-11-14)
@@ -277,15 +274,24 @@ namespace Icaro
             yield return CombatTiming.Wait(warning);
 
             // a sombra aparece no chão onde o jogador está, ShadowLead antes de cair (ou na saída, se o voo for curto)
-            Vector3 target = LandingPoint(BossTarget.Feet);
+            yield return LeapSlam(LandingPoint(BossTarget.Feet), m_Def.JumpAirTime, m_Def.JumpHeight,
+                Dmg(m_Def.SlamDamage));
+            yield return Wait(0.45f);
+        }
+
+        // Salto até 'target' com a sombra do pouso aparecendo ShadowLead antes de cair; no pouso, dano na área e a onda
+        // de terra
+        IEnumerator LeapSlam(Vector3 target, float airTime, float height, float damage)
+        {
+            float air = CombatTiming.Scaled(airTime);
             float lead = Mathf.Min(CombatTiming.Scaled(m_Def.ShadowLead), air);
             Clip("Salto_Ar");
-            IEnumerator jump = JumpTo(target, m_Def.JumpAirTime, m_Def.JumpHeight);
+            IEnumerator jump = JumpTo(target, airTime, height);
             float start = CombatTiming.Now;
             bool shown = false;
             while (jump.MoveNext())
             {
-                if (!shown && CombatTiming.Now - start >= air - lead)
+                if (!shown && CombatTiming.Now - start >= k_JumpCrouch + air - lead)
                 {
                     shown = true;
                     target = GroundTelegraph.Show(Kit, target, m_Def.SlamRadius, lead, m_Def.AttackColor);
@@ -296,11 +302,155 @@ namespace Icaro
 
             if (!shown)
                 GroundTelegraph.Show(Kit, target, m_Def.SlamRadius, 0.1f, m_Def.AttackColor);
-            Land(target, m_Def.SlamRadius, Dmg(m_Def.SlamDamage));
+            Land(target, m_Def.SlamRadius, damage);
             Wave(new Vector3(target.x, GroundTelegraph.GroundPoint(target).y, target.z), m_Def.ShockwaveSpeed,
                 Dmg(m_Def.ShockwaveDamage));
             Clip("Salto_Queda", 0.4f);
+        }
+
+        // O agachar antes de sair do chão no JumpTo
+        const float k_JumpCrouch = 0.15f;
+
+        // ---------- troca de fase (pedido do usuário em 2026-11-20) ----------
+
+        // Na fase 2 ele para e ruge até a virada da música e cai no jogador na primeira batida da fase nova; na fase 3
+        // foge pulando para fora da arena, some, rosna de longe e volta com o bote bem na batida do clímax
+        protected override bool HasPhaseTransition => true;
+
+        // sem música: os tempos da virada, da ponte e da fuga
+        protected override float PhaseTransitionLength(int phase) => phase >= 3 ? 10.6f : 4.9f;
+
+        protected override IEnumerator PhaseTransition(int phase)
+        {
+            HoldPosition = true;
+            ClearClip();
+            m_Hidden = false;
+            m_RoarWindup = false;
+            m_Interrupted = false;
+            MoveAimPoint(false);
+            m_NextRoar = CombatTiming.Now + 6f;
+            if (phase >= 3)
+                yield return Escape();
+            else
+                yield return PhaseRoar(phase);
+            ClearClip();
+        }
+
+        IEnumerator PhaseRoar(int phase)
+        {
+            float jump = k_JumpCrouch + CombatTiming.Scaled(m_Def.JumpAirTime);
+            const float crouch = 0.45f;
+            // ergue a cabeça e ruge até a hora de saltar (a virada e a ponte da música)
+            Clip("Rugido_Aviso", 0.5f, true);
+            Lean(-12f);
+            yield return UntilBeat(jump + crouch, 0.5f, false);
+            Clip("Rugido_Golpe");
+            Squash(-0.4f);
+            EnemySounds.Play(phase >= 3 ? EnemySounds.MossRoarPhase3 : EnemySounds.MossRoarPhase2,
+                transform.position + Vector3.up * 8f, 1f, 1f, 0.02f, 120f);
+            CameraShake.AddTrauma(0.35f);
+            yield return UntilBeat(jump + crouch, 12f, true);
+
+            // agacha e salta: o pouso cai no jogador junto com a primeira batida da fase nova
+            Clip("Salto_Aviso", crouch, true);
+            Threat(crouch + jump);
+            Lean(-8f);
+            yield return UntilBeat(jump, 2f, false);
+            yield return LeapSlam(LandingPoint(BossTarget.Feet), m_Def.JumpAirTime, m_Def.JumpHeight,
+                Dmg(m_Def.SlamDamage));
             yield return Wait(0.45f);
+        }
+
+        IEnumerator Escape()
+        {
+            // o urro grave da caçada
+            Clip("Rugido_Aviso", 0.5f, true);
+            Lean(-12f);
+            yield return CombatTiming.Wait(0.5f);
+            Clip("Rugido_Golpe");
+            Squash(-0.4f);
+            EnemySounds.Play(EnemySounds.MossRoarPhase3, transform.position + Vector3.up * 8f, 1f, 1f, 0.02f, 120f);
+            CameraShake.AddTrauma(0.45f);
+            yield return UntilBeat(0f, 1.2f, true);
+
+            // salta para fora da arena e some no alto do salto
+            Clip("Salto_Aviso", 0.4f, true);
+            Lean(-8f);
+            yield return CombatTiming.Wait(0.4f);
+            Vector3 away = EscapePoint();
+            if (Agent)
+                Agent.enabled = false;
+            Away = true;
+            Clip("Salto_Ar");
+            EnemySounds.Play(EnemySounds.MossGrowl, transform.position + Vector3.up * 4f, 1f, 0.9f, 0.04f, 120f);
+            IEnumerator jump = JumpTo(away, k_EscapeAir, k_EscapeHeight);
+            float start = CombatTiming.Now;
+            float air = k_JumpCrouch + CombatTiming.Scaled(k_EscapeAir);
+            while (jump.MoveNext())
+            {
+                if (!Vanished && CombatTiming.Now - start >= air * 0.5f)
+                    Vanish(true);
+                yield return jump.Current;
+            }
+
+            Vanish(true);
+            ClearClip();
+
+            // escondido até a hora de rosnar; o rosnado sai de onde ele vai voltar (a seta de ameaça mostra)
+            float back = k_JumpCrouch + CombatTiming.Scaled(m_Def.EntranceAirTime);
+            const float growl = 1.2f;
+            yield return UntilBeat(back + growl, 15f, false);
+            Threat(growl + back);
+            EnemySounds.Play(EnemySounds.MossGrowl, away + Vector3.up * 4f, 1f, 0.85f, 0.03f, 150f);
+            yield return UntilBeat(back, growl + 1f, false);
+
+            // volta com o bote: o pouso cai no jogador na batida do clímax
+            transform.position = away;
+            Vanish(false);
+            Squash(-0.4f);
+            yield return LeapSlam(LandingPoint(BossTarget.Feet), m_Def.EntranceAirTime,
+                m_Def.EntranceJumpHeight * 0.7f, Dmg(m_Def.PounceDamage));
+            Away = false;
+            if (Agent)
+            {
+                Agent.enabled = true;
+                if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 6f, NavMesh.AllAreas))
+                    Agent.Warp(hit.position);
+            }
+
+            CameraShake.AddTrauma(0.5f);
+            yield return Wait(0.5f);
+        }
+
+        const float k_EscapeAir = 1.3f;
+        const float k_EscapeHeight = 22f;
+
+        // Espera (tempo real, o da música) até faltarem 'before' segundos para a batida da fase nova, no máximo 'max'
+        IEnumerator UntilBeat(float before, float max, bool shake)
+        {
+            for (float t = 0f; t < max && PhaseBeatIn() > before; t += Time.deltaTime)
+            {
+                if (shake)
+                    CameraShake.AddTrauma(0.9f * Time.deltaTime);
+                FacePlayer(4f);
+                yield return null;
+            }
+        }
+
+        // Ponto fora do domo, do lado oposto ao jogador, no chão (por raio de cima)
+        Vector3 EscapePoint()
+        {
+            ArenaDome dome = RoomManager.Active ? RoomManager.Active.Dome : null;
+            Vector3 center = dome ? dome.Center : transform.position;
+            float radius = (dome ? dome.Radius : 20f) + 30f;
+            Vector3 dir = transform.position - BossTarget.Feet;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f)
+                dir = -transform.forward;
+            Vector3 point = center + dir.normalized * radius;
+            point.y = Physics.Raycast(point + Vector3.up * 80f, Vector3.down, out RaycastHit ground, 200f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? ground.point.y : center.y;
+            return point;
         }
 
         // Pouso: dano na área (quem está no ar acima escapa), terra voando, tremor e o baque

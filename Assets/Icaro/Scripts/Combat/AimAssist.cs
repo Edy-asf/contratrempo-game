@@ -126,6 +126,9 @@ namespace Icaro
         {
             if (!health || health.CurrentHealth <= 0f)
                 return;
+            // Chefe sumido fora da arena (a fuga de uma troca de fase)
+            if (health.TryGetComponent(out BossAI boss) && boss.Vanished)
+                return;
 
             Vector3 aim = AimPointOf(health);
             float worldDistance = Vector3.Distance(camera.transform.position, aim);

@@ -95,6 +95,10 @@ namespace Icaro
         [Tooltip("Segundos até um ponto alto voltar a receber reforço depois que o ocupante morre (0 = na hora)")]
         [Min(0f)] public float ReinforcementRespawn;
 
+        [Header("Música (BossMusic)")]
+        [Tooltip("Música adaptativa em trechos; vazia = a música do bioma continua")]
+        public BossMusicTrack Music = new BossMusicTrack();
+
         // Teto do multiplicador na fase (0 = o geral)
         public float CeilingFor(int phase) => phase >= 3 ? PhaseCeilings.z : phase == 2 ? PhaseCeilings.y : PhaseCeilings.x;
     }

@@ -43,6 +43,17 @@ namespace Icaro
 
         // Entrando aos saltos de fora da arena (BeginLeapEntrance); o domo não o puxa para dentro
         public bool Entering { get; private set; }
+
+        // Fora da arena (a fuga de uma troca de fase): o domo não o puxa para dentro e, sumido (Vanish), a mira não o vê
+        public bool Away { get; protected set; }
+
+        // Música adaptativa da luta (BossMusic, pela ficha); nula sem música
+        protected BossMusic Music { get; private set; }
+
+        // Troca de fase com animação própria (PhaseTransition): a fase nova fica pendente até o ataque atual acabar,
+        // e ele fica intocável até a transição terminar
+        int m_PendingPhase;
+        float m_FallbackBeat;
         Vector3 m_EntranceTarget;
 
         // Chamado pelo RoomManager logo depois de nascer fora da arena (antes do Start)
@@ -119,6 +130,8 @@ namespace Icaro
             if (Agent && Definition)
                 Agent.speed = Definition.MoveSpeed;
             m_OrbitSign = Random.value < 0.5f ? -1f : 1f;
+            if (Definition && Definition.Music != null && Definition.Music.IsSet)
+                Music = BossMusic.Play(Definition.Music, this);
             if (Definition)
                 StartCoroutine(Brain());
         }
@@ -150,8 +163,26 @@ namespace Icaro
                     continue;
                 }
 
+                if (m_PendingPhase > 0)
+                {
+                    // Troca de fase: a música fecha a frase e leva à fase nova; o chefe a anima e volta atacando
+                    // na batida em que o laço da fase começa
+                    int phase = m_PendingPhase;
+                    m_PendingPhase = 0;
+                    m_FallbackBeat = CombatTiming.Now + PhaseTransitionLength(phase);
+                    if (Music)
+                        Music.EnterPhase(phase);
+                    yield return PhaseTransition(phase);
+                    HoldPosition = false;
+                    if (m_PendingPhase == 0)
+                        Health.Invincible = false;
+                    continue;
+                }
+
                 yield return NextAttack();
                 HoldPosition = false;
+                if (m_PendingPhase > 0)
+                    continue;
                 float gap = Definition.AttackGap * Mathf.Pow(Definition.PhaseGapFactor, Phase - 1);
                 yield return Wait(gap);
             }
@@ -159,6 +190,38 @@ namespace Icaro
 
         // O próximo ataque (o chefe escolhe pela fase e por sorteio)
         protected abstract IEnumerator NextAttack();
+
+        // ---------- troca de fase ----------
+
+        // Verdadeiro para o chefe que anima a troca de fase (PhaseTransition) em vez de trocar no meio da luta
+        protected virtual bool HasPhaseTransition => false;
+
+        // A troca de fase (o chefe fica intocável); termina com o ataque que cai na batida da fase nova
+        protected virtual IEnumerator PhaseTransition(int phase)
+        {
+            yield break;
+        }
+
+        // Duração da troca sem música (os tempos de reserva)
+        protected virtual float PhaseTransitionLength(int phase) => 4f;
+
+        // Segundos até a batida em que a fase nova começa (pela música; sem ela, pelo tempo de reserva)
+        protected float PhaseBeatIn() =>
+            Music ? Music.SecondsUntilPhaseLoop : Mathf.Max(0f, m_FallbackBeat - CombatTiming.Now);
+
+        // Some (invisível e sem colisão) ou volta
+        public bool Vanished { get; private set; }
+
+        protected void Vanish(bool hidden)
+        {
+            Vanished = hidden;
+            if (Visual)
+                Visual.gameObject.SetActive(!hidden);
+            m_BodyColliders ??= GetComponentsInChildren<Collider>(true);
+            foreach (Collider body in m_BodyColliders)
+                if (body)
+                    body.enabled = !hidden;
+        }
 
         // ---------- entrada em salto ----------
 
@@ -176,6 +239,18 @@ namespace Icaro
                 CameraShake.AddTrauma(2.4f * Time.deltaTime);
                 FacePlayer(4f);
                 yield return null;
+            }
+
+            // Com música, o rugido se estica para o pouso cair na primeira batida da fase 1
+            if (Music)
+            {
+                float jump = 0.15f + CombatTiming.Scaled(Definition.EntranceAirTime);
+                for (float t = 0f; t < 6f && Music && Music.SecondsUntilPhaseLoop > jump; t += Time.deltaTime)
+                {
+                    CameraShake.AddTrauma(2.4f * Time.deltaTime);
+                    FacePlayer(4f);
+                    yield return null;
+                }
             }
 
             OnEntranceJump();
@@ -230,6 +305,11 @@ namespace Icaro
             if (phase <= Phase)
                 return;
             Phase = phase;
+            if (HasPhaseTransition)
+            {
+                m_PendingPhase = phase;
+                Health.Invincible = true;
+            }
             // Teto do multiplicador da fase (ficha do chefe)
             float ceiling = Definition.CeilingFor(phase);
             if (ceiling > 0f && TimeManager.Instance)
@@ -547,6 +627,11 @@ namespace Icaro
         void OnDie()
         {
             m_Dead = true;
+            if (Music)
+                Music.Die();
+            Away = false;
+            if (Vanished)
+                Vanish(false);
             StopAllCoroutines();
             foreach (SweepBeam beam in m_Beams)
             {

@@ -67,6 +67,8 @@ HUD do menu (com a tela da retícula), depois NPCs, inimigos e música.
 
 - [x] Título e menu: "The End of Time and Space" (2026-11-19, feita em código com piano gravado e orquestra;
   `MenuMusic`, ainda a conferir em jogo).
+- [x] Chefe do Bosque (Pé-de-Musgo): drum'n'bass em trechos, adaptativa pelo `BossMusic`, com a troca de fase animada e o ataque de volta na batida (2026-11-20; ainda a conferir em jogo).
+- Bosque: as duas faixas escolhidas (a 4i e a 6e Riff C, em `D:\MusicaTools\faixas\bosque`) ainda não entraram no jogo.
 - Faixas em laço com o BPM para o `TimeMusic` (`MusicSettings.Tracks`): Bosque, Arquipélago, Picos, chefes e, talvez,
   uma faixa baixa para o mundo congelado. A Faixa 2 (92 BPM, Fá# menor) espera a opinião do usuário; as músicas do
   grupo em `ArteFonte/Musica` podem ser remixadas (ferramentas em `D:\MusicaTools`).

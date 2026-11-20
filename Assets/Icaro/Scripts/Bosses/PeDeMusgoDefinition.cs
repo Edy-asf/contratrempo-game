@@ -14,6 +14,28 @@ namespace Icaro
     [CreateAssetMenu(menuName = "Ícaro/Chefe Pé-de-Musgo", fileName = "Chefe_PeDeMusgo")]
     public class PeDeMusgoDefinition : BossDefinition
     {
+        // Música da luta em trechos (chefe_trechos.py, 2026-11-20): a entrada, a virada de saída de cada fase, a ponte
+        // para a fase 2, a fuga para a fase 3 (ele some e volta atacando na batida do clímax) e o fim
+        public PeDeMusgoDefinition()
+        {
+            Music = new BossMusicTrack
+            {
+                Folder = "Musica/Chefes/PeDeMusgo",
+                Bpm = 170f,
+                BeatsPerBar = 4,
+                TailBars = 3,
+                Intro = "ChefeBosque_0_Entrada",
+                Phases = new[]
+                {
+                    new BossMusicTrack.PhaseTrack { Loop = "ChefeBosque_1_Fase1", Out = "ChefeBosque_2_Saida1" },
+                    new BossMusicTrack.PhaseTrack
+                        { Into = "ChefeBosque_3_Ponte", Loop = "ChefeBosque_4_Fase2", Out = "ChefeBosque_5_Saida2" },
+                    new BossMusicTrack.PhaseTrack { Into = "ChefeBosque_6_Fuga", Loop = "ChefeBosque_7_Fase3" },
+                },
+                Death = "ChefeBosque_8_Fim",
+            };
+        }
+
         [Header("Salto esmagador")]
         [Tooltip("Agachado antes de saltar (aviso, nunca abaixo de 60%)")]
         public float JumpWarning = 0.8f;

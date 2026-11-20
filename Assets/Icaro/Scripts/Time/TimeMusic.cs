@@ -25,13 +25,17 @@ namespace Icaro
         string m_Biome;
         float m_Freeze = 1f;
 
-        // Posição musical em batidas da faixa atual (para o pulso visual); falso sem música tocando
-        public bool HasBeat => m_Current?.Source && m_Current.Source.isPlaying;
+        // Posição musical em batidas da faixa atual (para o pulso visual); falso sem música tocando. Na luta com um
+        // chefe que tem música própria (BossMusic), a dela
+        public bool HasBeat => (BossMusic.Current && BossMusic.Current.HasBeat) ||
+                               (m_Current?.Source && m_Current.Source.isPlaying);
 
         public double BeatPosition
         {
             get
             {
+                if (BossMusic.Current && BossMusic.Current.HasBeat)
+                    return BossMusic.Current.BeatPosition;
                 AudioSource source = m_Current.Source;
                 return (double)source.timeSamples / source.clip.frequency * m_Current.Track.Bpm / 60.0;
             }
@@ -132,6 +136,8 @@ namespace Icaro
             float target = Settings.Volume * GameSettings.MusicVolume * set.Fade * m_Freeze;
             // Telas do título com a música do menu (MenuMusic): a do bioma fica abaixada
             target *= 1f - MenuMusic.Duck;
+            // Luta com um chefe que tem música própria (BossMusic): a do bioma some
+            target *= 1f - BossMusic.Duck;
             // Parando, o volume acompanha a fita; no resto, muda devagar
             float rate = m_Freeze < 0.999f && target < set.Source.volume ? 3f : 0.6f;
             set.Source.volume = Mathf.MoveTowards(set.Source.volume, target, Time.unscaledDeltaTime * rate);

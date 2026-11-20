@@ -51,3 +51,5 @@ código para o projeto em 2026-11-19 (fonte em `ArteFonte/Musica/Codigo/the_end_
   licença CC0 1.0.
 - FluidR3 Mono GM (SoundFont, as cordas, metais, coro, harpa e celesta), de Frank Wen, na versão do MuseScore
   (https://github.com/musescore/MuseScore, `share/sound/FluidR3Mono_GM.sf3`), licença MIT.
+
+Música da luta do Pé-de-Musgo (`Assets/Icaro/Resources/Musica/Chefes/PeDeMusgo/ChefeBosque_*.wav`), composta em código para o projeto em 2026-11-20 (fonte em `ArteFonte/Musica/Codigo/bosque/chefe_trechos.py`, que usa os outros scripts da pasta e o `batalha/batalha_fm_orgao.py`); tudo sintetizado em código (numpy, scipy e os efeitos do pedalboard, licença GPL-3.0, usado só como ferramenta), sem amostras de terceiros.

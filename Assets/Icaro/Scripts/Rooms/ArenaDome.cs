@@ -342,7 +342,7 @@ namespace Icaro
             if (ArenaArrival.IsArriving(enemy))
                 return;
             // Chefe entrando aos saltos de fora da arena (BossAI.BeginLeapEntrance)
-            if (enemy.TryGetComponent(out BossAI boss) && boss.Entering)
+            if (enemy.TryGetComponent(out BossAI boss) && (boss.Entering || boss.Away))
                 return;
             var agent = enemy.GetComponent<NavMeshAgent>();
             float margin = Mathf.Max(1.5f, agent ? agent.radius + 0.5f : 1.5f);
