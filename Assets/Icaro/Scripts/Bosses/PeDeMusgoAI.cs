@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections;
 using Unity.FPS.Game;
 using UnityEngine;
@@ -11,8 +12,11 @@ namespace Icaro
     //   e solta uma onda de terra (pular). Da fase 2 em diante, vem em par (o segundo com aviso mais curto).
     // - Agarrão (perto): arma o braço, avança e passa a garra num cone à frente; quem é pego leva o golpe pesado, fica
     //   sem controle e é arremessado para longe (o dash, invulnerável, escapa).
-    // - Arremesso de torrão (longe): arranca um torrão do chão e joga em arco até onde o jogador está; a queda é
-    //   marcada e espalha pedaços pelo chão. Mais torrões nas fases seguintes.
+    // - Rajada de torrões (longe, ou quem fica longe demais por muito tempo): arma o braço e emenda 3/5/7 torrões em
+    //   arco; o primeiro cai onde o jogador está, os do meio à frente e dos lados dele, o último é maior. Cada queda é
+    //   marcada e espalha pedaços pelo chão.
+    // - Chuva de pedras (fase 2+): joga um bloco para o alto, que se parte em vários torrões caindo em volta do jogador.
+    // - Arremesso andando (fase 3): ronda o jogador jogando um torrão a cada pouco, sem parar.
     // - Rugido de esporos (fase 2+): ergue a cabeça, os olhos piscam e os cogumelos do ombro incham; depois ruge e
     //   cobre o chão de nuvens de esporos (dano contínuo e vista curta). Os cogumelos são o ponto fraco: tiros neles
     //   causam dano extra sempre, e acertá-los durante o aviso do rugido interrompe o ataque e o atordoa.
@@ -21,7 +25,7 @@ namespace Icaro
     // A animação de cada ataque é um clipe próprio da folha (ISpriteClipSource).
     public class PeDeMusgoAI : BossAI, ISpriteClipSource
     {
-        enum Move { Jump, Grab, Clod, Roar, Hunt }
+        enum Move { Jump, Grab, Clod, Roar, Hunt, Rain, Stalk }
 
         PeDeMusgoDefinition m_Def;
         Move m_Last = Move.Hunt;
@@ -45,6 +49,10 @@ namespace Icaro
 
         bool m_RoarWindup;
         bool m_Interrupted;
+
+        // Castigo para quem foge: segundos seguidos com o jogador longe (a rajada vem na hora)
+        float m_FarTime;
+        SpriteRenderer m_RainBlock;
         bool m_ApplyingWeakDamage;
         PlayerDash m_Dash;
 
@@ -92,6 +100,7 @@ namespace Icaro
                 ClearClip();
                 m_Hidden = false;
                 m_AimWeak = false;
+                OnTimeRewound();
             };
         }
 
@@ -102,6 +111,11 @@ namespace Icaro
                 return;
             bool walking = Agent && Agent.enabled && !Agent.isStopped && Agent.velocity.sqrMagnitude > 0.25f &&
                            !m_Hidden;
+            if (m_Def && !m_Hidden && BossTarget.Exists &&
+                BossTarget.FlatDistance(transform.position) > m_Def.FarDistance)
+                m_FarTime += CombatTiming.DeltaTime;
+            else
+                m_FarTime = 0f;
             Steps(walking);
             Roars(walking);
         }
@@ -219,6 +233,8 @@ namespace Icaro
                     break;
                 case Move.Grab: yield return Grab(); break;
                 case Move.Clod: yield return ThrowClods(); break;
+                case Move.Rain: yield return RockRain(); break;
+                case Move.Stalk: yield return StalkThrow(); break;
                 case Move.Roar: yield return Roar(); break;
                 default: yield return Hunt(); break;
             }
@@ -234,6 +250,13 @@ namespace Icaro
         Move Choose()
         {
             float distance = BossTarget.FlatDistance(transform.position);
+            // quem fica longe demais por muito tempo leva a rajada de torrões na hora
+            if (m_FarTime >= m_Def.FarTime)
+            {
+                m_FarTime = 0f;
+                return Move.Clod;
+            }
+
             // fase 3: a caçada a cada dois ataques
             if (Phase >= 3 && !m_LastWasHunt && Random.value < 0.6f)
                 return Move.Hunt;
@@ -245,7 +268,12 @@ namespace Icaro
             {
                 Move move;
                 float r = Random.value;
-                if (distance <= m_Def.GrabTriggerDistance)
+                float rocks = Random.value;
+                if (Phase >= 2 && rocks < m_Def.RainChance)
+                    move = Move.Rain;
+                else if (Phase >= 3 && rocks < m_Def.RainChance + m_Def.StalkChance)
+                    move = Move.Stalk;
+                else if (distance <= m_Def.GrabTriggerDistance)
                     move = r < 0.55f ? Move.Grab : r < 0.85f ? Move.Jump : Move.Clod;
                 else if (distance >= m_Def.ClodMinDistance)
                     move = r < 0.5f ? Move.Clod : Move.Jump;
@@ -565,42 +593,240 @@ namespace Icaro
             return true;
         }
 
-        // ---------- arremesso de torrão ----------
+        // ---------- arremesso de torrão (rajada, chuva e arremesso andando; pedido do usuário em 2026-11-20) ----------
 
+        // Rajada: arma o braço só no primeiro e emenda os outros sem parar; o primeiro cai onde o jogador está, os do meio
+        // à frente do movimento dele e dos lados (encurralando) e o último é um torrão maior
         IEnumerator ThrowClods()
         {
             HoldPosition = true;
-            int count = Phase >= 3 ? m_Def.ClodCount.z : Phase >= 2 ? m_Def.ClodCount.y : m_Def.ClodCount.x;
-            for (int i = 0; i < Mathf.Max(1, count); i++)
-            {
-                float warning = WarningTime(m_Def.ClodWarning * (i == 0 ? 1f : 0.7f));
-                Threat(warning + 0.3f);
-                Clip("Torrao_Aviso", warning, true);
-                Lean(-6f);
-                EnemySounds.Play(EnemySounds.MossDig, transform.position, 0.9f, 1f, 0.08f, 8f);
-                yield return CombatTiming.Wait(warning);
+            int count = Mathf.Max(1, Phase >= 3 ? m_Def.ClodCount.z : Phase >= 2 ? m_Def.ClodCount.y : m_Def.ClodCount.x);
+            float warning = WarningTime(m_Def.ClodWarning);
+            Threat(warning + 0.3f);
+            Clip("Torrao_Aviso", warning, true);
+            Lean(-6f);
+            EnemySounds.Play(EnemySounds.MossDig, transform.position, 0.9f, 1f, 0.08f, 8f);
+            yield return CombatTiming.Wait(warning);
 
-                Clip("Torrao_Golpe", 0f);
-                Lean(8f);
-                // mira onde o jogador vai estar (um pouco à frente do movimento), mais espalhado nos seguintes
-                float flight = Mathf.Max(CombatTiming.Scaled(m_Def.ClodFlightTime), m_Def.ClodFlightTime * 0.6f);
-                Vector3 lead = BossTarget.Velocity;
-                lead.y = 0f;
-                Vector3 target = BossTarget.Feet + lead * (flight * 0.5f);
+            for (int i = 0; i < count; i++)
+            {
                 if (i > 0)
                 {
-                    Vector2 spread = Random.insideUnitCircle * 4f;
-                    target += new Vector3(spread.x, 0f, spread.y);
+                    // o braço volta e já pega outro torrão
+                    Clip("Torrao_Aviso", CombatTiming.Scaled(m_Def.ClodChainInterval) * 0.5f, true);
+                    Lean(-3f);
+                    yield return Wait(m_Def.ClodChainInterval * 0.5f);
+                    if (PhaseChangePending)
+                        break;
                 }
 
-                Vector3 hand = transform.position + Vector3.up * 9f - transform.right * 2f;
-                EnemyMortar.Launch(gameObject, hand, target, flight, m_Def.ClodRadius,
-                    Dmg(m_Def.ClodDamage), EnemyFxStyle.Clod, Shards);
-                yield return Wait(0.35f);
+                bool last = count >= 3 && i == count - 1;
+                Clip("Torrao_Golpe", 0f);
+                Lean(8f);
+                float flight = ClodFlight(m_Def.ClodFlightTime);
+                Vector3 target = BarrageTarget(i, count, flight);
+                float radius = m_Def.ClodRadius * (last ? m_Def.ClodFinalRadius : 1f);
+                float damage = m_Def.ClodDamage * (last ? m_Def.ClodFinalDamage : 1f);
+                Threat(flight);
+                EnemyMortar.Launch(gameObject, Hand(), target, flight, radius, Dmg(damage), EnemyFxStyle.Clod,
+                    Shards);
+                EnemySounds.Play(EnemySounds.MossDig, transform.position, 0.6f, 1.15f, 0.08f, 8f);
+                yield return Wait(m_Def.ClodChainInterval * 0.5f);
             }
 
             Lean(0f);
             yield return Wait(0.3f);
+        }
+
+        // Onde cai o torrão 'i' de 'count' (de novo a cada um, pela posição e pelo movimento de agora)
+        Vector3 BarrageTarget(int i, int count, float flight)
+        {
+            Vector3 feet = BossTarget.Feet;
+            Vector3 velocity = BossTarget.Velocity;
+            velocity.y = 0f;
+            Vector3 lead = feet + velocity * (flight * 0.5f);
+            if (i == 0 || (count >= 3 && i == count - 1))
+                return InsideDome(lead);
+
+            // direção do movimento (parado: de lado em relação a ele, sorteado)
+            Vector3 ahead = velocity.sqrMagnitude > 1f ? velocity.normalized : Vector3.zero;
+            if (ahead == Vector3.zero)
+            {
+                Vector3 away = feet - transform.position;
+                away.y = 0f;
+                ahead = Vector3.Cross(Vector3.up, away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward) *
+                        (Random.value < 0.5f ? -1f : 1f);
+            }
+
+            Vector3 side = Vector3.Cross(Vector3.up, ahead);
+            Vector2 jitter = Random.insideUnitCircle;
+            Vector3 point;
+            switch ((i - 1) % 3)
+            {
+                case 0: point = lead + ahead * m_Def.ClodBoxIn; break;
+                case 1: point = lead + side * m_Def.ClodBoxIn; break;
+                default: point = lead - side * m_Def.ClodBoxIn; break;
+            }
+
+            return InsideDome(point + new Vector3(jitter.x, 0f, jitter.y));
+        }
+
+        // Chuva de pedras (fase 2 em diante): arranca um bloco grande e joga para o alto, por cima do jogador; lá em cima
+        // ele se parte em vários torrões que caem espalhados em volta dele, com brechas entre as marcas
+        IEnumerator RockRain()
+        {
+            HoldPosition = true;
+            float warning = WarningTime(m_Def.RainWarning);
+            float rise = CombatTiming.Scaled(m_Def.RainRise);
+            Threat(warning + rise + 0.5f);
+            Clip("Torrao_Aviso", warning, true);
+            Lean(-10f);
+            EnemySounds.Play(EnemySounds.MossDig, transform.position, 1f, 0.75f, 0.05f, 12f);
+            CameraShake.AddTrauma(0.15f);
+            yield return CombatTiming.Wait(warning);
+
+            Clip("Torrao_Golpe", 0f);
+            Lean(10f);
+            EnemySounds.Play(EnemySounds.MossDig, transform.position, 1f, 0.6f, 0.05f, 12f);
+            Vector3 from = Hand();
+            Vector3 above = BossTarget.Feet;
+            Vector3 peak = Vector3.Lerp(transform.position, above, 0.75f) + Vector3.up * m_Def.RainHeight;
+            yield return LiftBlock(from, peak, rise);
+
+            // o bloco se parte lá no alto
+            EnemyFxBurst.Play(EnemyFxSprites.Impact(EnemyFxStyle.Clod), peak, 14f, 6f);
+            EnemySounds.Play(EnemySounds.ClodHit, peak, 1f, 0.7f, 0.04f, 30f);
+            CameraShake.AddTrauma(0.2f);
+
+            int count = Phase >= 3 ? m_Def.RainCount.y : m_Def.RainCount.x;
+            List<Vector3> points = RainPoints(count);
+            for (int i = 0; i < points.Count; i++)
+            {
+                float t = points.Count > 1 ? (float)i / (points.Count - 1) : 0f;
+                float flight = ClodFlight(Mathf.Lerp(m_Def.RainFlight.x, m_Def.RainFlight.y, t));
+                Vector3 start = peak + Random.insideUnitSphere * 1.5f;
+                EnemyMortar.Launch(gameObject, start, points[i], flight, m_Def.RainRadius, Dmg(m_Def.RainDamage),
+                    EnemyFxStyle.Clod);
+            }
+
+            Threat(ClodFlight(m_Def.RainFlight.y));
+            yield return Wait(0.5f);
+            Lean(0f);
+            yield return Wait(0.3f);
+        }
+
+        // O bloco grande subindo (sprite do torrão ampliado, de frente para a câmera)
+        IEnumerator LiftBlock(Vector3 from, Vector3 to, float duration)
+        {
+            if (m_RainBlock)
+                Destroy(m_RainBlock.gameObject);
+            m_RainBlock = EnemyFxSprites.CreateRenderer(null, "Bloco_Chuva");
+            Sprite[] frames = EnemyFxSprites.Bolt(EnemyFxStyle.Clod);
+            m_RainBlock.transform.localScale = Vector3.one * m_Def.RainBlockScale;
+            for (float t = 0f; t < duration && m_RainBlock; t += CombatTiming.DeltaTime)
+            {
+                float u = t / duration;
+                float eased = 1f - (1f - u) * (1f - u);
+                Vector3 p = Vector3.Lerp(from, to, eased);
+                m_RainBlock.transform.position = p;
+                m_RainBlock.sprite = frames[Mathf.FloorToInt(t * 12f) % frames.Length];
+                Camera camera = Camera.main;
+                if (camera)
+                    m_RainBlock.transform.rotation =
+                        Quaternion.LookRotation(p - camera.transform.position, camera.transform.up);
+                yield return null;
+            }
+
+            if (m_RainBlock)
+                Destroy(m_RainBlock.gameObject);
+            m_RainBlock = null;
+        }
+
+        // Pontos da chuva: um onde o jogador vai estar e os outros espalhados em volta, sem se encostar (as brechas)
+        List<Vector3> RainPoints(int count)
+        {
+            var points = new List<Vector3>();
+            Vector3 velocity = BossTarget.Velocity;
+            velocity.y = 0f;
+            Vector3 center = BossTarget.Feet + velocity * 0.6f;
+            points.Add(InsideDome(center));
+            float gap = m_Def.RainRadius * m_Def.RainSpacing;
+            for (int attempt = 0; attempt < 300 && points.Count < count; attempt++)
+            {
+                Vector2 r = Random.insideUnitCircle * m_Def.RainArea;
+                Vector3 p = InsideDome(center + new Vector3(r.x, 0f, r.y));
+                bool free = true;
+                foreach (Vector3 other in points)
+                {
+                    Vector3 d = other - p;
+                    d.y = 0f;
+                    if (d.sqrMagnitude < gap * gap)
+                    {
+                        free = false;
+                        break;
+                    }
+                }
+
+                if (free)
+                    points.Add(p);
+            }
+
+            return points;
+        }
+
+        // Arremesso andando (fase 3): continua rondando o jogador e joga um torrão a cada pouco, sem parar
+        IEnumerator StalkThrow()
+        {
+            HoldPosition = false;
+            float end = CombatTiming.Now + CombatTiming.Scaled(m_Def.StalkTime);
+            while (CombatTiming.Now < end && !PhaseChangePending)
+            {
+                yield return Wait(m_Def.StalkInterval * 0.6f);
+                if (PhaseChangePending || Health.CurrentHealth <= 0f)
+                    break;
+                Clip("Torrao_Aviso", CombatTiming.Scaled(m_Def.StalkInterval) * 0.4f, true);
+                EnemySounds.Play(EnemySounds.MossDig, transform.position, 0.7f, 1.1f, 0.08f, 8f);
+                yield return Wait(m_Def.StalkInterval * 0.4f);
+
+                Clip("Torrao_Golpe", 0f);
+                float flight = ClodFlight(m_Def.ClodFlightTime);
+                Vector3 velocity = BossTarget.Velocity;
+                velocity.y = 0f;
+                Vector3 target = InsideDome(BossTarget.Feet + velocity * (flight * 0.6f));
+                Threat(flight);
+                EnemyMortar.Launch(gameObject, Hand(), target, flight, m_Def.ClodRadius, Dmg(m_Def.ClodDamage),
+                    EnemyFxStyle.Clod, Shards);
+            }
+
+            ClearClip();
+        }
+
+        // Tempo de voo de um torrão: segue o multiplicador, nunca abaixo de 60%
+        static float ClodFlight(float seconds) => Mathf.Max(CombatTiming.Scaled(seconds), seconds * 0.6f);
+
+        // A mão que arremessa (o torrão sai do alto, à esquerda dele)
+        Vector3 Hand() => transform.position + Vector3.up * 9f - transform.right * 2f;
+
+        // Puxa o ponto para dentro do domo (as pedras não caem fora da arena)
+        static Vector3 InsideDome(Vector3 point)
+        {
+            ArenaDome dome = RoomManager.Active ? RoomManager.Active.Dome : null;
+            if (!dome || dome.Contains(point, 2f))
+                return point;
+            Vector3 center = dome.Center;
+            Vector3 flat = point - center;
+            flat.y = 0f;
+            Vector3 inside = center + flat.normalized * Mathf.Max(0f, dome.Radius - 3f);
+            inside.y = point.y;
+            return inside;
+        }
+
+        // A volta no tempo apaga o bloco que sobe (os torrões no ar o EnemyMortar apaga)
+        void OnTimeRewound()
+        {
+            if (m_RainBlock)
+                Destroy(m_RainBlock.gameObject);
+            m_RainBlock = null;
         }
 
         // Pedaços espalhando a partir da queda, rentes ao chão

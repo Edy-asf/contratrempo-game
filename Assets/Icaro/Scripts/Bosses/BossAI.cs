@@ -202,6 +202,9 @@ namespace Icaro
             yield break;
         }
 
+        // A vida já cruzou a marca da fase e a troca espera o ataque de agora acabar (ataques longos param antes)
+        protected bool PhaseChangePending => m_PendingPhase > 0;
+
         // Duração da troca sem música (os tempos de reserva)
         protected virtual float PhaseTransitionLength(int phase) => 4f;
 

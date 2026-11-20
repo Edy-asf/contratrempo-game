@@ -79,13 +79,61 @@ namespace Icaro
         public float ClodRadius = 3f;
         public float ClodDamage = 24f;
 
-        [Tooltip("Torrões por arremesso (fase 1, 2, 3)")]
-        public Vector3Int ClodCount = new Vector3Int(1, 2, 3);
+        [Tooltip("Torrões por rajada (fase 1, 2, 3); arma o braço só no primeiro")]
+        public Vector3Int ClodCount = new Vector3Int(3, 5, 7);
+
+        [Tooltip("Segundos entre um torrão e o próximo da rajada (seguem o multiplicador)")]
+        public float ClodChainInterval = 0.4f;
+
+        [Tooltip("Os do meio caem à frente e dos lados do jogador, a esta distância (m), encurralando")]
+        public float ClodBoxIn = 6f;
+
+        [Tooltip("O último da rajada (de 3 ou mais) é maior: raio e dano multiplicados")]
+        public float ClodFinalRadius = 1.6f;
+        public float ClodFinalDamage = 1.3f;
 
         [Tooltip("Pedaços que espalham pelo chão na queda")]
         public int ClodShards = 6;
         public float ShardSpeed = 11f;
         public float ShardDamage = 8f;
+
+        [Header("Chuva de pedras (fase 2 em diante)")]
+        [Tooltip("Chance de escolher a chuva a cada ataque (fase 2+)")]
+        [Range(0f, 1f)] public float RainChance = 0.22f;
+        public float RainWarning = 1.1f;
+
+        [Tooltip("O bloco sobe até o alto em (s)")]
+        public float RainRise = 0.7f;
+        public float RainHeight = 18f;
+        public float RainBlockScale = 4f;
+
+        [Tooltip("Torrões da chuva (fase 2, fase 3)")]
+        public Vector2Int RainCount = new Vector2Int(9, 12);
+
+        [Tooltip("Raio da área em volta do jogador onde caem (m)")]
+        public float RainArea = 11f;
+        public float RainRadius = 2.4f;
+        public float RainDamage = 20f;
+
+        [Tooltip("Distância mínima entre as quedas, em raios (acima de 2 sobram brechas)")]
+        public float RainSpacing = 1.8f;
+
+        [Tooltip("Voo dos torrões, do primeiro ao último (s)")]
+        public Vector2 RainFlight = new Vector2(0.9f, 1.6f);
+
+        [Header("Arremesso andando (fase 3)")]
+        [Range(0f, 1f)] public float StalkChance = 0.2f;
+
+        [Tooltip("Quanto tempo ronda arremessando (s)")]
+        public float StalkTime = 5f;
+
+        [Tooltip("Segundos entre os torrões")]
+        public float StalkInterval = 0.9f;
+
+        [Header("Castigo para quem foge")]
+        [Tooltip("Com o jogador além desta distância por FarTime segundos, o próximo ataque é a rajada")]
+        public float FarDistance = 25f;
+        public float FarTime = 4f;
 
         [Header("Rugido de esporos (fase 2)")]
         public float RoarWarning = 1f;
