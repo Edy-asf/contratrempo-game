@@ -140,6 +140,23 @@ namespace Icaro
             RoomManager room = RoomManager.Active;
             count = -1;
             done = false;
+            // Sala com objetivo próprio esperando o jogador começar (ex.: ligar o guincho do elevador)
+            if (!room && RoomManager.Pending && RoomManager.Pending.Objective)
+            {
+                kind = 4;
+                context = RoomManager.Pending;
+                return;
+            }
+
+            if (room && room.Objective)
+            {
+                kind = 5;
+                context = room;
+                count = room.QuotaStarted ? room.Objective.Count : -1;
+                done = room.Objective.Complete;
+                return;
+            }
+
             if (!room)
             {
                 m_BossRoom = null;
@@ -201,6 +218,11 @@ namespace Icaro
                     return "Derrote " + (room ? room.BossName : "o chefe");
                 case 2:
                     return "Elimine os reforços";
+                case 4:
+                case 5:
+                    var owner = context as RoomManager;
+                    RoomObjective objective = owner ? owner.Objective : null;
+                    return objective ? (kind == 4 ? objective.StartText : objective.Text) : "";
                 default:
                     return "Elimine os inimigos";
             }

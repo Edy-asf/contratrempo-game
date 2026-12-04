@@ -35,15 +35,16 @@ namespace Icaro
 
         // Sem o Méton à esquerda (pedido do usuário em 2026-11-14), as ofertas ocupam a tela até o painel de detalhes
         const float k_OffersX = -230f;
-        const float k_OffersWidth = 1300f;
+        const float k_OffersWidth = 1340f;
         const float k_SectionTop = 372f;
         const float k_TileWidth = 136f;
         const float k_TileHeight = 200f;
         const float k_TileGap = 8f;
-        const int k_TilesPerRow = 6;
         const float k_CardGap = 26f;
         const float k_MaxCardScale = 0.9f;
-        const float k_TileScale = 1.25f;
+        const float k_MaxTileScale = 1.25f;
+        const float k_GroupGap = 48f;
+        const float k_MinGroupWidth = 200f;
         const float k_PlateHeight = 38f;
 
         const float k_DealStart = 0.2f;
@@ -198,6 +199,8 @@ namespace Icaro
         TextMeshProUGUI[] m_StatLabels;
         Image[][] m_StatCells;
         TextMeshProUGUI m_DetailPrice;
+        float m_TileScale = k_MaxTileScale;
+        Slot m_Choosing;
         TextMeshProUGUI m_DetailStatus;
         int m_DetailFor = -2;
         int m_DetailVersion = -1;
@@ -360,6 +363,8 @@ namespace Icaro
         void ReadInput()
         {
             Keyboard keyboard = Keyboard.current;
+            if (m_Choosing != null && ReadChoice(keyboard))
+                return;
             if (keyboard != null)
             {
                 if (keyboard[GameSettings.ShopKey].wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
@@ -417,6 +422,46 @@ namespace Icaro
                 m_Line.Complete();
         }
 
+        // Escolha da tecla para a habilidade comprada com os dois espaços cheios: a tecla da habilidade (ou 1/2) troca;
+        // Esc, G ou Backspace desistem; qualquer outra ação também desiste. Verdadeiro quando a tecla foi usada aqui.
+        bool ReadChoice(Keyboard keyboard)
+        {
+            if (keyboard == null)
+                return false;
+            for (int i = 0; i < PlayerAbilities.SlotCount; i++)
+            {
+                if (keyboard[PlayerAbilities.KeyFor(i)].wasPressedThisFrame || keyboard[Key.Digit1 + i].wasPressedThisFrame ||
+                    keyboard[Key.Numpad1 + i].wasPressedThisFrame)
+                {
+                    Slot slot = m_Choosing;
+                    m_Choosing = null;
+                    m_Version++;
+                    Buy(slot, i);
+                    return true;
+                }
+            }
+
+            if (keyboard.escapeKey.wasPressedThisFrame || keyboard[GameSettings.ShopKey].wasPressedThisFrame ||
+                keyboard.backspaceKey.wasPressedThisFrame)
+            {
+                CancelChoice();
+                return true;
+            }
+
+            if (keyboard.anyKey.wasPressedThisFrame || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame))
+                CancelChoice();
+            return false;
+        }
+
+        void CancelChoice()
+        {
+            if (m_Choosing == null)
+                return;
+            m_Choosing = null;
+            m_Version++;
+            UiSounds.Play(UiSounds.Unclick, 0.5f);
+        }
+
         void Close()
         {
             if (m_Closing)
@@ -428,6 +473,8 @@ namespace Icaro
 
         void SetFocus(int index)
         {
+            if (m_Choosing != null && index != m_Choosing.Index)
+                CancelChoice();
             if (index == m_Focused || index < 0 || index >= m_Slots.Count)
                 return;
             m_Focused = index;
@@ -532,7 +579,8 @@ namespace Icaro
             }
         }
 
-        void Buy(Slot slot)
+        // abilitySlot: com os dois espaços de habilidade cheios, a tecla que a habilidade comprada ocupa (-1 = perguntar)
+        void Buy(Slot slot, int abilitySlot = -1)
         {
             ShopOffer offer = slot.Offer;
             PlayerWallet wallet = PlayerWallet.Instance;
@@ -552,7 +600,7 @@ namespace Icaro
             }
 
             int price = PriceOf(offer);
-            if (!wallet.TrySpend(price))
+            if (wallet.Cronitas < price)
             {
                 Refuse(slot);
                 m_WalletFlash = 1f;
@@ -560,8 +608,26 @@ namespace Icaro
                 return;
             }
 
+            // Habilidade com as duas teclas ocupadas: antes de cobrar, pergunta qual delas ela substitui
+            if (offer.Kind == ShopOffer.OfferKind.Ability && abilitySlot < 0 && !HasFreeAbilitySlot())
+            {
+                m_Choosing = slot;
+                m_Version++;
+                slot.Punch = 0.5f;
+                UiSounds.Play(UiSounds.Click, 0.5f);
+                Say("Suas duas mãos já estão ocupadas. Qual truque você larga?");
+                return;
+            }
+
+            if (!wallet.TrySpend(price))
+            {
+                Refuse(slot);
+                return;
+            }
+
             ShopSettings s = ShopDirector.Settings;
             bool stored = false;
+            AbilityType replaced = AbilityType.None;
             switch (offer.Kind)
             {
                 case ShopOffer.OfferKind.Item:
@@ -580,7 +646,10 @@ namespace Icaro
                         PlayerProfile.UnlockWeapon(offer.Weapon.name);
                     break;
                 case ShopOffer.OfferKind.Ability:
-                    PlayerAbilities.Instance.Give(offer.Ability, out stored);
+                    if (abilitySlot >= 0)
+                        replaced = PlayerAbilities.Instance.Replace(abilitySlot, offer.Ability);
+                    else
+                        PlayerAbilities.Instance.Give(offer.Ability, out stored);
                     break;
                 case ShopOffer.OfferKind.Translator:
                     PlayerTranslator.Instance.Set(true);
@@ -620,6 +689,8 @@ namespace Icaro
             }
             else if (stored)
                 Say("Espaços cheios: guardei a habilidade no seu inventário.");
+            else if (replaced != AbilityType.None)
+                Say($"Fico com a {AbilitySettings.Current.NameOf(replaced)}. Se sentir falta, volte a comprar.");
             else if (AllSold())
                 Say(k_SoldOut);
             else
@@ -740,6 +811,36 @@ namespace Icaro
                 : $"Vai para o espaço livre ({arsenal.MaxCarried} armas; Q/E trocam).";
         }
 
+        static bool HasFreeAbilitySlot()
+        {
+            PlayerAbilities abilities = PlayerAbilities.Instance;
+            if (!abilities)
+                return true;
+            for (int i = 0; i < PlayerAbilities.SlotCount; i++)
+                if (abilities.SlotAt(i) == AbilityType.None)
+                    return true;
+            return false;
+        }
+
+        // As duas teclas e o que cada uma tem agora (escolha da troca)
+        static string AbilityChoiceText()
+        {
+            PlayerAbilities abilities = PlayerAbilities.Instance;
+            if (!abilities)
+                return "";
+            var text = new System.Text.StringBuilder("\n\n<color=#FFBD59>ESCOLHA A TECLA QUE ELA OCUPA:</color>");
+            for (int i = 0; i < PlayerAbilities.SlotCount; i++)
+            {
+                AbilityType current = abilities.SlotAt(i);
+                string hex = ColorUtility.ToHtmlStringRGB(AbilitySettings.ColorOf(current));
+                text.Append($"\n<color=#FFFFFF>[{GameSettings.KeyName(PlayerAbilities.KeyFor(i))}]</color> no lugar de " +
+                            $"<color=#{hex}>{AbilitySettings.Current.NameOf(current)}</color>");
+            }
+
+            return text.Append("\n<size=85%><color=#9AA4AE>A que sair volta para as lojas. ESC desiste.</color></size>")
+                .ToString();
+        }
+
         // Onde a habilidade comprada entra
         static string AbilitySlotHint()
         {
@@ -752,7 +853,7 @@ namespace Icaro
                     return $"Entra na tecla {GameSettings.KeyName(PlayerAbilities.KeyFor(i))}.";
             }
 
-            return "Espaços cheios: vai para o inventário.";
+            return "Teclas cheias: você escolhe qual trocar.";
         }
 
         static Color ColorOf(ShopOffer offer)
@@ -968,7 +1069,7 @@ namespace Icaro
             m_WalletTokens.rectTransform.pivot = new Vector2(1f, 0.5f);
         }
 
-        // Ofertas: as cartas dos itens numa linha e o resto em blocos, em linhas de até 6, com um título por seção
+        // Ofertas: as cartas dos itens numa linha e, embaixo, armas, habilidades e serviços em blocos, um grupo ao lado do outro
         void BuildOffers(Transform root)
         {
             List<ShopOffer> offers = m_Terminal ? m_Terminal.Offers : new List<ShopOffer>();
@@ -995,38 +1096,65 @@ namespace Icaro
                 y = top - height - k_PlateHeight - 52f;
             }
 
-            if (others.Count == 0)
-                return;
-            bool onlyServices = true;
-            foreach (ShopOffer offer in others)
-                onlyServices &= offer.Kind == ShopOffer.OfferKind.Heal || offer.Kind == ShopOffer.OfferKind.Reroll;
-            SectionHeader(root, onlyServices ? "SERVIÇOS" : "ARMAS, HABILIDADES E SERVIÇOS", y);
-            float rowTop = y - 28f;
-            for (int i = 0; i < others.Count; i += k_TilesPerRow)
+            // Embaixo, três grupos lado a lado, cada um com o seu título (pedido do usuário em 2026-11-27: "deixe o
+            // layout da loja bem organizado"): armas, habilidades e serviços (tradutor, reparo, ficha). Os blocos
+            // encolhem juntos até caber todos na largura das ofertas.
+            var groups = new List<(string title, List<ShopOffer> offers)>
             {
-                int inRow = Mathf.Min(k_TilesPerRow, others.Count - i);
-                for (int j = 0; j < inRow; j++)
-                {
-                    float x = k_OffersX + (j - (inRow - 1) * 0.5f) * (k_TileWidth * k_TileScale + k_TileGap);
-                    m_Slots.Add(BuildTileSlot(root, others[i + j], index++, new Vector2(x, rowTop)));
-                }
+                ("ARMAS", new List<ShopOffer>()), ("HABILIDADES", new List<ShopOffer>()), ("SERVIÇOS", new List<ShopOffer>()),
+            };
+            foreach (ShopOffer offer in others)
+                groups[offer.Kind == ShopOffer.OfferKind.Weapon ? 0 : offer.Kind == ShopOffer.OfferKind.Ability ? 1 : 2]
+                    .offers.Add(offer);
+            groups.RemoveAll(g => g.offers.Count == 0);
+            if (groups.Count == 0)
+                return;
 
-                rowTop -= k_TileHeight * k_TileScale + k_TileGap;
+            float tileScale = k_MaxTileScale;
+            for (int pass = 0; pass < 30 && GroupsWidth(groups, tileScale) > k_OffersWidth; pass++)
+                tileScale *= 0.97f;
+            m_TileScale = tileScale;
+            float step = k_TileWidth * tileScale + k_TileGap;
+            float left = k_OffersX - GroupsWidth(groups, tileScale) * 0.5f;
+            float rowTop = y - 28f;
+            foreach ((string title, List<ShopOffer> group) in groups)
+            {
+                float width = GroupWidth(group.Count, tileScale);
+                SectionHeader(root, title, y, left, width);
+                float tiles = group.Count * step - k_TileGap;
+                float first = left + (width - tiles) * 0.5f + k_TileWidth * tileScale * 0.5f;
+                for (int j = 0; j < group.Count; j++)
+                    m_Slots.Add(BuildTileSlot(root, group[j], index++, new Vector2(first + j * step, rowTop)));
+                left += width + k_GroupGap;
             }
         }
 
-        void SectionHeader(Transform root, string text, float y)
+        static float GroupWidth(int count, float scale) =>
+            Mathf.Max(k_MinGroupWidth, count * (k_TileWidth * scale + k_TileGap) - k_TileGap);
+
+        static float GroupsWidth(List<(string title, List<ShopOffer> offers)> groups, float scale)
+        {
+            float width = (groups.Count - 1) * k_GroupGap;
+            foreach ((string _, List<ShopOffer> offers) in groups)
+                width += GroupWidth(offers.Count, scale);
+            return width;
+        }
+
+        void SectionHeader(Transform root, string text, float y) =>
+            SectionHeader(root, text, y, k_OffersX - k_OffersWidth * 0.5f, k_OffersWidth);
+
+        void SectionHeader(Transform root, string text, float y, float left, float width)
         {
             var center = new Vector2(0.5f, 0.5f);
-            float left = k_OffersX - k_OffersWidth * 0.5f;
-            TextMeshProUGUI label = MenuKit.Label("Secao", root, center, new Vector2(left, y), new Vector2(600f, 24f), 18f,
+            TextMeshProUGUI label = MenuKit.Label("Secao", root, center, new Vector2(left, y), new Vector2(width, 24f), 18f,
                 TextAlignmentOptions.MidlineLeft, MenuKit.Accent, ItemFonts.VisorWide);
             label.rectTransform.pivot = new Vector2(0f, 0.5f);
             label.characterSpacing = 4f;
             label.text = text;
             label.ForceMeshUpdate();
             float start = left + label.preferredWidth + 18f;
-            Image line = ItemUI.Panel("Linha", root, center, new Vector2(start, y), new Vector2(left + k_OffersWidth - start, 2f),
+            Image line = ItemUI.Panel("Linha", root, center, new Vector2(start, y),
+                new Vector2(Mathf.Max(0f, left + width - start), 2f),
                 new Color(MenuKit.Accent.r, MenuKit.Accent.g, MenuKit.Accent.b, 0.25f));
             line.rectTransform.pivot = new Vector2(0f, 0.5f);
             line.raycastTarget = false;
@@ -1186,9 +1314,9 @@ namespace Icaro
 
             FinishSlot(slot, size, -size.y * 0.5f + k_PlateHeight * 0.5f + 6f, k_TileWidth - 16f);
             // O bloco inteiro ampliado (a área do clique e os colchetes acompanham)
-            slot.Root.localScale = Vector3.one * k_TileScale;
-            slot.Root.anchoredPosition = topCenter + new Vector2(0f, -size.y * k_TileScale * 0.5f);
-            slot.FocusSize = size * k_TileScale;
+            slot.Root.localScale = Vector3.one * m_TileScale;
+            slot.Root.anchoredPosition = topCenter + new Vector2(0f, -size.y * m_TileScale * 0.5f);
+            slot.FocusSize = size * m_TileScale;
             return slot;
         }
 
@@ -1538,7 +1666,7 @@ namespace Icaro
                 m_DetailKind.color = color;
                 m_DetailName.text = NameOf(offer);
                 m_DetailLine.color = new Color(color.r, color.g, color.b, 0.6f);
-                m_DetailBody.text = Describe(offer);
+                m_DetailBody.text = Describe(offer) + (m_Choosing == slot ? AbilityChoiceText() : "");
                 bool weapon = offer.Kind == ShopOffer.OfferKind.Weapon && offer.Weapon;
                 m_DetailBody.rectTransform.sizeDelta = new Vector2(m_DetailBody.rectTransform.sizeDelta.x, weapon ? 230f : 360f);
                 m_Stats.gameObject.SetActive(weapon);
@@ -1550,7 +1678,12 @@ namespace Icaro
             string blocked = offer.Sold ? null : Blocked(offer);
             m_DetailPrice.text = offer.Sold ? "—" : price.ToString();
             m_DetailPrice.color = offer.Sold ? k_Sold : cronitas >= price ? k_Cronita : k_TooExpensive;
-            if (offer.Sold)
+            if (m_Choosing == slot)
+            {
+                m_DetailStatus.text = "ESCOLHA A TECLA";
+                m_DetailStatus.color = Color.Lerp(k_Amber, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4f));
+            }
+            else if (offer.Sold)
             {
                 m_DetailStatus.text = "VENDIDO";
                 m_DetailStatus.color = k_Sold;
@@ -1604,6 +1737,7 @@ namespace Icaro
         void Clear()
         {
             m_Slots.Clear();
+            m_Choosing = null;
             m_Coins.Clear();
             if (m_Canvas)
                 Destroy(m_Canvas.gameObject);

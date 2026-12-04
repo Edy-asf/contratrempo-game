@@ -24,8 +24,9 @@ namespace Icaro.EditorTools
     // - 3 Ravina das Lajes: uma ravina corta a arena de sul a norte entre dois platôs de 3,2 m, ligados por uma laje
     //   de pedra; rampas dos platôs para as bacias da entrada e da saída.
     // - 4 Lago: lago raso (inteiro andável) com duas ilhotas e colunas afundando; um terraço a noroeste com rampa.
-    // - 5 Encosta em Terraços: a arena sobe de oeste para leste em três níveis ligados por rampas, com ruína no alto.
-    // - 6 Templo Engolido: pódio de pedra de 2,4 m com escadarias, colunatas e altar, num pátio de lajes quebradas.
+    // - 5 Pedreira de Cristal: pedreira em três bancadas de 2,4 m com veios de cristal vivos (QuarryObjective) e o
+    //   Carrapato de Cristal, BosqueQuarry.
+    // - 6 Templo dos Mineiros: igreja em cruz num pódio de 2,4 m (nave, transepto, cúpula partida e o guardião ajoelhado com a ampulheta), BosqueMinersTemple.
     // - 7 Portal: muralha baixa cortada por uma passagem de lajes sob um arco colossal, avenida de colunas até a saída.
     // - 8 Clareira de Anéis (chefe, Rei Fungo): clareira plana com anéis de lajes, degrau de ruína em volta e pedras em
     //   pé; a saída do chefe segue até a borda norte do mapa (OpenEndStart/OpenEndPoint).
@@ -40,7 +41,10 @@ namespace Icaro.EditorTools
         // é um relevo suave (BaseTerrain: os morros da planta, ruído e a cratera da queda) e os caminhos são curvas de
         // 6 m que acompanham o relevo com inclinação limitada (CarvePath).
         const int k_Width = 380;
-        const int k_MapDepth = 930;   // planta v2 (2026-11-16): ~1,8 km de fundo, caminhos de 130 a 200 m
+        const int k_MapDepth = 1005;  // planta v3 (2026-11-21): ~2 km de fundo (150 m a mais ao norte para a trilha de baixo)
+        // Fundo da planta v2: os bosques de espécies (Groves) são sorteados nesse tamanho, para as árvores do sul (e os
+        // ajustes manuais delas) nascerem iguais; o trecho novo ao norte fica com a mata misturada
+        const int k_GroveDepth = 930;
         const float k_PlanSouth = 40f;  // a planta começa 40 m ao norte da borda sul (o rastro da queda vai até lá)
         const float k_PathGrade = 0.12f;
         const float k_PathRadius = 1.55f;
@@ -153,6 +157,8 @@ namespace Icaro.EditorTools
             public float[] Surface;        // altura da água em cada ponto
             public float HalfWidth;        // metros
             public bool Plateau;           // corre no platô e acaba na beira do penhasco (a cachoeira)
+            public bool HighEnd;           // acaba na beira do paredão da planta v3 (a cachoeira grande)
+            public bool Below;             // corre no chão de baixo, ao pé do paredão
             public float Pool;             // raio do poço na nascente (m), 0 = sem
             public bool Canyon;            // corre no fundo do precipício (paredes quase verticais até o planalto)
             public float CanyonEndY;       // y da planta onde o precipício acaba (vira um vale comum em 120 m)
@@ -226,13 +232,13 @@ namespace Icaro.EditorTools
             },
             new Arena
             {
-                Name = "Encosta em Terraços", Number = 5, Center = new Vector2(230f, 590f),
+                Name = "Pedreira de Cristal", Number = 5, Center = new Vector2(230f, 590f),
                 Origin = new Vector2(104f, 226f), RadiusX = 17f, RadiusZ = 15f, Noise = 0.06f, Phase = 5.6f,
-                EntranceDX = -11, ExitDX = -11, Shape = ShapeSlope, Dress = DressSlope,
+                EntranceDX = -11, ExitDX = -11, Shape = ShapeQuarry, Dress = DressQuarry,
             },
             new Arena
             {
-                Name = "Templo Engolido", Number = 6, Center = new Vector2(285f, 675f), Origin = new Vector2(84f, 270f),
+                Name = "Templo dos Mineiros", Number = 6, Center = new Vector2(285f, 675f), Origin = new Vector2(84f, 270f),
                 RadiusX = 18f, RadiusZ = 16f, Noise = 0.05f, Phase = 0.9f, Shape = ShapeTemple, Dress = DressTemple,
             },
             new Arena
@@ -242,7 +248,7 @@ namespace Icaro.EditorTools
             },
             new Arena
             {
-                Name = "Clareira de Anéis", Number = 8, Boss = true, Center = new Vector2(210f, 860f),
+                Name = "Clareira de Anéis", Number = 8, Boss = true, Center = new Vector2(210f, 920f),
                 Origin = new Vector2(104f, 362f), RadiusX = 22f, RadiusZ = 20f, Noise = 0.03f, Phase = 1.3f,
                 Shape = ShapeRings, Dress = DressRings,
             },
@@ -295,7 +301,23 @@ namespace Icaro.EditorTools
                 Between("Sala4_5", 3, 4, false, P(565, 1040), P(485, 1072)),
                 Between("Sala5_6", 4, 5, false, P(470, 1212), P(540, 1242)),
                 Between("Sala6_7", 5, 6, false, P(545, 1382), P(470, 1410)),
-                Between("Sala7_8", 6, 7, false, P(426, 1572)),
+                // Planta v3: da saída da sala 7 até a ponte da torre do elevador de carga, na beira do paredão (BosqueLift)
+                new PathSpec
+                {
+                    Name = "Sala7_Elevador", From = a[6],
+                    Points = new[] { Out(a[6]), new Vector2(k_LiftTop.x + 0.5f, Mathf.Max(k_LiftTop.y, Out(a[6]).y + 3f)) },
+                },
+                // Planta v3: a sala 7 fica no alto do paredão e o elevador de carga desce até o pé dele; a trilha de
+                // baixo vai do pé do elevador até a Clareira de Anéis (uns 200 m, com a curva para leste)
+                new PathSpec
+                {
+                    Name = "Sala7_8", To = a[7],
+                    Points = new[]
+                    {
+                        k_LiftFoot, k_LiftFoot + new Vector2(0f, 4f), P(440, 1590), P(458, 1630), P(452, 1680),
+                        P(432, 1722), In2(a[7]), In(a[7]),
+                    },
+                },
                 // Ramais (pontas soltas, na altura do relevo): até o portão da mina, na encosta a leste do caminho 3→4,
                 // e até o mirante da confluência, no caminho 6→7 (BosqueMoments)
                 new PathSpec { Name = "Mina", Points = new[] { P(500, 876), P(532, 874), P(568, 865), P(612, 843), P(645, 826) } },
@@ -305,7 +327,7 @@ namespace Icaro.EditorTools
                 // perto da borda); a boca do desfiladeiro acompanha (OpenEndPoint)
                 new PathSpec
                 {
-                    Name = "Saida", From = a[7], EndHeight = 0f,
+                    Name = "Saida", From = a[7], EndHeight = -k_Drop,
                     Points = new[]
                     {
                         Out(a[7]), Out2(a[7]), new Vector2(Out(a[7]).x, (Out2(a[7]).y + k_MapDepth) * 0.5f),
@@ -486,126 +508,10 @@ namespace Icaro.EditorTools
             ArenaTrees(a, 6);
         }
 
-        // 5 Encosta em Terraços: a arena sobe de oeste para leste em três níveis (0, 1,6 e 3,2 m), com a beira de cada
-        // um ondulada, duas rampas do baixo para o do meio e uma do meio para o alto; ruína no alto
-        static void ShapeSlope(Arena a)
-        {
-            foreach (Vector2Int cell in Cells(a))
-            {
-                float x = cell.x + 0.5f - a.Center.x - 1.5f * Mathf.Sin((cell.y + 0.5f - a.Shift.y) * 0.35f);
-                s_Height[cell.x, cell.y] = x > 8f ? k_Plateau : x > -2f ? 1.6f : 0f;
-            }
+        // 5 Pedreira de Cristal (refeita em 2026-11-21, no lugar da Encosta em Terraços): em BosqueQuarry
 
-            AddRamp(a, a.Center + new Vector2(3f, -7f), V(-1, 0), 4, 1, 0f, 1.6f, false);
-            AddRamp(a, a.Center + new Vector2(3f, 7f), V(-1, 0), 4, 1, 0f, 1.6f, false);
-            AddRamp(a, a.Center + new Vector2(13f, 1f), V(-1, 0), 4, 1, 1.6f, k_Plateau, false);
-        }
-
-        static void DressSlope(Arena a)
-        {
-            RockPile(Spot(a, -9f, 0f, 0f), R(2.4f, 3.2f), R(2.6f, 3.6f), V3(1, 0, 0));
-            RockPile(Spot(a, 3f, -6f, 1.6f), R(2.2f, 3f), R(2.4f, 3.2f), V3(-1, 0, 0));
-            RockPile(Spot(a, 4f, 8f, 1.6f), R(2.2f, 3f), R(2.4f, 3.2f), V3(-1, 0, 0));
-            RockCluster(Spot(a, -2f, 2f, 1.6f), 2.5f, 3);
-            RuinWall(Spot(a, 13f, -3f, k_Plateau), 90f, 6f, 2.8f);
-            BrokenColumn(Spot(a, 11f, 5f, k_Plateau), 4.5f);
-            BrokenColumn(Spot(a, 14f, 8f, k_Plateau), 2.5f);
-            Perch(a, Spot(a, -13f, 2f, 0f), 0f);
-            Perch(a, Spot(a, 5f, -10f, 1.6f), 0f);
-            Perch(a, Spot(a, 15f, 3f, k_Plateau), 0f);
-            Perch(a, Spot(a, 9f, 10f, k_Plateau), 0f);
-            ArenaTrees(a, 8);
-        }
-
-        // 6 Templo Engolido: pátio de lajes quebradas (a mata tomou partes dele) em volta de um pódio de pedra de
-        // 2,4 m no meio da arena, com escadarias ao sul e ao norte, colunatas dos dois lados, um altar e muros partidos
+        // 6 Templo dos Mineiros (refeito em 2026-11-21): igreja em cruz num pódio de 2,4 m, em BosqueMinersTemple
         const float k_Podium = 2.4f;
-
-        // Pódio (células): a partir do centro da sala, como no desenho original
-        static (int x0, int x1, int z0, int z1) TempleBox(Arena a)
-        {
-            int cx = Mathf.RoundToInt(a.Center.x), cz = Mathf.RoundToInt(a.Center.y);
-            return (cx - 7, cx + 7, cz - 6, cz + 8);
-        }
-
-        static void ShapeTemple(Arena a)
-        {
-            (int k_TempleX0, int k_TempleX1, int k_TempleZ0, int k_TempleZ1) = TempleBox(a);
-            foreach (Vector2Int cell in Cells(a))
-            {
-                int x = cell.x, z = cell.y;
-                bool podium = x >= k_TempleX0 && x <= k_TempleX1 && z >= k_TempleZ0 && z <= k_TempleZ1;
-                bool court = x >= k_TempleX0 - 7 && x <= k_TempleX1 + 7 && z >= k_TempleZ0 - 7 && z <= k_TempleZ1 + 7;
-                if (podium)
-                {
-                    s_Kind[x, z] = Kind.Stone;
-                    s_Height[x, z] = k_Podium;
-                }
-                // Lajes do pátio, com buracos de capim (mais perto da borda do pátio, mais buracos)
-                else if (court && Mathf.PerlinNoise(x * 0.31f + 3f, z * 0.31f + 7f) > 0.3f +
-                         0.25f * Mathf.InverseLerp(4f, 7f, Mathf.Max(Mathf.Max(k_TempleX0 - x, x - k_TempleX1),
-                             Mathf.Max(k_TempleZ0 - z, z - k_TempleZ1))))
-                    s_Kind[x, z] = Kind.Stone;
-            }
-            CoverTemple(a);
-        }
-
-        static void DressTemple(Arena a)
-        {
-            (int k_TempleX0, int k_TempleX1, int k_TempleZ0, int k_TempleZ1) = TempleBox(a);
-            float cx = (k_TempleX0 + k_TempleX1 + 1) * 0.5f * k_Cell;
-            float south = k_TempleZ0 * k_Cell, north = (k_TempleZ1 + 1) * k_Cell;
-            StoneStairs(new Vector3(cx, a.Base + k_Podium, south), Vector3.back, a.Base, a.Base + k_Podium, 8f);
-            StoneStairs(new Vector3(cx, a.Base + k_Podium, north), Vector3.forward, a.Base, a.Base + k_Podium, 8f);
-            a.Reserved.Add(new Vector3(cx, a.Base, south - 3f));
-            a.Reserved.Add(new Vector3(cx, a.Base, north + 3f));
-
-            // Colunatas nos dois lados do pódio (inteiras e partidas) e as duas colunas altas da entrada
-            var columns = new List<TempleColumn>();
-            for (int z = k_TempleZ0 + 2; z <= k_TempleZ1 - 1; z += 3)
-            foreach (int x in new[] { k_TempleX0 + 2, k_TempleX1 - 2 })
-            {
-                bool broken = s_Random.NextDouble() < 0.5;
-                Vector3 columnFoot = CellToWorld(new Vector2(x + 0.5f, z + 0.5f), a.Base + k_Podium);
-                ColumnPiece(columnFoot, broken ? R(2f, 4f) : 6.5f, 0.75f, broken);
-                columns.Add(new TempleColumn
-                {
-                    Foot = columnFoot, Broken = broken, Side = x == k_TempleX0 + 2 ? 0 : 1, Row = (z - k_TempleZ0 - 2) / 3,
-                });
-            }
-
-            foreach (float side in new[] { -1f, 1f })
-                ColumnPiece(new Vector3(cx + side * 6f, a.Base, south - 2.5f), 7f, 0.85f, false);
-
-            // Altar no meio, com a laje de cima partida
-            Vector3 altar = new Vector3(cx, a.Base + k_Podium, (south + north) * 0.5f);
-            Piece("Altar", altar, () =>
-            {
-                BlockMesh.ChamferBox(s_Ruins.Pick(), altar + Vector3.up * 0.6f, new Vector3(4f, 1.2f, 2.6f),
-                    Quaternion.identity, 0.12f);
-                BlockMesh.ChamferBox(s_Ruins.Pick(), altar + new Vector3(0.4f, 1.45f, 0.1f), new Vector3(3.2f, 0.5f, 2f),
-                    Quaternion.Euler(0f, 8f, 4f), 0.08f);
-                BlockMesh.ChamferBox(s_Ruins.Pick(), altar + new Vector3(2.8f, 0.3f, 1.2f), new Vector3(1.4f, 0.5f, 1.1f),
-                    Quaternion.Euler(14f, 30f, 6f), 0.08f);
-            });
-            a.Reserved.Add(altar);
-
-            // Muros partidos nos cantos do pódio e no pátio
-            RuinWall(CellToWorld(new Vector2(k_TempleX0 + 1.5f, k_TempleZ1 - 1f), a.Base + k_Podium), 0f, 6f, 3f);
-            RuinWall(CellToWorld(new Vector2(k_TempleX1 - 0.5f, k_TempleZ0 + 2f), a.Base + k_Podium), 90f, 5f, 2.6f);
-            RuinWall(Spot(a, -12f, 4f, 0f), 90f, 7f, 2.6f);
-            RuinWall(Spot(a, 12f, -4f, 0f), 90f, 6f, 2.2f);
-            BrokenColumn(Spot(a, -11f, -8f, 0f), 3.5f);
-            BrokenColumn(Spot(a, 11f, 10f, 0f), 4f);
-            RockPile(Spot(a, -14f, -2f, 0f), R(2.4f, 3f), R(2.6f, 3.4f), V3(1, 0, 0));
-            RockCluster(Spot(a, 14f, 6f, 0f), 2.5f, 3);
-            Perch(a, Spot(a, -15f, -4f, 0f), 0f);
-            Perch(a, Spot(a, 15f, 4f, 0f), 0f);
-            Perch(a, Spot(a, -12f, 11f, 0f), 0f);
-            Perch(a, Spot(a, 12f, -11f, 0f), 0f);
-            ArenaTrees(a, 6);
-            DetailTemple(a, columns);
-        }
 
         // 7 Portal: uma muralha baixa de terra e pedra (1,6 m) atravessa a arena de leste a oeste, cortada no meio por
         // uma passagem de lajes sob um arco colossal inteiro; duas rampas sobem do sul para cima da muralha. Ao norte, a
@@ -828,9 +734,25 @@ namespace Icaro.EditorTools
                 BuildRamps();
                 AddWaterMap();
                 BankRocks();
+                // Da sala 5 em diante, cada sala com o próprio sorteio (2026-11-21): refazer uma sala não muda as outras
+                // nem o que vem depois delas. As salas 1 a 4 continuam no sorteio de antes.
+                System.Random shared = null;
                 foreach (Arena arena in s_Arenas)
+                {
+                    if (arena.Number >= 5)
+                    {
+                        shared ??= s_Random;
+                        s_Random = new System.Random(5000 + arena.Number * 101);
+                    }
+
                     arena.Dress(arena);
+                }
+
+                if (shared != null)
+                    s_Random = shared;
                 BuildStart();
+                BuildLift();   // planta v3: torre, ponte, plataforma e casa do guincho da sala 7
+                BuildChasmMist();   // névoa dentro da fenda funda (BosqueChasm)
 
                 EditorUtility.DisplayProgressBar("Bosque", "Floresta", 0.45f);
                 int forest = PlaceForest();
@@ -846,7 +768,13 @@ namespace Icaro.EditorTools
                 arenasRoot.SetParent(s_World, false);
                 var rooms = new List<(Arena arena, RoomManager room, NavMeshSurface surface)>();
                 foreach (Arena arena in s_Arenas)
-                    rooms.Add((arena, BuildRoom(arena, arenasRoot, out NavMeshSurface surface), surface));
+                {
+                    RoomManager room = BuildRoom(arena, arenasRoot, out NavMeshSurface surface);
+                    AttachLiftObjective(arena, room);
+                    AttachQuarryObjective(arena, room);
+                    AttachTempleObjective(arena, room);
+                    rooms.Add((arena, room, surface));
+                }
 
                 PlacePlayer(scene);
                 BiomeZone zone = GridSceneKit.AddBiomeZone(s_Theme,
@@ -860,9 +788,15 @@ namespace Icaro.EditorTools
 
                 GridSceneKit.ActiveBatch.Build(s_Prefix + "_Sprite");
                 GridSceneKit.ActiveBatch = null;
+                // Do chão de baixo (100 m abaixo, planta v3) até o alto do platô
                 GridSceneKit.AddOcclusionArea("Oclusao_Bosque", s_World,
-                    new Vector3(k_Width * k_Cell * 0.5f, 25f, s_Depth * k_Cell * 0.5f),
-                    new Vector3(k_Width * k_Cell, 110f, s_Depth * k_Cell));
+                    new Vector3(k_Width * k_Cell * 0.5f, 25f - k_Drop * 0.5f, s_Depth * k_Cell * 0.5f),
+                    new Vector3(k_Width * k_Cell, 110f + k_Drop, s_Depth * k_Cell));
+                // O jogador do Microgame morre abaixo de -50 m; o chão de baixo fica a -100 m (e, na Via, o mar do
+                // Arquipélago mais abaixo)
+                var kill = new GameObject("Altura_Queda").AddComponent<WorldKillHeight>();
+                kill.transform.SetParent(s_World, false);
+                kill.Height = -k_Drop - 160f;
                 GridSceneKit.AddDistanceCulling(s_World, 300f, "Mar", "Gigantes_Fundo", "Feixe_Farol", "Destroco_",
                     "AnelGirando");
 
@@ -965,6 +899,7 @@ namespace Icaro.EditorTools
             s_Rivers.Clear();
             s_Paths.Clear();
             s_TreeBlocks.Clear();
+            MarkLiftBridge();   // planta v3: a ponte do elevador sai do fim do caminho sem parede invisível
 
             // Salas: elipses com o contorno ondulado, na altura do relevo em volta; entrada e saída nas colunas das
             // portas; o relevo de dentro de cada uma (terraços, água, rampas) sobe junto com a altura dela
@@ -1029,7 +964,11 @@ namespace Icaro.EditorTools
             PathSpec exit = s_Paths[s_Paths.Count - 1];
             int endX = Mathf.FloorToInt(exit.Samples[exit.Samples.Count - 1].x);
             OpenEndStart = CellCenter(boss.Exit);
-            OpenEndPoint = GridSceneKit.CellCenter(endX, s_Depth - 1) + Vector3.forward * (k_Cell * 0.5f);
+            // Na altura do fim da trilha (planta v3: -100 m; antes ficava em 0 e a Via e o Arquipélago não desciam)
+            OpenEndPoint = GridSceneKit.CellCenter(endX, s_Depth - 1) + Vector3.forward * (k_Cell * 0.5f) +
+                           Vector3.up * (exit.Heights != null && exit.Heights.Length > 0
+                               ? exit.Heights[exit.Heights.Length - 1]
+                               : GroundAt(endX, s_Depth - 1));
 
             ComputeDistances();
             ComputeCorners();
@@ -1047,6 +986,74 @@ namespace Icaro.EditorTools
             new Vector2(300, 202), new Vector2(340, 198), new Vector2(380, 205), new Vector2(430, 196),
             new Vector2(480, 185), new Vector2(1100, 165),
         };
+
+        // Paredão da planta v3 (pedido do usuário em 2026-11-21): tudo até a sala 7 fica no alto e, ao norte dela, o
+        // chão cai uns 100 m até o chão de baixo, onde ficam a trilha até a Clareira de Anéis e a saída para a Via. O
+        // alto mantém as alturas de antes (as peças e os ajustes manuais do sul continuam no lugar); quem desce é o
+        // chão do norte. A linha passa logo ao norte da sala 7 (o elevador de carga fica na beira) e, a oeste, depois
+        // do encontro dos rios (o rio junto despenca do paredão)
+        const float k_Drop = 100f;
+
+        static readonly Vector2[] k_HighCliffLine =
+        {
+            new Vector2(-300, 1520), new Vector2(120, 1545), new Vector2(230, 1556), new Vector2(300, 1560),
+            new Vector2(355, 1543), new Vector2(400, 1520), new Vector2(430, 1513), new Vector2(465, 1516),
+            new Vector2(530, 1530), new Vector2(640, 1548), new Vector2(1100, 1560),
+        };
+
+        // Pé do elevador de carga (planta), no chão de baixo, de frente para a saída da sala 7
+        static readonly Vector2 k_LiftFoot = P(430, 1540);
+
+        // Distância (m) até a linha do paredão, torta por ruído: positiva no alto, negativa no chão de baixo
+        static float HighSigned(float wx, float wz)
+        {
+            float py = wz - k_PlanSouth;
+            if (py < 1440f)
+                return 99f;
+            if (py > 1640f)
+                return -99f;
+            var point = new Vector2(wx, py);
+            float best = float.MaxValue, sign = 1f;
+            for (int i = 0; i + 1 < k_HighCliffLine.Length; i++)
+            {
+                Vector2 a = k_HighCliffLine[i], b = k_HighCliffLine[i + 1];
+                float t = Mathf.Clamp01(Vector2.Dot(point - a, b - a) / (b - a).sqrMagnitude);
+                float d = (point - Vector2.Lerp(a, b, t)).sqrMagnitude;
+                if (d >= best)
+                    continue;
+                best = d;
+                sign = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x) < 0f ? 1f : -1f;
+            }
+
+            return Mathf.Sqrt(best) * sign + (Mathf.PerlinNoise(wx * 0.04f + 71.3f, wz * 0.04f + 19.6f) - 0.5f) * 6f +
+                   (Mathf.PerlinNoise(wx * 0.15f + 13.1f, wz * 0.15f + 44.7f) - 0.5f) * 2f;
+        }
+
+        // Quanto do desnível do paredão (0 no alto, 1 no chão de baixo): três lances quase verticais com dois
+        // ressaltos em alturas variadas e um talude de pedra e terra ao pé
+        static float LowMask(float wx, float wz)
+        {
+            float d = HighSigned(wx, wz);
+            if (d >= 0f)
+                return 0f;
+            float t = -d;
+            if (t >= 26f)
+                return 1f;
+            float ledge1 = 0.3f + (Mathf.PerlinNoise(wx * 0.025f + 9.5f, wz * 0.025f + 3.2f) - 0.5f) * 0.16f;
+            float ledge2 = 0.66f + (Mathf.PerlinNoise(wx * 0.025f + 2.5f, wz * 0.025f + 7.7f) - 0.5f) * 0.14f;
+            if (t < 2.5f)
+                return Mathf.Lerp(0f, ledge1 - 0.02f, Mathf.SmoothStep(0f, 1f, t / 2.5f));
+            if (t < 4f)
+                return Mathf.Lerp(ledge1 - 0.02f, ledge1 + 0.02f, (t - 2.5f) / 1.5f);
+            if (t < 7f)
+                return Mathf.Lerp(ledge1 + 0.02f, ledge2 - 0.02f, Mathf.SmoothStep(0f, 1f, (t - 4f) / 3f));
+            if (t < 8.5f)
+                return Mathf.Lerp(ledge2 - 0.02f, ledge2 + 0.02f, (t - 7f) / 1.5f);
+            if (t < 12f)
+                return Mathf.Lerp(ledge2 + 0.02f, 0.94f, Mathf.SmoothStep(0f, 1f, (t - 8.5f) / 3.5f));
+            float k = (t - 12f) / 14f;
+            return Mathf.Lerp(0.94f, 1f, 1f - (1f - k) * (1f - k));
+        }
 
         // Distância (m) até a linha do penhasco, com a linha torta por ruído: positiva no platô, negativa no vale
         static float CliffSigned(float wx, float wz)
@@ -1097,6 +1104,9 @@ namespace Icaro.EditorTools
         // Na face de rocha do penhasco (o chão orgânico pinta rocha nas faces íngremes dali)
         static bool OnCliff(float wx, float wz)
         {
+            float high = HighSigned(wx, wz);
+            if (high > -13f && high < 1.5f)
+                return true;
             float d = CliffSigned(wx, wz);
             if (d > -10.5f && d < 2.5f || wx > 309f && wx < 353f && wz > 228f && wz < 256f)
                 return true;
@@ -1124,7 +1134,7 @@ namespace Icaro.EditorTools
             h += (Mathf.PerlinNoise(wx * 0.045f + 2.1f, wz * 0.045f + 9.4f) - 0.5f) * 0.9f;
             float north = k_MapDepth * k_Cell;
             h *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(north - 120f, north - 16f, wz));
-            return h + k_PlateauHeight * PlateauMask(wx, wz);
+            return h + k_PlateauHeight * PlateauMask(wx, wz) - k_Drop * LowMask(wx, wz);
         }
 
         static bool InExt(int x, int z) =>
@@ -1174,6 +1184,8 @@ namespace Icaro.EditorTools
                         float cliff = CliffSigned((x + 0.5f) * k_Cell, (z + 0.5f) * k_Cell);
                         if (river.Plateau ? cliff < -1f : cliff > -9f)
                             continue;
+                        if (HighSide(river, x, z, -1f, -14f))
+                            continue;
                         float meters = Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), p) * k_Cell;
                         float floor = river.HalfWidth + 2f * canyon;
                         float limit = surface + 0.6f + Mathf.Lerp(0.45f, 4f, canyon) * Mathf.Max(0f, meters - floor);
@@ -1204,6 +1216,18 @@ namespace Icaro.EditorTools
                     }
                 }
             }
+
+            CarveChasm(before);   // a fenda funda da passagem 2→3 (BosqueChasm)
+        }
+
+        // Célula fora do lado do paredão de um rio: o do alto não passa da beira (menos de 'top' m dela) e o de baixo
+        // não sobe na face (mais de 'below' m da beira, para o lado do alto)
+        static bool HighSide(River river, int x, int z, float top, float below)
+        {
+            if (!river.HighEnd && !river.Below)
+                return false;
+            float high = HighSigned((x + 0.5f) * k_Cell, (z + 0.5f) * k_Cell);
+            return river.HighEnd ? high < top : high > below;
         }
 
         // Quanto do precipício num ponto do rio (1 nele, 0 no vale comum)
@@ -1213,6 +1237,19 @@ namespace Icaro.EditorTools
                 return 0f;
             float planY = cell.y * k_Cell - k_PlanSouth;
             return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(river.CanyonEndY, river.CanyonEndY + 120f, planY));
+        }
+
+        // Duas células em volta da beira da fenda ou do precipício: a árvore sorteada mais para o lado da célula e a
+        // copa larga ficavam flutuando por cima do corte (pedido do usuário em 2026-11-26)
+        static bool NearChasmRim(int x, int z)
+        {
+            if (ChasmDistance((x + 0.5f) * k_Cell, (z + 0.5f) * k_Cell) > 70f)
+                return false;
+            for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                if (CanyonAt(x + dx, z + dz))
+                    return true;
+            return false;
         }
 
         static bool CanyonAt(int x, int z) =>
@@ -1301,20 +1338,22 @@ namespace Icaro.EditorTools
                 {
                     P(262, 218), P(258, 250), P(250, 300), P(238, 360), P(222, 420), P(192, 480), P(170, 530),
                     P(155, 620), P(142, 780), P(150, 960), P(170, 1150), P(210, 1330), P(270, 1460), P(300, 1520),
-                    P(285, 1620), P(265, 1720), P(255, 1870),
+                    P(298, 1556),
+                }, 0.5f),
+                HighEnd = true,
+            });
+
+            // Planta v3: o rio junto despenca do paredão num poço e segue pelo chão de baixo até sair pela borda norte
+            s_Rivers.Add(new River
+            {
+                Name = "Rio_Baixo", HalfWidth = 5f, Pool = 9f, Below = true, Levels = new Vector2(float.NaN, float.NaN),
+                Points = Spline(new[]
+                {
+                    P(296, 1592), P(290, 1640), P(276, 1720), P(262, 1820), P(256, 1920), P(252, 2020),
                 }, 0.5f),
             });
 
-            s_Rivers.Add(new River
-            {
-                Name = "Rio_Leste", HalfWidth = 4f, Pool = 6f, Canyon = true, CanyonEndY = 900f, OpenEnd = true,
-                Levels = new Vector2(1.5f, -4.5f),
-                Points = Spline(new[]
-                {
-                    P(660, 555), P(560, 590), P(450, 620), P(370, 660), P(332, 740), P(320, 830), P(320, 900),
-                    P(322, 1050), P(318, 1200), P(312, 1350), P(301, 1512),
-                }, 0.5f),
-            });
+            // O Rio Leste saiu em 2026-11-21 (pedido do usuário): o precipício dele virou a fenda funda (BosqueChasm)
 
             // Riacho do platô: vem do sul e despenca do penhasco no poço onde o Rio Oeste nasce
             s_Rivers.Add(new River
@@ -1330,7 +1369,11 @@ namespace Icaro.EditorTools
                 int n = river.Points.Count;
                 var raw = new float[n];
                 for (int i = 0; i < n; i++)
-                    raw[i] = BaseTerrain(river.Points[i].x * k_Cell, river.Points[i].y * k_Cell);
+                {
+                    float wx = river.Points[i].x * k_Cell, wz = river.Points[i].y * k_Cell;
+                    // O rio do alto corre até a beira na altura do alto (o desnível do paredão não entra na média)
+                    raw[i] = BaseTerrain(wx, wz) + (river.HighEnd ? k_Drop * LowMask(wx, wz) : 0f);
+                }
                 float[] smooth = SmoothValues(raw, 20);
                 // A água só desce: o rio cava um vale onde o relevo sobe; com alturas dadas (o precipício), nunca acima
                 // da reta entre elas
@@ -1408,7 +1451,7 @@ namespace Icaro.EditorTools
                     float along = i * 0.5f * k_Cell;
                     float width = river.HalfWidth * Mathf.Lerp(0.35f, 1f,
                         Mathf.SmoothStep(0f, 1f, Mathf.Min(river.OpenStart ? 1f : along / 60f,
-                            river.Plateau || river.OpenEnd || river.WideEnd ? 1f : (length - along) / 40f)));
+                            river.Plateau || river.HighEnd || river.OpenEnd || river.WideEnd ? 1f : (length - along) / 40f)));
                     if (river.Pool > 0f)
                         width = Mathf.Max(width, river.Pool * Mathf.Clamp01(1.15f - along / (river.Pool * 2f)));
                     float radius = width / k_Cell;
@@ -1421,6 +1464,8 @@ namespace Icaro.EditorTools
                         float distance = Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), p);
                         float cliff = CliffSigned((x + 0.5f) * k_Cell, (z + 0.5f) * k_Cell);
                         if (river.Plateau ? cliff < 0.5f : cliff > -9f)
+                            continue;
+                        if (HighSide(river, x, z, 0.5f, -14f))
                             continue;
                         if (distance > radius || best.TryGetValue(V(x, z), out var old) && old.distance <= distance)
                             continue;
@@ -2090,7 +2135,7 @@ namespace Icaro.EditorTools
             for (int z = -k_Margin; z < s_Depth + k_Margin; z++)
             {
                 Kind kind = KindAt(x, z);
-                if (kind == Kind.Void && Dist(x, z) > k_FloorDepth || Beyond(z))
+                if (kind == Kind.Void && Floorless(x, z) || Beyond(z))
                     continue;
                 if (RampAt(x, z))
                     continue;
@@ -2118,7 +2163,7 @@ namespace Icaro.EditorTools
                 {
                     int nx = x + d.x, nz = z + d.y;
                     Kind neighborKind = KindAt(nx, nz);
-                    if (neighborKind == Kind.Void && Dist(nx, nz) > k_FloorDepth || Beyond(nz))
+                    if (neighborKind == Kind.Void && Floorless(nx, nz) || Beyond(nz))
                         continue;
                     // As rampas fazem os próprios lados
                     if (RampAt(nx, nz))
@@ -2654,7 +2699,7 @@ namespace Icaro.EditorTools
         static void ArenaTrees(Arena a, int count)
         {
             Mesh quad = GridSceneKit.SpriteQuad();
-            var groves = new GridBiomeBuilder.Groves(s_Forest.Trees, s_Random, k_Width * k_Cell, s_Depth * k_Cell);
+            var groves = new GridBiomeBuilder.Groves(s_Forest.Trees, s_Random, k_Width * k_Cell, k_GroveDepth * k_Cell);
             var root = new GameObject($"Arvores_{a.Number}").transform;
             root.SetParent(s_World, false);
             Vector3 entrance = CellCenter(a.Entrance), exit = CellCenter(a.Exit);
@@ -2709,9 +2754,10 @@ namespace Icaro.EditorTools
         static int PlaceForest()
         {
             Mesh quad = GridSceneKit.SpriteQuad();
+            PrepareCanopy();   // planta v3: copas vistas de cima no chão de baixo (BosqueCanopy)
             var groveRandom = new System.Random(1301);
             var groves = new GridBiomeBuilder.Groves(s_Forest.Trees, groveRandom, (k_Width + 2 * k_Margin) * k_Cell,
-                (s_Depth + 2 * k_Margin) * k_Cell);
+                (k_GroveDepth + 2 * k_Margin) * k_Cell);
             var cards = new GridSceneKit.Cards();
             var spacing = new GridBiomeBuilder.TreeSpacing();
             foreach ((Vector2 position, float radius) in s_TreeBlocks)
@@ -2722,8 +2768,10 @@ namespace Icaro.EditorTools
             for (int z = -k_Margin; z < s_Depth + k_Margin; z++)
             {
                 int distance = Dist(x, z);
-                if (distance >= 1 && distance <= k_DarkDepth && KindAt(x, z) == Kind.Void && !Beyond(z) &&
-                    !(InMap(x, z) && s_Clear[x, z]) && !Steep(x, z))
+                // Perto da fenda e da beira do paredão a mata não acaba: segue até a margem do mapa (sem parede preta)
+                bool open = distance > k_DarkDepth && ZoneWeight((x + 0.5f) * k_Cell, (z + 0.5f) * k_Cell) > 0.5f;
+                if (distance >= 1 && (distance <= k_DarkDepth || open) && KindAt(x, z) == Kind.Void && !Beyond(z) &&
+                    !(InMap(x, z) && s_Clear[x, z]) && !Steep(x, z) && !CanyonAt(x, z) && !NearChasmRim(x, z))
                     candidates.Add((distance, Hash01(x, z, 1300), V(x, z)));
             }
 
@@ -2757,15 +2805,22 @@ namespace Icaro.EditorTools
                 {
                     int step = Mathf.Clamp((d - k_ForestDepth - 1) * k_DarkSteps / (k_DarkDepth - k_ForestDepth), 0,
                         k_DarkSteps - 1);
+                    // Nas zonas abertas o fundo não escurece até o preto (a névoa apaga)
+                    step = Mathf.RoundToInt(step * (1f - 0.75f * ZoneWeight(position.x, position.z)));
                     // Um tom por espécie no fundo (poucos materiais)
                     cards.Add(Darkened(size.NearTints[0], step, dark), position, Facing(cell, position),
                         size.Size * jitter, flip);
                 }
 
+                AddCrown(species, size, d <= k_ForestDepth ? material : size.NearTints[0], position, size.Size * jitter, flip,
+                    cell.x, cell.y);
+
                 count++;
             }
 
+            FarCanopy(groves);
             BuildBlackWall(forest);
+            BuildCanopy(forest);
             PlaceDecor(quad, cards);
             int bushes = PlaceBushes(quad);
             Debug.Log($"[Ícaro] Bosque: {bushes} moitas.");
@@ -2780,10 +2835,18 @@ namespace Icaro.EditorTools
                     new Vector2(0.08f, 0.2f), s_Theme.SporeColors, s_World);
             }
 
-            var all = new Vector3(k_Width * k_Cell - 40f, 56f, s_Depth * k_Cell - 40f);
+            // A floresta do alto vai até o paredão da planta v3; o chão de baixo tem os esporos dele, 100 m abaixo
+            float cliffZ = 1500f + k_PlanSouth;
+            var all = new Vector3(k_Width * k_Cell - 40f, 56f, cliffZ - 20f);
             int forestMax = Mathf.Min(2500, Mathf.RoundToInt(all.x * all.z * 0.0019f));
             GridSceneKit.AddSpores("Esporos_Neon_Floresta", s_Forest.Spores,
-                new Vector3(k_Width * k_Cell * 0.5f, 8f, s_Depth * k_Cell * 0.5f), all, forestMax, forestMax / 12f,
+                new Vector3(k_Width * k_Cell * 0.5f, 8f, 20f + all.z * 0.5f), all, forestMax, forestMax / 12f,
+                new Vector2(0.15f, 0.35f), s_Theme.SporeColors, s_World);
+            float lowZ = 1570f + k_PlanSouth;
+            var low = new Vector3(k_Width * k_Cell - 40f, 56f, s_Depth * k_Cell - 20f - lowZ);
+            int lowMax = Mathf.Min(1200, Mathf.RoundToInt(low.x * low.z * 0.0019f));
+            GridSceneKit.AddSpores("Esporos_Neon_Baixo", s_Forest.Spores,
+                new Vector3(k_Width * k_Cell * 0.5f, 8f - k_Drop, lowZ + low.z * 0.5f), low, lowMax, lowMax / 12f,
                 new Vector2(0.15f, 0.35f), s_Theme.SporeColors, s_World);
             // O platô fica acima dessa caixa: esporos próprios
             var plateau = new Vector3(k_Width * k_Cell - 40f, 30f, 250f);
@@ -2886,13 +2949,16 @@ namespace Icaro.EditorTools
             for (int x = -k_Margin; x < k_Width + k_Margin; x++)
             for (int z = -k_Margin; z < s_Depth + k_Margin; z++)
             {
-                if (Dist(x, z) != k_DarkDepth + 1 || Beyond(z))
+                if (Dist(x, z) != k_DarkDepth + 1 || Beyond(z) ||
+                    ZoneWeight((x + 0.5f) * k_Cell, (z + 0.5f) * k_Cell) > 0.5f)
                     continue;
                 float h = GroundAt(x, z);
+                // No chão de baixo a parede fica abaixo das copas vistas de cima (BosqueCanopy)
+                float top = IsLow(new Vector3((x + 0.5f) * k_Cell, 0f, (z + 0.5f) * k_Cell)) ? s_LowWallTop : k_WallHeight;
                 foreach (Vector2Int d in dirs)
                 {
                     if (Dist(x + d.x, z + d.y) <= k_DarkDepth)
-                        wall.AddSideRange(x, z, d, h - 2f, h + k_WallHeight);
+                        wall.AddSideRange(x, z, d, h - 2f, h + top);
                 }
             }
 
@@ -2906,7 +2972,8 @@ namespace Icaro.EditorTools
                     if (Mathf.Abs(x - exitX) <= 30 || Dist(x, s_Depth - 1) > k_DarkDepth)
                         continue;
                     float h = GroundAt(x, s_Depth - 1);
-                    wall.AddSideRange(x, s_Depth, V(0, -1), h - 2f, h + k_WallHeight);
+                    float top = IsLow(new Vector3((x + 0.5f) * k_Cell, 0f, (s_Depth - 0.5f) * k_Cell)) ? s_LowWallTop : k_WallHeight;
+                    wall.AddSideRange(x, s_Depth, V(0, -1), h - 2f, h + top);
                 }
             }
 

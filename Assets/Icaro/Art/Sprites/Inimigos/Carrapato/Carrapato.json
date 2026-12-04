@@ -1,0 +1,22 @@
+{
+  "name": "Carrapato",
+  "cellWidth": 34,
+  "cellHeight": 26,
+  "columns": 6,
+  "rows": 28,
+  "pixelsPerMeter": 24,
+  "directions": 4,
+  "pivotX": 17,
+  "pivotY": 1,
+  "emission": "Carrapato_Brilho.png",
+  "bodyGlow": 0.25,
+  "clips": [
+    {"name": "Idle", "row": 0, "frames": 4, "fps": 7, "loop": true},
+    {"name": "Move", "row": 4, "frames": 6, "fps": 18, "loop": true},
+    {"name": "Windup", "row": 8, "frames": 3, "fps": 8, "loop": false},
+    {"name": "Attack", "row": 12, "frames": 3, "fps": 12, "loop": false},
+    {"name": "Windup2", "row": 16, "frames": 4, "fps": 10, "loop": true},
+    {"name": "Hit", "row": 20, "frames": 2, "fps": 12, "loop": false},
+    {"name": "Death", "row": 24, "frames": 5, "fps": 10, "loop": false}
+  ]
+}

@@ -72,14 +72,14 @@ namespace Icaro
             if (SpikeRing)
                 SpikeRing.Rotate(Vector3.up, IdleSpinSpeed * multiplier * CombatTiming.DeltaTime, Space.Self);
 
-            GameObject target = m_Controller.KnownDetectedTarget;
+            GameObject target = HoloDecoy.Redirect(gameObject, m_Controller.KnownDetectedTarget);
             if (!target)
                 return;
 
             Vector3 aimPosition = target.transform.position + Vector3.up * k_ChestHeight;
             TurnHead(aimPosition, multiplier);
 
-            if (m_Controller.IsSeeingTarget && CombatTiming.Now >= m_NextShotTime)
+            if ((m_Controller.IsSeeingTarget || HoloDecoy.Targets(gameObject)) && CombatTiming.Now >= m_NextShotTime)
             {
                 m_Controller.TryAtack(aimPosition);
                 m_LastShotTime = CombatTiming.Now;

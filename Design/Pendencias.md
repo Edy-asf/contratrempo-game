@@ -63,6 +63,30 @@ HUD do menu (com a tela da retícula), depois NPCs, inimigos e música.
 - Oren, o boss opcional do Bairro Voador.
 - Dragão de Magma ainda em 3D (a Cratera deve sair).
 
+- [x] Roedor de Cristal e a ampulheta da sala 6 do Bosque (2026-11-23, em código; falta gerar e conferir em jogo).
+- [x] Salas 5 (veios explosivos, Roedor e Carrapato caçando), 6 (esperar a música, com o Golem) e 7 (Golem Ancião) revistas em 2026-11-25; falta gerar e conferir.
+- [x] Golem Ancião com visual próprio (pedra escura rachada, cristal lilás) e chuva de cristais (2026-11-25); falta desenhar os sprites, gerar o prefab e conferir em jogo.
+- [x] Sem limite de dano por golpe para todos os inimigos (2026-11-25); conferir se o jogo ficou justo.
+
+## 6b. Habilidades
+
+- [x] 2026-11-26: sete habilidades de combate novas (Singularidade, Disco de Caça, Sobrecarga, Canhão de Plasma, Pisão
+  Sísmico, Égide, Eco Holográfico), à venda na loja e no menu de teste. Falta conferir em jogo cada uma, os números,
+  a arte em pixel (esfera, disco, plasma, explosões, anel, holograma e ícones) e os sons (por enquanto reaproveitados
+  dos inimigos e do elevador; sons próprios a fazer).
+- [x] 2026-11-27: efeitos e sons das habilidades refeitos em 3D com textura em pixel (`Scripts/Fx`): disco de metal
+  de verdade com lâminas e anel aceso, Singularidade (núcleo escuro, anéis de acreção, redemoinho, colapso), Canhão de
+  Plasma (carga na mão, esfera com rastro, explosão grande com onda), Pisão (rastro do mergulho, onda no chão),
+  Égide (escudo de hexágonos na borda da tela, onda em cada golpe barrado), Sobrecarga (arcos na arma, estalo nos
+  acertos), Eco (emissor, varredura, dissolução em pixels); sons próprios (bases Kenney CC0 processadas em
+  `ArteFonte/Sons/gerar_sons.py`), sem os "plins" agudos. Também trocados: impacto dos tiros do jogador por
+  superfície, morte dos inimigos, tiros, morteiros e pisões dos inimigos e do Pé-de-Musgo. Falta conferir tudo em
+  jogo e ajustar cores, tamanhos e volumes.
+- [x] 2026-11-28: aviso de dano rápido (`RewindHint`) refeito só como visual forte (borda vermelha pulsando, sem dica escrita nem som); falta conferir em jogo o limiar (30% da vida em 4 s) e a força da borda.
+- [x] 2026-12-03: sala de testes (`Sala_Testes`, menu "Ícaro > Sala de testes", painel F12 com habilidades, jogador, inimigos, chefes, tempo e efeitos); falta gerar a cena e conferir em jogo, principalmente os chefes fora de uma sala de verdade.
+- [x] 2026-11-27: loja do Méton com 3 habilidades à venda (escolha da tecla quando as duas estão ocupadas), Matriz tradutora a 80, cartas e armas mais caras e a tela em grupos (cartas; armas, habilidades e serviços); falta conferir em jogo a disposição e se as Cronitas da sala 3 pagam a Matriz.
+- Falta a tela de troca entre os espaços e o inventário de habilidades (`PlayerAbilities.Swap`, na transição de biomas).
+
 ## 7. Música
 
 - [x] Título e menu: "Endpoint" (2026-11-20, no lugar da "The End of Time and Space"; dois pianos, cordas e harpa,
@@ -73,3 +97,4 @@ HUD do menu (com a tela da retícula), depois NPCs, inimigos e música.
   uma faixa baixa para o mundo congelado. A Faixa 2 (92 BPM, Fá# menor) espera a opinião do usuário; as músicas do
   grupo em `ArteFonte/Musica` podem ser remixadas (ferramentas em `D:\MusicaTools`).
 - Em aberto: compostas pelo grupo ou faixas CC0/CC-BY (registrar no `CREDITOS.md`).
+- [x] Fenda do Bosque prolongada até o paredão da sala 7 e com curva a leste; árvores fora da beira (2026-11-26); falta gerar e conferir.

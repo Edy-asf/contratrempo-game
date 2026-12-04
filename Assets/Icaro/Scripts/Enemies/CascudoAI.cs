@@ -146,7 +146,7 @@ namespace Icaro
 
         void Update()
         {
-            GameObject player = m_ActorsManager ? m_ActorsManager.Player : null;
+            GameObject player = HoloDecoy.Redirect(gameObject, m_ActorsManager ? m_ActorsManager.Player : null);
             if (!player)
                 return;
 
@@ -273,11 +273,15 @@ namespace Icaro
 
             EnemyFxBurst.PlayFlat(EnemyFxSprites.Scorch(EnemyFxStyle.Plasma), m_LeapTarget, m_LeapNormal, 1f, 3f,
                 SlamRadius, 3f);
+            // Onda 3D no chão (anel, poeira, pedras), no relógio do mundo
+            FxLibrary.GroundShock(m_LeapTarget, SlamRadius, FxPalette.Cyan, true);
             EnemySounds.Play(EnemySounds.OrbSlam, m_LeapTarget, 1f, 1f, 0.05f, 8f);
 
-            if (BossTarget.Exists && BossTarget.FlatDistance(m_LeapTarget) <= SlamRadius &&
-                BossTarget.Feet.y - m_LeapTarget.y <= SlamDodgeHeight)
-                BossTarget.Damage(Damage, gameObject, BossTarget.Chest);
+            Vector3 feet = HoloDecoy.FeetFor(gameObject, BossTarget.Feet);
+            Vector3 flat = feet - m_LeapTarget;
+            flat.y = 0f;
+            if (BossTarget.Exists && flat.magnitude <= SlamRadius && feet.y - m_LeapTarget.y <= SlamDodgeHeight)
+                HoloDecoy.DamageTarget(gameObject, Damage, BossTarget.Chest);
         }
 
         // Pulinhos ao andar: o visual sobe e desce pelo caminho andado

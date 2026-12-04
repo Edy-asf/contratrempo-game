@@ -7,7 +7,7 @@ namespace Icaro
     // Terminal de loja no mundo: pedestal com um holograma girando. Com o jogador perto (InteractRadius), o HUD mostra
     // "[G] Abrir loja" e a tecla abre a loja (ShopUI). As ofertas são sorteadas na primeira vez que a loja abre e
     // ficam até o fim: alguns itens (pela raridade, diferentes entre si), armas novas (que o jogador ainda não
-    // carrega), uma habilidade, o tradutor, cura e ficha de rerrolagem.
+    // carrega), habilidades que ele ainda não tem, o tradutor, cura e ficha de rerrolagem.
     public class ShopTerminal : MonoBehaviour
     {
         public string Title = "Loja";
@@ -91,17 +91,18 @@ namespace Icaro
                     Offers.Add(new ShopOffer { Kind = ShopOffer.OfferKind.Weapon, Weapon = weapon });
             }
 
-            // Uma habilidade ativa que o jogador ainda não tem (sorteada)
+            // Habilidades ativas que o jogador ainda não tem (sorteadas, diferentes entre si; ShopSettings.AbilityOffers)
             PlayerAbilities abilities = PlayerAbilities.Instance;
             var missing = new List<AbilityType>();
-            foreach (AbilityType type in new[] { AbilityType.TimeRewind, AbilityType.TimeSlow })
+            foreach (AbilityType type in AbilitySettings.All)
                 if (!abilities || !abilities.Owns(type))
                     missing.Add(type);
-            if (missing.Count > 0)
-                Offers.Add(new ShopOffer
-                {
-                    Kind = ShopOffer.OfferKind.Ability, Ability = missing[UnityEngine.Random.Range(0, missing.Count)],
-                });
+            for (int i = 0; i < ShopDirector.Settings.AbilityOffers && missing.Count > 0; i++)
+            {
+                int pick = UnityEngine.Random.Range(0, missing.Count);
+                Offers.Add(new ShopOffer { Kind = ShopOffer.OfferKind.Ability, Ability = missing[pick] });
+                missing.RemoveAt(pick);
+            }
 
             // O tradutor aeônida, enquanto o jogador não tem
             if (!PlayerTranslator.Owned)

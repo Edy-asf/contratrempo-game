@@ -406,3 +406,228 @@ Versão para piano, saxofone e trompete (2:40). Áudio baixado só para análise
   (5b) → o piano de feltro do fundo escolhido e mantido → cordas por baixo (5g) → fundo mais alto + harpa + piano grave
   (5l) → versão longa (5m) → melodia enfeitada (5n), em terças (5q, escolhida entre tercinas, arpejos e oitavas) →
   estendida para 3:10 (5s).
+
+## Terceira faixa do Bosque, rodada 1 (2026-11-20, `ror_terceira.py`)
+
+O usuário pediu a terceira e última música das fases do Bosque. Ela segue no estilo Risk of Rain 2 das outras duas:
+nasce ambiente, cresce até as guitarras e a bateria sem pratos, quebra no meio e volta maior.
+
+Já existem três faixas do Bosque:
+- **Verdant Dial** (a 4i): Lá menor a 150 BPM, com o pedal 3+3+2, o arpejo de serra alto, a guitarra solo, o coro e o
+  sino.
+- **Undergrowth Protocol** (a 6e): Sol# menor a 160 BPM, com o drum'n'bass, o tremolo, o solo de sintetizador e o piano
+  elétrico.
+- **The Crossroads**, a música do chefe: Dó menor a 170 BPM, com o reese, as trompas FM e os tambores tribais.
+
+Nenhum desses elementos entra nos esboços abaixo. São ~1 min cada, para escolher a direção.
+
+| Esboço | Compasso, tom e andamento | O que dá a identidade |
+|---|---|---|
+| 7 Raízes | 12/8 (balanço ternário), Mi dórico, 100 por tempo | marimba de madeira em hemiola (4 contra 3) na abertura e por baixo de tudo, guitarras em galope ternário, ocarina (o sopro antigo de Kairós) na melodia |
+| 8 Templo | 7/4 (4+3), Si menor, 132 | órgão de tubos das ruínas: coral sozinho na abertura, acordes por baixo do riff, melodia no registro de flauta (em oitava) na volta; riff em 4+3 |
+| 9 Vaga-lumes | 4/4 em meio tempo, Fá menor, 138 | arpejo de vidro em grupos de 5 semicolcheias que escorrega contra o compasso, golpes de guitarra sincopados com silêncio entre eles, lead de pulso com a largura mexendo devagar |
+
+### Rodada 2: o vidro da Vaga-lumes (2026-11-20, `ror_vidro.py`)
+
+O usuário gostou mais do arpejo de vidro da 9 (grupos de 5 semicolcheias contra o compasso, de fundo). Ele quer o
+drum'n'bass predominante, mas primeiro quer a melodia mais detalhada. Os esboços já estão a 172 BPM, sem bateria
+(vidro, colchão e sub).
+
+Este drum'n'bass vai precisar de um sabor próprio, para não repetir a Undergrowth Protocol nem o chefe.
+
+| Versão | Como o vidro fica mais detalhado |
+|---|---|
+| 9b Melodia no vidro | a primeira nota de cada grupo de 5 é uma melodia composta (mais longa e forte, com a oitava leve em cima); as outras 4 descem pelo acorde por baixo dela |
+| 9c Duas camadas | o vidro em 5 à esquerda e, do compasso 8 em diante, outro em grupos de 3 à direita, uma oitava acima; pergunta e resposta entre os dois; vidro grave nas fundamentais; trinados no fim |
+| 9d Harmonia viva | Fm9, Dbmaj7, Bbm9, C7(b9); a figura muda a cada 8 compassos (a original, subindo duas oitavas, 5+5+6 casando com o compasso, vizinhas cromáticas antes dos acentos) e corrida no fim |
+
+### Rodada 3: a melodia da segunda camada (2026-11-20, `py ror_vidro.py e f g`)
+
+A 9c (Duas camadas) foi a melhor. O que o usuário quer melhorar: a camada de cima tinha notas simples e espaçadas, e ele
+quer uma melodia mais interessante. Nas três versões, o vidro em 5, o vidro grave e a harmonia continuam iguais.
+
+A camada de cima agora é uma melodia escrita, em quatro frases de 8 compassos:
+- A;
+- A' enfeitada;
+- B sincopada, com notas repetidas e saltos;
+- A'' subindo até o Fá6.
+
+Ela vem na frente do arpejo e não descansa mais a cada 2 compassos.
+
+| Versão | Como a melodia é tocada |
+|---|---|
+| 9e Melodia composta | as notas escritas, cada uma soando pelo tamanho dela |
+| 9f Melodia em 3 | a mesma melodia pela figura em grupos de 3 da 9c: cada grupo começa na nota da melodia e enfeita em volta (vizinha de cima e nota do acorde embaixo) |
+| 9g Cânone | a 9e com um eco 3 semicolcheias atrás, uma oitava abaixo, do outro lado |
+
+### Rodada 4: o Cânone mais grave e frenético (2026-11-20, `py ror_vidro.py h i`)
+
+O usuário escolheu a 9g (Cânone) e pediu três coisas: descer uma oitava (estava agudo demais), deixar a melodia mais
+cheia e deixá-la mais frenética.
+
+- **Registro:** a melodia desceu uma oitava e agora fica entre Dó4 e Si bemol 5.
+- **Corridas:** as notas longas viram corridas de semicolcheias até a nota seguinte. Elas sobem ou descem pela escala,
+  fazem voltas em torno da nota ou arpejam o acorde quando o salto é grande. A quantidade cresce a cada frase:
+  - A: só as notas longas, cerca de 87 notas;
+  - A': quase todas, cerca de 119;
+  - B: as síncopes ficam e ganham subidas, cerca de 80;
+  - A'': quase tudo em semicolcheias, cerca de 113.
+- **Eco do cânone:** toca só as notas da melodia original, 3 semicolcheias atrás e do outro lado, para as corridas não
+  embolarem.
+
+| Versão | Diferença |
+|---|---|
+| 9h | só as corridas |
+| 9i | as corridas mais uma terça por baixo nas notas principais e em toda a última frase |
+
+Rodada 4b (`py ror_vidro.py j k`): o usuário quis ouvir a segunda camada mais aguda, como no Cânone. As mesmas corridas da 9h/9i voltaram para a oitava original (Dó5 a Si bemol 6): 9j sem terças, 9k com terças.
+
+### Rodada 5: drum'n'bass por baixo da 9k (2026-11-20, `ror_vidro_dnb.py`)
+
+O usuário escolheu a 9k (Cânone agudo, frenético e com terças) e pediu para somar a batida de drum'n'bass e outros
+elementos. A versão desta faixa é "líquida", para não repetir o 2-step reto com tremolo da Undergrowth Protocol nem o
+reese e os tambores tribais do chefe.
+
+O que ela tem:
+- **Batida quebrada:** bumbo deslocado, caixas fantasma rolando entre o 2 e o 4, chocalho em semicolcheias com acentos,
+  sem pratos.
+- **Sub-baixo:** seno com um pouco de harmônico, para aparecer no celular, deslizando entre as notas numa linha própria
+  por acorde, com pulos de oitava.
+- **Guitarras quentes** nos golpes sincopados da Vaga-lumes, baixas na mistura.
+- **Frase B em meio tempo pesado.**
+- Subidas, viradas com toms e boom nas entradas.
+
+Forma: só o vidro (0–3), subida (4–7), A com o drum'n'bass (8–15), A' (16–23), B em meio tempo (24–31) e A'' com tudo
+(32–39).
+
+| Versão | Diferença |
+|---|---|
+| 9l Líquido | batida mais leve; as guitarras só no B e no A'' |
+| 9m Jungle | batida mais picada (mais fantasmas, bumbo dobrado, rufos de caixa); guitarras desde o A'; parada de meio compasso antes do A'' |
+
+### Rodada 6: segunda camada inteira nova (2026-11-20, `ror_vidro_v2.py`)
+
+O usuário gostou das corridas e do jeito frenético, mas não da camada: pediu uma segunda camada inteira nova, mantendo
+a corrida. O resto continua como na 9m (vidro em 5, vidro grave, colchão e o drum'n'bass Jungle com sub e guitarras).
+
+Antes, as corridas eram enchimento entre as notas de uma melodia lenta. Agora a corrida é a própria melodia: motivos em
+semicolcheias que se repetem transpostos pela harmonia. As notas fortes têm terça por baixo e o eco do cânone. Nas três:
+- a frase B é sincopada;
+- a última frase sobe mais;
+- o fim é um Fá6 longo.
+
+| Versão | Ideia da melodia |
+|---|---|
+| 9n Gancho | motivo curto (nota longa e uma onda subindo) que volta em cada acorde, alternado com uma descida e com uma figura de nota repetida; cada frase acaba numa subida |
+| 9o Cascata | pergunta e resposta: nota longa que vira trinado e, no compasso seguinte, uma cascata de duas oitavas |
+| 9p Tocata | movimento perpétuo: semicolcheias o tempo todo, a nota de cima de cada tempo fazendo a melodia e a de baixo pedalando; varreduras de arpejo e voltas |
+
+### Versão estendida da Cascata (2026-11-20, `ror_vidro_longa.py`)
+
+O usuário escolheu a 9o Cascata com o drum'n'bass Jungle. Para a extensão, pediu duas partes:
+- uma de subidas e descidas seguidas;
+- outra de subidas em sequência com uma transição rápida, recomeçando numa nota diferente.
+
+Ele aprovou a proposta: a escada mudando de tom de verdade. A música ficou com 2:41 a 172 BPM, em 114 compassos de
+1,395 s.
+
+| Compassos | Tempo | Trecho |
+|---|---|---|
+| 0–7 | 0:00 | introdução e subida |
+| 8–39 | 0:11 | a 9o (A, A', B em meio tempo, A'') |
+| 40–55 | 0:56 | Ondas: nota longa e corrida de meio compasso, depois cascatas de um compasso, depois ondas contínuas de duas oitavas |
+| 56–63 | 1:18 | respiro: vidro, sub longo, chocalho, notas longas com eco; virada |
+| 64–87 | 1:29 | Escada: quatro degraus de 6 compassos (Fá, Sol, Lá e Si bemol menor; boom em cada um) |
+| 88–103 | 2:03 | clímax: A' e A'' com terças em tudo |
+| 104–105 | 2:25 | Fá longo e boom |
+| 106–113 | 2:28 | a introdução sumindo, para o laço |
+
+Cada degrau da escada tem:
+- cinco compassos de duas subidas por compasso, cada compasso começando uma nota acima;
+- um compasso de transição na dominante do tom seguinte: floreio descendo, golpe de guitarra e rufo com toms.
+
+O último degrau desce numa cascata grande de volta para Fá menor. A bateria aperta a cada degrau: mais chocalho e o
+bumbo dobrado.
+
+### Ondas e Escada refeitas (2026-11-20, `ror_vidro_longa2.py a b`)
+
+O usuário não gostou de como ficaram as partes que sugeriu. Na primeira tentativa, as corridas eram escalas retas e
+soavam como exercício, e a transição era só um floreio. Só essas duas partes mudaram.
+
+**Ondas (0:56):**
+- Duas vozes de vidro em movimento contrário que se cruzam no meio do compasso: uma sobe enquanto a outra desce.
+- Na primeira metade, a nota longa com trinado da Cascata volta a cada dois compassos.
+- No fim, as ondas são contínuas, de duas oitavas.
+
+**Escada (1:29):** seis blocos de 4 compassos. Cada bloco tem:
+- três compassos da mesma figura em sequência: corrida de 6 notas até uma nota segurada, duas vezes por compasso, com
+  golpe de guitarra e bumbo na nota segurada; cada compasso começa um grau acima;
+- a transição rápida: um glissando em sextinas, um corte seco (o sub, a guitarra e a bateria param, fica a subida) e um
+  rufo.
+
+Cada bloco recomeça noutra nota e noutro acorde. O último fica em Dó maior e entrega ao clímax.
+
+| Versão | Escada |
+|---|---|
+| 2a | tudo em Fá menor; os blocos em Fm, Ab, Db, Eb, Fm e C |
+| 2b | os mesmos blocos subindo de tom a cada dois (Fá, Fá, Sol, Sol, Lá, Lá) e o Dó maior no fim |
+
+### No lugar da Escada (2026-11-20, `ror_vidro_longa3.py c d e`)
+
+O usuário gostou muito das Ondas da 2b e não gostou da Escada em nenhuma das duas versões. A ideia de escada foi
+abandonada. Os compassos 64–87 (1:29 a 2:03) ganham três ideias novas, sobre a 2b. As três usam uma harmonia própria,
+para contrastar com o resto: Db Eb Fm Fm Db Eb C C, em três voltas.
+
+| Versão | Como é |
+|---|---|
+| 3c Meio tempo | O peso. Bateria em meio tempo com o chocalho correndo, as guitarras numa linha melódica grave e o vidro cantando o gancho da Cascata por cima. Nos últimos 8 compassos volta o drum'n'bass com as cascatas. |
+| 3d Tema novo | Uma melodia nova e cantada, em notas longas com saltos. Cada nota longa termina numa corridinha de 4 notas até a próxima. Drum'n'bass cheio por baixo, guitarras seguradas, e a melodia em oitavas na última volta. |
+| 3e Polirritmo | Células de 3 semicolcheias (3+3+3+3+4) cruzando o compasso, com bumbo e golpes de guitarra nos acentos. Ganha terças e depois a segunda voz das Ondas respondendo. |
+
+### Ápice com as ondas cruzadas (2026-11-20, `ror_vidro_longa4.py a b`)
+
+Da rodada 3, a 3e Polirritmo foi a melhor. O trecho de que o usuário mais gostou foi o da segunda camada de 1:06 a
+1:12 (compassos 47–51): duas vozes de vidro em movimento contrário que se cruzam, a de cima com terças. Ele quer mais
+disso, como o ápice da música.
+
+O clímax (88–103, 2:03 a 2:25) virou esse ápice: 16 compassos de ondas cruzadas, com variações da mesma ideia.
+- A onda de 1:06.
+- A mesma invertida: a de cima desce enquanto a de baixo sobe.
+- Ondas curtas de 4 notas.
+- Uma onda que sobe um degrau a mais no fim de cada frase.
+
+Na segunda metade, as duas vozes têm terças. As duas ficam sempre na mesma oitava, para se cruzarem de verdade. O resto
+da música é a 3e.
+
+| Versão | O que muda |
+|---|---|
+| 4a | só o ápice |
+| 4b | as ondas cruzadas já entram nos últimos 4 compassos do polirritmo (1:57), anunciando o ápice |
+
+### Versão definitiva e mistura (2026-11-20)
+
+A 4b Ápice é a definitiva. O usuário pediu para afinar a mistura: há coisas baixas demais sendo engolidas por outras.
+
+**Como a mistura funciona agora** (`ror_vidro_longa.py`, `mix_out`):
+- Sai em 15 faixas com nome: vidro_arpejo, vidro_grave, melodia, melodia_tercas, segunda_voz, eco, colchao, sub,
+  bumbo, caixa, chocalho, toms, guitarras, glitch e efeitos.
+- A bateria foi separada em bumbo, caixa, chocalho e toms (`split_drums`). Os grupos que eram normalizados juntos
+  continuam juntos (`group`), e o equilíbrio interno não muda.
+- Os ganhos em dB por faixa ficam em `D:\MusicaTools\faixas\bosque\mix_cascata.json`.
+- `--stems` grava cada faixa separada, antes do compressor e do limitador do master, na escala da mistura.
+
+**Primeiro ajuste, feito pela medição** (`Bosque_Vidro_Cascata_Final_Mix1`, faixas em
+`stems_Bosque_Vidro_Cascata_Final_Mix1`). Antes dele, o bumbo era a faixa mais alta, acima da melodia, e puxava o
+compressor do master.
+
+| Faixa | Antes | Ajuste |
+|---|---|---|
+| bumbo | mais alto que a melodia | −3 |
+| segunda_voz | ~5 dB abaixo da melodia no ápice | +4 |
+| chocalho | quase sumindo, ~−33 dB | +5 |
+| vidro_arpejo | | +3 |
+| melodia_tercas | | +2 |
+| guitarras | | −2, disputam o médio com o vidro |
+| colchao | | −2 |
+
+Esperando o usuário dizer o que subir e o que baixar.

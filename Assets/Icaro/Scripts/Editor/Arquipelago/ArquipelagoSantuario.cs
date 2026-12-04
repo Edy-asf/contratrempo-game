@@ -227,10 +227,11 @@ namespace Icaro.EditorTools
                     Vector3 p = back + along * s * (3f + segment * 0.5f);
                     BlockMesh.ChamferBox(mesh.Pick(), p + Vector3.up * (floorTop + wallH * 0.5f - ground),
                         alongX ? new Vector3(segment, wallH, 1f) : new Vector3(1f, wallH, segment), Quaternion.identity, 0.08f);
-                    // Janelas escuras em fenda na face de fora
+                    // As janelas em fenda da face de fora saíram (pedido do usuário em 2026-11-27: posição errada e
+                    // feias); os três sorteios de tom da moldura de cada uma continuam, para não mudar o resto
                     for (float w = 4f; w < segment - 2f; w += 6f)
-                        Opening(mesh, back + along * s * (3f + w) + outward * 0.5f + Vector3.up * (3.4f), outward,
-                            new Vector2(0.5f, 1.6f));
+                        for (int r = 0; r < 3; r++)
+                            mesh.Pick();
                 }
 
                 // Verga da porta

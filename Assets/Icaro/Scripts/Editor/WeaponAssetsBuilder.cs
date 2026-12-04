@@ -57,7 +57,7 @@ namespace Icaro.EditorTools
                 Build(Definition("Agulha", d =>
                 {
                     Shop(d, "Agulha", "Fuzil de assalto inicial. Versátil, serve para tudo.", "A",
-                        new Color(0.55f, 0.95f, 1f), 60);
+                        new Color(0.55f, 0.95f, 1f), 300);
                     Gun(d, 700f, 50, 1.8f, 0f, 0.4f);
                     Aim(d, 0.3f, 0.15f, 0.7f);
                     Shot(d, 30f, 300f, 0.05f, 120f);
@@ -65,7 +65,7 @@ namespace Icaro.EditorTools
 
                 Build(Definition("Titan", d =>
                 {
-                    Shop(d, "Titan", "Metralhadora pesada. Alto dano e impacto.", "T", new Color(1f, 0.55f, 0.2f), 110);
+                    Shop(d, "Titan", "Metralhadora pesada. Alto dano e impacto.", "T", new Color(1f, 0.55f, 0.2f), 500);
                     Gun(d, 400f, 25, 2.5f, 1.5f, 0.9f);
                     Aim(d, 0.7f, 0.25f, 0.6f);
                     Shot(d, 65f, 220f, 0.09f, 120f);
@@ -74,7 +74,7 @@ namespace Icaro.EditorTools
                 Build(Definition("IonAkimbos", d =>
                 {
                     Shop(d, "Ion akimbos", "Revólveres de tambor duplos. Tiros cadenciados, pesados e precisos.", "I",
-                        new Color(0.55f, 0.6f, 1f), 110);
+                        new Color(0.55f, 0.6f, 1f), 500);
                     Gun(d, 240f, 16, 1.6f, 0f, 1.2f);
                     Aim(d, 1.4f, 0.4f, 0.75f);
                     d.Akimbo = true;
@@ -85,7 +85,7 @@ namespace Icaro.EditorTools
                 Build(Definition("Viper", d =>
                 {
                     Shop(d, "Viper", "Submetralhadora. Altíssima cadência para ativar os efeitos de acerto das cartas.",
-                        "V", new Color(0.45f, 1f, 0.45f), 95);
+                        "V", new Color(0.45f, 1f, 0.45f), 440);
                     Gun(d, 1000f, 60, 1.4f, 2.5f, 0.25f);
                     Aim(d, 0.18f, 0.15f, 0.8f);
                     Shot(d, 22f, 320f, 0.04f, 100f);
@@ -95,7 +95,7 @@ namespace Icaro.EditorTools
                 Build(Definition("Liberdade", d =>
                 {
                     Shop(d, "Liberdade", "Escopeta automática. Mesmo dano a qualquer distância, mira toda manual.", "L",
-                        new Color(1f, 0.82f, 0.3f), 120);
+                        new Color(1f, 0.82f, 0.3f), 560);
                     Gun(d, 150f, 12, 2.5f, 9f, 1.6f);
                     Aim(d, 2.2f, 0.5f, 0.75f);
                     d.PelletsPerShot = 10;

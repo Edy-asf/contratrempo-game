@@ -34,6 +34,16 @@ namespace Icaro.EditorTools
             ["Inimigo_Golem"] = "Colosso de pedras angulosas que anda apoiado nos punhos. Mira um laser pelo núcleo " +
                 "ciano do peito, trava a mira e dispara; de perto, esmurra o chão. Mude de lugar depois que a mira travar.",
             ["Inimigo_Broto"] = "Broto da mata de Kairós.",
+            ["Inimigo_Carrapato"] = "Bicho pequeno de casca escura com lascas de cristal lilás nas costas, que vive nas " +
+                "pedreiras. Vem em bando e corre para os veios quebrados para reacendê-los; sem veio, morde num bote " +
+                "curto. Mate os que estão grudados num veio antes que ele volte a brilhar.",
+            ["Inimigo_Roedor"] = "Toupeira gorda de mãos de cavar, com cristais lilás nas costas, que vive nas " +
+                "pedreiras dos mineiros. Sai do chão perto de você, persegue sem parar e ergue as garras antes da " +
+                "patada: saia da frente quando elas subirem.",
+            ["Inimigo_GolemAnciao"] = "O mais velho dos golens da mina: pedra escura rachada pela luz lilás do núcleo " +
+                "e cristal rompendo as costas. Desperta do chão quando o elevador de cristal está na metade da subida. " +
+                "Além do laser e da pancada, bate o punho e faz brotar uma fileira de agulhas de cristal até você: " +
+                "quando a trilha acender no chão, saia de lado. O elevador não basta; ele precisa cair.",
             ["Chefe_PeDeMusgo"] = "Gigante de musgo, caçador de emboscada do Bosque. Salta sobre a presa, agarra, " +
                 "arremessa torrões e solta nuvens de esporos; na última fase some na névoa para dar o bote. Os " +
                 "cogumelos do ombro são o ponto fraco.",
@@ -105,6 +115,17 @@ namespace Icaro.EditorTools
                     }
                 }
             }
+
+            // Os que só surgem por um objetivo de sala (fora das tabelas)
+            CarrapatoDefinition tick = CombatAssetsBuilder.Carrapato;
+            if (tick && added.Add(tick))
+                list.Add(Entry(old, tick, false, "Bosque"));
+            RoedorDefinition mole = CombatAssetsBuilder.Roedor;
+            if (mole && added.Add(mole))
+                list.Add(Entry(old, mole, false, "Bosque"));
+            GolemDefinition elder = CombatAssetsBuilder.GolemAnciao;
+            if (elder && added.Add(elder))
+                list.Add(Entry(old, elder, true, "Bosque"));
 
             if (balance.Bosses != null)
             {

@@ -31,6 +31,7 @@ namespace Icaro
         float m_Travelled;
         float m_GhostTimer;
         SpriteRenderer m_Head;
+        EnemyProjectileVisual m_Body;
         readonly SpriteRenderer[] m_Ghosts = new SpriteRenderer[k_Ghosts];
         readonly Vector3[] m_GhostPositions = new Vector3[k_Ghosts];
         Sprite[] m_HeadFrames;
@@ -73,7 +74,11 @@ namespace Icaro
             }
 
             bolt.transform.position = origin;
+            // Desde 2026-11-27 o tiro é a esfera 3D com rastro (EnemyProjectileVisual); os sprites ficam desligados
+            bolt.m_Head.enabled = false;
             bolt.gameObject.SetActive(true);
+            bolt.m_Body.Show(style);
+            FxLibrary.Sparks(origin, direction, EnemyProjectileVisual.PaletteOf(style), 8, 0.5f, true);
             s_Active.Add(bolt);
             bolt.Orient();
         }
@@ -83,6 +88,7 @@ namespace Icaro
             var go = new GameObject("Tiro_Inimigo");
             var bolt = go.AddComponent<EnemyBolt>();
             bolt.m_Head = EnemyFxSprites.CreateRenderer(go.transform, "Cabeca");
+            bolt.m_Body = EnemyProjectileVisual.Create(go.transform);
             for (int i = 0; i < k_Ghosts; i++)
             {
                 bolt.m_Ghosts[i] = EnemyFxSprites.CreateRenderer(go.transform, "Eco");
@@ -98,6 +104,15 @@ namespace Icaro
                 if (s_Active[i])
                     s_Active[i].Release();
             s_Active.Clear();
+        }
+
+        // Some com os que estão a até 'radius' de 'center' (onda de choque do jogador, Pisão Sísmico)
+        public static void ClearWithin(Vector3 center, float radius)
+        {
+            float sqr = radius * radius;
+            foreach (EnemyBolt item in s_Active.ToArray())
+                if (item && (item.transform.position - center).sqrMagnitude <= sqr)
+                    item.Release();
         }
 
         void Update()
@@ -137,7 +152,7 @@ namespace Icaro
                 {
                     // Nunca atrás do cano
                     float back = Vector3.Dot(transform.position - m_GhostPositions[i], m_Direction);
-                    m_Ghosts[i].enabled = back > 0.05f && back <= m_Travelled;
+                    m_Ghosts[i].enabled = false;
                 }
             }
         }
@@ -190,7 +205,7 @@ namespace Icaro
 
         void Impact(RaycastHit hit)
         {
-            bool player = hit.collider.GetComponentInParent<PlayerCharacterController>();
+            bool player = HoloDecoy.IsPlayerOrDecoy(hit.collider);
             if (player)
             {
                 var damageable = hit.collider.GetComponentInParent<Damageable>();
@@ -200,7 +215,8 @@ namespace Icaro
 
             bool plasma = m_Style == EnemyFxStyle.Plasma;
             Vector3 point = hit.point - m_Direction * 0.15f;
-            EnemyFxBurst.Play(EnemyFxSprites.Impact(m_Style), point, 24f);
+            FxLibrary.Impact(point, -m_Direction, FxLibrary.Surface.Energy, EnemyProjectileVisual.PaletteOf(m_Style),
+                plasma ? 1.2f : 0.9f, true);
             // No domo da arena (parede invisível) não fica queimado
             if (!player && !hit.collider.GetComponentInParent<ArenaDome>())
             {

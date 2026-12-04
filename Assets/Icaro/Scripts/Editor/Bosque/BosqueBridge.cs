@@ -98,6 +98,7 @@ namespace Icaro.EditorTools
                     }
 
                     float top = Mathf.Min(At(t0), At(t1)) - 0.9f;
+                    low = Mathf.Max(low, top - 45f);   // a fenda não tem fundo à vista: o encontro some na névoa
                     if (top - low < 0.3f)
                         return;
                     Vector3 c = Axis((t0 + t1) * 0.5f);

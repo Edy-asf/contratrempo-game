@@ -388,6 +388,7 @@ namespace Icaro
             SporeCloud.ClearAll();
             EnemyFxBurst.ClearAll();
             GroundExplosion.ClearAll();
+            FxEffect.ClearWorld();
             GroundEmergeFx.ClearAll();
             foreach (BossProjectile p in FindObjectsByType<BossProjectile>(FindObjectsInactive.Exclude))
                 PrefabPool.Release(p.gameObject);

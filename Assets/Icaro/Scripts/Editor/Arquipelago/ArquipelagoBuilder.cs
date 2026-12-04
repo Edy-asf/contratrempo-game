@@ -394,7 +394,7 @@ namespace Icaro.EditorTools
             ArquipelagoRuinKit.Vines = null;
             ClearUnusedPieceMeshes(world);
             s_PieceWorld = null;
-            world.gameObject.AddComponent<CameraFarClip>().Distance = 2800f; // o mar aberto ao norte vai longe
+            world.gameObject.AddComponent<CameraFarClip>().Distance = 6000f; // o portal fica a ~2,9 km da chegada (corte plano)
 
             // Tufos e flores: um lote próprio (anda junto com o bioma quando ele é deslocado na Via)
             GridSceneKit.BillboardBatch outer = GridSceneKit.ActiveBatch;
@@ -940,6 +940,19 @@ namespace Icaro.EditorTools
         // balaústres na beira, dois obeliscos e dois braseiros no topo, e duas escadarias espelhadas em zigue-zague que
         // descem até a praia. Da praia, pontes e ilhotas até a ilha de chegada: ponte inteira, ponte quebrada (pular ou
         // dash), coluna tombada e ponte.
+        static void PlacePilgrim(Transform parent, Vector3 position)
+        {
+            var go = new GameObject("NPC_Peregrino");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.transform.localRotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);   // olhando para o norte (o mar)
+            var npc = go.AddComponent<DialogueNpc>();
+            npc.Art = "Peregrino";
+            npc.Dialogue = AssetDatabase.LoadAssetAtPath<DialogueDefinition>("Assets/Icaro/Balance/Dialogos/Dialogo_Peregrino.asset");
+            if (!npc.Dialogue)
+                Debug.LogWarning("[Ícaro] Arquipélago: sem Dialogo_Peregrino.asset (\"Ícaro > Diálogos > Criar diálogos de rascunho\"); o Peregrino ficou sem conversa.");
+        }
+
         static void BuildCoast(RuinMesh mesh, RuinMesh rocks, RuinMesh shore, Transform parent)
         {
             var random = new System.Random(919);
@@ -1054,6 +1067,10 @@ namespace Icaro.EditorTools
 
             // As duas chegam à praia lado a lado, no meio
             Vector3 foot = new Vector3(k_PlazaX, beach.Height, BandZ(flights) + 1.5f);
+
+            // O Peregrino no patamar do alto, no começo da escadaria, de costas para quem chega pela Via, olhando a vista
+            // do mar (pedido do usuário em 2026-11-21)
+            PlacePilgrim(parent, new Vector3(k_PlazaX + 1.4f, landing, BandZ(1) - 1.1f));
 
             // A escadaria inteira sem musgo: lances, patamares, o patamar do alto e os balaústres (pedido do usuário em
             // 2026-11-17)
@@ -2814,7 +2831,7 @@ namespace Icaro.EditorTools
             StairRamp(top, top + Vector3.back * (depth * steps) + Vector3.up * (low - high), width);
         }
 
-        // Portal: sete anéis no mesmo plano, de frente para a ponte, com o centro no chão do degrau mais alto do templo
+        // Portal: dez anéis no mesmo plano, de frente para a ponte, com o centro no chão do degrau mais alto do templo
         // (a metade de baixo fica dentro do templo e da água; do anel de dentro, o do portal, aparece a metade de cima);
         // todos menos o de dentro têm um pedaço faltando, e cada um gira num sentido e numa velocidade (objetos próprios, fora do corte por
         // distância), sem musgo nem parte molhada. O núcleo de luz e a luz do centro acendem quando o chefe morre.
@@ -2824,6 +2841,8 @@ namespace Icaro.EditorTools
             {
                 (270f, 26f, 30f, -0.4f, 10f), (215f, 22f, 26f, 0.6f, 12f), (170f, 18f, 22f, -1f, 14f), (130f, 14f, 18f, 1.5f, 16f), (104f, 10f, 13f, -3f, 20f), (82f, 8f, 11f, 5f, 22f), (62f, 7f, 9f, -8f, 26f),
                 (44f, 6f, 8f, 12f, 30f), (28f, 5f, 6f, -18f, 0f),
+                // Décimo anel, o maior (pedido do usuário em 2026-11-21); no fim da lista para os outros manterem o sorteio
+                (340f, 32f, 36f, 0.25f, 9f),
             };
             var root = new GameObject("Portal").transform;
             root.SetParent(parent, false);
@@ -2869,7 +2888,7 @@ namespace Icaro.EditorTools
             // Núcleo de luz (apagado até o chefe morrer)
             var core = new MeshData();
             const int sides = 32;
-            float coreRadius = rings[rings.Length - 1].radius - 4f;
+            float coreRadius = 28f - 4f;                     // o anel de dentro (28 m)
             for (int k = 0; k < sides; k++)
             {
                 float a0 = k * Mathf.PI * 2f / sides, a1 = (k + 1) * Mathf.PI * 2f / sides;
@@ -3511,7 +3530,7 @@ namespace Icaro.EditorTools
 
             for (float z = BridgeStartZ; z <= TempleFrontZ + 60f; z += 40f)
                 placed.Add((new Vector3(CemeteryCenter.x, 0f, z), 90f));
-            placed.Add((new Vector3(CemeteryCenter.x, 0f, TempleFrontZ + k_PortalBehind), 330f));
+            placed.Add((new Vector3(CemeteryCenter.x, 0f, TempleFrontZ + k_PortalBehind), 400f));
             foreach ((Vector2 center, float rx, float rz, float _) in s_FarIslands)
                 placed.Add((CellToWorld(center, 0f), Mathf.Max(rx, rz) * k_Cell * 1.4f));
             foreach (Vector3 spot in s_SeaRuinSpots)
@@ -3634,7 +3653,7 @@ namespace Icaro.EditorTools
                 float distance = Vector2.Distance(new Vector2(position.x, position.z), new Vector2(x0, along));
                 if (position.z > portal.z)
                     distance = Mathf.Min(distance, Vector3.Distance(position, portal));
-                if (distance < 90f || Vector3.Distance(position, portal) < 350f)
+                if (distance < 90f || Vector3.Distance(position, portal) < 420f)
                     continue;
                 int cx = Mathf.FloorToInt(position.x / k_Cell), cz = Mathf.FloorToInt(position.z / k_Cell);
                 if (cx >= 0 && cz >= 0 && cx < k_SizeX && cz < k_SizeZ && s_Island[cx, cz] != 0)

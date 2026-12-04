@@ -28,6 +28,7 @@ namespace Icaro
         EnemyFxStyle m_Style;
         System.Action<Vector3> m_OnLand;
         SpriteRenderer m_Shell;
+        EnemyProjectileVisual m_Body;
         AudioSource m_Hum;
         GroundMarker m_Marker;
         readonly SpriteRenderer[] m_Ghosts = new SpriteRenderer[k_Ghosts];
@@ -86,7 +87,10 @@ namespace Icaro
 
             mortar.m_Marker.Place(target, radius, mortar.m_MarkerFrames[0]);
             mortar.m_Shell.transform.position = from;
+            // Desde 2026-11-27 a bola é 3D com rastro (EnemyProjectileVisual), presa à posição do sprite antigo
+            mortar.m_Shell.enabled = false;
             mortar.gameObject.SetActive(true);
+            mortar.m_Body.Show(style);
             s_Active.Add(mortar);
             ThreatSignals.Report(mortar.m_Marker.transform, mortar.m_Flight);
             // o clipe do voo tem 1,2 s: o tom acompanha o tempo de voo (o torrão, mais grave)
@@ -103,6 +107,7 @@ namespace Icaro
             var mortar = go.AddComponent<EnemyMortar>();
             mortar.m_Shell = EnemyFxSprites.CreateRenderer(go.transform, "Bola");
             mortar.m_Hum = EnemySounds.CreateSource(mortar.m_Shell.transform, 6f);
+            mortar.m_Body = EnemyProjectileVisual.Create(mortar.m_Shell.transform);
             mortar.m_Marker = GroundMarker.Create("Marca");
             mortar.m_Marker.transform.SetParent(go.transform, false);
             for (int i = 0; i < k_Ghosts; i++)
@@ -116,6 +121,15 @@ namespace Icaro
                 if (s_Active[i])
                     s_Active[i].Release();
             s_Active.Clear();
+        }
+
+        // Some com os que estão a até 'radius' de 'center' (onda de choque do jogador, Pisão Sísmico)
+        public static void ClearWithin(Vector3 center, float radius)
+        {
+            float sqr = radius * radius;
+            foreach (EnemyMortar item in s_Active.ToArray())
+                if (item && (item.transform.position - center).sqrMagnitude <= sqr)
+                    item.Release();
         }
 
         Vector3 PositionAt(float u)
@@ -166,7 +180,7 @@ namespace Icaro
             for (int i = 0; i < k_Ghosts; i++)
             {
                 m_Ghosts[i].transform.SetPositionAndRotation(m_GhostPositions[i], facing);
-                m_Ghosts[i].enabled = m_Age > 0.05f;
+                m_Ghosts[i].enabled = false;
             }
         }
 
@@ -175,14 +189,15 @@ namespace Icaro
             Vector3 center = m_Target + m_Normal * (m_Radius * 0.55f);
             if (m_Style == EnemyFxStyle.Clod)
             {
-                EnemyFxBurst.Play(EnemyFxSprites.Impact(EnemyFxStyle.Clod), center, 14f, m_Radius * 1.4f);
+                FxLibrary.Explosion(m_Target, m_Radius * 0.45f, FxPalette.Moss, true, true, m_Normal);
                 EnemyFxBurst.PlayFlat(EnemyFxSprites.Scorch(EnemyFxStyle.Clod), m_Target, m_Normal, 1f, 5f,
                     m_Radius * 0.8f, 4f);
                 EnemySounds.Play(EnemySounds.ClodHit, m_Target, 1f, 1f, 0.06f, 8f);
             }
             else
             {
-                GroundExplosion.Play(m_Target, m_Normal, m_Radius);
+                FxLibrary.Explosion(m_Target, m_Radius * 0.5f, FxPalette.Amber, true, true, m_Normal);
+                FxLibrary.GroundShock(m_Target, m_Radius, FxPalette.Amber, true);
                 EnemySounds.Play(EnemySounds.MortarBlast, m_Target, 1f, 1f, 0.06f, 8f);
             }
 

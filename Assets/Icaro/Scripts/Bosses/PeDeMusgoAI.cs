@@ -109,7 +109,7 @@ namespace Icaro
             base.Update();
             if (Health.CurrentHealth <= 0f || Entering || Away)
                 return;
-            bool walking = Agent && Agent.enabled && !Agent.isStopped && Agent.velocity.sqrMagnitude > 0.25f &&
+            bool walking = Agent && Agent.enabled && Agent.isOnNavMesh && !Agent.isStopped && Agent.velocity.sqrMagnitude > 0.25f &&
                            !m_Hidden;
             if (m_Def && !m_Hidden && BossTarget.Exists &&
                 BossTarget.FlatDistance(transform.position) > m_Def.FarDistance)
@@ -497,7 +497,8 @@ namespace Icaro
                     KnockPlayer(ground, Mathf.Lerp(8f, 14f, k), Mathf.Lerp(4f, 6f, k), 0.4f);
                 }
             }
-            EnemyFxBurst.Play(EnemyFxSprites.Impact(EnemyFxStyle.Clod), ground + Vector3.up * 0.8f, 12f, radius * 0.9f);
+            FxLibrary.GroundShock(ground, radius, FxPalette.Moss, true);
+            FxLibrary.Explosion(ground, radius * 0.3f, FxPalette.Moss, true, true);
             EnemyFxBurst.PlayFlat(EnemyFxSprites.Scorch(EnemyFxStyle.Clod), ground, Vector3.up, 1f, 5f, 2f,
                 radius * 0.9f);
             EnemySounds.Play(EnemySounds.MossLand, ground, 1f, 1f, 0.05f, 12f);
@@ -694,7 +695,7 @@ namespace Icaro
             yield return LiftBlock(from, peak, rise);
 
             // o bloco se parte lá no alto
-            EnemyFxBurst.Play(EnemyFxSprites.Impact(EnemyFxStyle.Clod), peak, 14f, 6f);
+            FxLibrary.Explosion(peak, 2.2f, FxPalette.Moss, false, true);
             EnemySounds.Play(EnemySounds.ClodHit, peak, 1f, 0.7f, 0.04f, 30f);
             CameraShake.AddTrauma(0.2f);
 

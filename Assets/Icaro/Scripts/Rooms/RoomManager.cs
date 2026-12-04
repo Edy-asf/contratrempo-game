@@ -71,6 +71,15 @@ namespace Icaro
 
         public RoomState State { get; private set; } = RoomState.Idle;
 
+        // Objetivo próprio da sala (RoomObjective no mesmo objeto; ex.: o elevador de carga da sala 7 do Bosque)
+        public RoomObjective Objective => m_Objective;
+
+        // A sala foi aberta e espera o jogador começar o objetivo (o mundo ainda congelado, sem domo)
+        public bool WaitingForObjective { get; private set; }
+
+        // Sala esperando o objetivo começar (para a aba de objetivo); null sem nenhuma
+        public static RoomManager Pending { get; private set; }
+
         // Inimigos da sala ao todo (cota + chefe) e quantos ainda faltam surgir ou estão vivos
         public int TotalEnemies { get; private set; }
 
@@ -120,6 +129,7 @@ namespace Icaro
         float m_ReinforcementRespawn;
         Transform m_Player;
         ArenaDome m_Dome;
+        RoomObjective m_Objective;
         int m_LastSpawnPoint = -1;
 
         void Awake()
@@ -140,12 +150,15 @@ namespace Icaro
             }
 
             m_Dome = ArenaDome.Create(this);
+            m_Objective = GetComponent<RoomObjective>();
         }
 
         void OnDisable()
         {
             if (Active == this)
                 Active = null;
+            if (Pending == this)
+                Pending = null;
         }
 
         void OnTriggerEnter(Collider other)
@@ -179,6 +192,21 @@ namespace Icaro
         IEnumerator RunRoom()
         {
             State = RoomState.Active;
+            // Sala com objetivo próprio: o mundo continua parado até o jogador começar a tarefa
+            if (m_Objective && !m_Objective.Activated)
+            {
+                WaitingForObjective = true;
+                Pending = this;
+                // A barreira sobe já na chegada (a luta só começa com a tarefa)
+                if (m_Objective.LockOnEnter && m_Dome)
+                    m_Dome.Lock(m_Player);
+                while (!m_Objective.Activated)
+                    yield return null;
+                WaitingForObjective = false;
+                if (Pending == this)
+                    Pending = null;
+            }
+
             Active = this;
             TimeManager time = TimeManager.Instance;
 
@@ -280,6 +308,12 @@ namespace Icaro
                 if (TimeManager.Instance && (bossData.FightSecondsPerStep > 0f || bossData.CeilingFor(1) > 0f))
                     TimeManager.Instance.SetFightLimits(bossData.FightSecondsPerStep, bossData.CeilingFor(1));
             }
+            // Objetivo próprio: inimigos sem fim enquanto a tarefa corre (a cota é o que cabe vivo, e se renova)
+            if (m_Objective && !bossRoom)
+            {
+                m_InfiniteReinforcements = true;
+                Quota = AliveLimit;
+            }
             Debug.Log($"[Ícaro] Sala {ArenaNumber} ({RoomName}): {FloorArea:0} m² de chão, até {AliveLimit} vivos, cota {Quota}.");
             m_ToSpawn = Quota;
             QuotaStarted = true;
@@ -292,6 +326,8 @@ namespace Icaro
             // que o FirstSpawnDelay dava)
             if (TimeManager.Instance)
                 TimeManager.Instance.BeginCombat();
+            if (m_Objective)
+                m_Objective.OnCombatBegin();
 
             if (bossRoom)
             {
@@ -301,16 +337,23 @@ namespace Icaro
 
             // A volta no tempo (TimeRewind) pode devolver inimigos à cota depois que todos surgiram: o laço continua
             // surgindo enquanto restar alguém
-            while (RemainingEnemies > 0)
+            while (RemainingEnemies > 0 || (m_Objective && !m_ReinforcementsCut))
             {
-                if (m_InfiniteReinforcements && !m_ReinforcementsCut && (Boss || m_BossPending))
+                // Objetivo cumprido: os vivos morrem e os que iam surgir saem da cota
+                if (m_Objective && !m_ReinforcementsCut && m_Objective.Complete)
+                    CutReinforcements();
+
+                if (m_InfiniteReinforcements && !m_ReinforcementsCut && (Boss || m_BossPending || m_Objective))
                     m_ToSpawn = Mathf.Max(m_ToSpawn, AliveLimit - (RegularAlive() + m_Pending));
 
                 if (m_ToSpawn > 0 && RegularAlive() + m_Pending < AliveLimit)
                 {
+                    CombatBalance.SpawnWeight[] extra = m_Objective ? m_Objective.ExtraEnemies : null;
                     EnemyDefinition next = m_Reinforcements != null
                         ? SpawnDirector.PickFrom(Balance, ArenaNumber, m_Reinforcements, ActiveByType(), FreeHighPoints())
-                        : SpawnDirector.Pick(Balance, ArenaNumber, ActiveByType(), FreeHighPoints());
+                        : extra != null && extra.Length > 0
+                            ? SpawnDirector.PickWithExtra(Balance, ArenaNumber, extra, ActiveByType(), FreeHighPoints())
+                            : SpawnDirector.Pick(Balance, ArenaNumber, ActiveByType(), FreeHighPoints());
                     if (next)
                     {
                         BeginSpawn(next, GroupSize(next));
@@ -635,8 +678,15 @@ namespace Icaro
             {
                 // Entrada em salto: nasce em silêncio fora da arena, longe da vista; o BossAI ruge e salta até o meio
                 Vector3 center = m_Dome.Center;
-                if (NavMesh.SamplePosition(center, out NavMeshHit middle, 8f, NavMesh.AllAreas))
-                    center = middle.position;
+                // O meio do domo pode cair numa peça sem chão andável: procura o NavMesh mais perto, cada vez mais longe
+                foreach (float reach in new[] { 8f, 20f, Mathf.Max(20f, m_Dome.Radius * 0.6f) })
+                {
+                    if (NavMesh.SamplePosition(center, out NavMeshHit middle, reach, NavMesh.AllAreas))
+                    {
+                        center = middle.position;
+                        break;
+                    }
+                }
                 boss = Spawn(BossDefinitionForRoom, HiddenEntrance(leapData.EntranceDistance), true, exact: true);
                 var ai = boss.GetComponent<BossAI>();
                 if (ai)
@@ -677,6 +727,72 @@ namespace Icaro
                     if (BossDefinitionForRoom is BossDefinition data && data.ReinforcementsDieWithBoss)
                         CutReinforcements();
                 };
+        }
+
+        // Mini-chefe de uma sala com objetivo (o Golem Ancião do elevador da sala 7, pedido do usuário em 2026-11-25): sai
+        // do chão com o aviso grande, 'scale' vezes maior, com a ficha dele (vida e dano pela sala, golpe limitado como o
+        // de um chefe) e ganha a barra de chefe (Boss, BossName). Fica fora da lista dos vivos: o fim do objetivo não o
+        // mata, quem decide é o objetivo. 'spawned' recebe a vida dele (null se a sala acabou antes).
+        public void SpawnMiniBoss(EnemyDefinition definition, float scale, Action<Health> spawned)
+        {
+            if (!definition || !definition.Prefab || State != RoomState.Active)
+            {
+                spawned?.Invoke(null);
+                return;
+            }
+
+            StartCoroutine(MiniBossRoutine(definition, scale, spawned));
+        }
+
+        IEnumerator MiniBossRoutine(EnemyDefinition definition, float scale, Action<Health> spawned)
+        {
+            float radius = 0.5f, height = 2f;
+            BodySize(definition, scale, ref radius, ref height);
+            Vector3 position = ClearGround(definition, PickSpawnPosition(), scale);
+            for (int attempt = 0; attempt < 4 && PlayerDistance(position) < radius + 8f; attempt++)
+                position = ClearGround(definition, PickSpawnPosition(), scale);
+
+            float baseWarning = definition.EmergeWarningTime > 0f ? definition.EmergeWarningTime : Balance.EmergeWarning;
+            float baseEmerge = definition.EmergeTime > 0f ? definition.EmergeTime : Balance.EmergeDuration;
+            float warning = CombatTiming.Warning(baseWarning * 1.5f);
+            float emerge = CombatTiming.Warning(baseEmerge);
+            GroundEmergeFx.Play(position, Mathf.Max(4f, radius * 2.6f), warning, emerge);
+            yield return CombatTiming.Wait(warning);
+            if (m_ReinforcementsCut || State != RoomState.Active)
+            {
+                spawned?.Invoke(null);
+                yield break;
+            }
+
+            GameObject enemy = Spawn(definition, position, false, elite: EliteModifier.None, exact: true);
+            enemy.transform.localScale *= scale;
+            // O prefab traz a ficha do Golem comum: a do mini-chefe manda (vida, dano, nome)
+            var stats = enemy.GetComponent<EnemyStats>();
+            if (stats)
+            {
+                stats.Definition = definition;
+                stats.Configure(Balance.RoomHealthMultiplier(ArenaNumber, false),
+                    Balance.RoomDamageMultiplier(ArenaNumber, false), true, ArenaNumber,
+                    Balance.RoomScrapMultiplier(ArenaNumber));
+            }
+
+            ArenaArrival.Emerge(enemy, emerge);
+            EnemySounds.Play(EnemySounds.GolemEmerge, position, 1f, 0.75f * baseEmerge / emerge, 0.03f, 20f);
+            BossName = string.IsNullOrEmpty(definition.DisplayName) ? definition.name : definition.DisplayName;
+            VisorBanner.Show(BossName, RoomName, BannerTone.Danger);
+            Boss = enemy.GetComponent<Health>();
+            if (Boss)
+            {
+                Health own = Boss;
+                own.OnDie += () =>
+                {
+                    ShopDirector.DropFor(definition, own.transform.position + Vector3.up, ArenaNumber, false, true);
+                    if (Boss == own)
+                        Boss = null;
+                };
+            }
+
+            spawned?.Invoke(Boss);
         }
 
         // Ponto fora do domo, a 'distance' da borda, de preferência atrás do jogador e fora da tela; no chão (o mais

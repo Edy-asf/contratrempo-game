@@ -35,6 +35,28 @@ namespace Icaro
 
         static readonly List<CombatBalance.SpawnWeight> s_List = new List<CombatBalance.SpawnWeight>();
 
+        // A tabela da sala e os inimigos a mais de um objetivo de sala (RoomObjective.ExtraEnemies), juntos pelos pesos
+        static readonly HashSet<CombatBalance.SpawnWeight> s_Extra = new HashSet<CombatBalance.SpawnWeight>();
+
+        public static EnemyDefinition PickWithExtra(CombatBalance balance, int room, CombatBalance.SpawnWeight[] extra,
+            Dictionary<EnemyDefinition, int> active, int highSpawnSlots)
+        {
+            s_List.Clear();
+            CombatBalance.SpawnTable table = balance.TableFor(room);
+            if (table != null && table.Weights != null)
+                s_List.AddRange(table.Weights);
+            s_List.AddRange(extra);
+            // Os inimigos a mais da sala foram pedidos por ela: valem mesmo antes do MinArena da ficha (o Golem na
+            // sala 6, que nas tabelas só entra a partir da 7)
+            s_Extra.Clear();
+            foreach (CombatBalance.SpawnWeight entry in extra)
+                if (entry != null)
+                    s_Extra.Add(entry);
+            EnemyDefinition picked = Pick(balance, room, s_List, active, highSpawnSlots);
+            s_Extra.Clear();
+            return picked;
+        }
+
         static EnemyDefinition Pick(CombatBalance balance, int room, IEnumerable<CombatBalance.SpawnWeight> weights,
             Dictionary<EnemyDefinition, int> active, int highSpawnSlots, bool ignoreMinArena = false)
         {
@@ -44,7 +66,7 @@ namespace Icaro
             foreach (CombatBalance.SpawnWeight entry in weights)
             {
                 EnemyDefinition enemy = entry?.Enemy;
-                if (!enemy || !enemy.Prefab || entry.Weight <= 0f || (!ignoreMinArena && enemy.MinArena > room))
+                if (!enemy || !enemy.Prefab || entry.Weight <= 0f || (!ignoreMinArena && !s_Extra.Contains(entry) && enemy.MinArena > room))
                     continue;
                 active.TryGetValue(enemy, out int count);
                 int cap = balance.TypeAliveCap(enemy);

@@ -94,8 +94,15 @@ namespace Icaro
             // Chefe novo na sala em combate
             RoomManager room = RoomManager.Active;
             Health boss = room ? room.Boss : null;
+            string bossName = room ? room.BossName : null;
+            // Chefe chamado pela sala de testes (TestRoom), fora de qualquer sala
+            if (!boss && TestRoom.Boss)
+            {
+                boss = TestRoom.Boss;
+                bossName = TestRoom.BossName;
+            }
             if (boss && boss != m_Health)
-                Begin(boss, room.BossName, now);
+                Begin(boss, bossName, now);
 
             if (m_Health is null)
                 return;

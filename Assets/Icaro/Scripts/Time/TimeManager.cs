@@ -8,7 +8,8 @@ namespace Icaro
     // aparece e, quando os inimigos começam a surgir, o multiplicador começa a crescer (BeginCombat). No último abate
     // ele para de crescer (EndCombat), o domo se desfaz, o multiplicador desce contando até 1,0x (DrainToOne) e o
     // mundo congela (FreezeWorld) antes das cartas. Cada abate de inimigo da sala tira do
-    // multiplicador a vida da ficha dele dividida por HealthPerStep (RewardKill). Afeta só os inimigos (via
+    // multiplicador a vida da ficha dele dividida por HealthPerStep (RewardKill), x1,25 a partir de 1,5x e x2 a
+    // partir de 2,0x (KillBonus). Afeta só os inimigos (via
     // EnemyTimeScaler e as IAs do Ícaro), nunca o jogador nem Time.timeScale.
     public class TimeManager : MonoBehaviour
     {
@@ -34,6 +35,18 @@ namespace Icaro
                  "1,0x do multiplicador: um inimigo de 420 de vida com 2000 tira 0,21x. A ficha de cada inimigo pode " +
                  "ter um valor próprio (EnemyDefinition.TimeReduction)")]
         [Min(1f)] public float HealthPerStep = DefaultHealthPerStep;
+
+        // Recuperação (pedido do usuário em 2026-11-27): com o multiplicador alto, cada abate tira mais (vale o
+        // multiplicador na hora do abate; as fatias de vida dos chefes não mudam)
+        [Tooltip("A partir deste multiplicador, os abates tiram KillBonusLow vezes mais")]
+        [Min(1f)] public float KillBonusLowAt = 1.5f;
+
+        [Min(1f)] public float KillBonusLow = 1.25f;
+
+        [Tooltip("A partir deste multiplicador, os abates tiram KillBonusHigh vezes mais")]
+        [Min(1f)] public float KillBonusHighAt = 2f;
+
+        [Min(1f)] public float KillBonusHigh = 2f;
 
         [Header("Debug")]
         [Tooltip("Acelera o relógio de Kairós para testes (1 = normal). Não afeta o jogo em si, só a passagem de t. " +
@@ -123,6 +136,9 @@ namespace Icaro
                 gameObject.AddComponent<WorldFreeze>();
             if (!GetComponent<TimeTransitionFx>())
                 gameObject.AddComponent<TimeTransitionFx>();
+            // Tique-taque baixinho que acelera com o multiplicador (a música fica em 1,0x)
+            if (!GetComponent<TimeTick>())
+                gameObject.AddComponent<TimeTick>();
         }
 
         void OnDestroy()
@@ -212,11 +228,23 @@ namespace Icaro
             return Mathf.Max(0f, baseHealth) / Mathf.Max(1f, HealthPerStep);
         }
 
+        // Fator do abate no multiplicador atual: x1,25 a partir de 1,5x e x2 a partir de 2,0x
+        public float KillBonus
+        {
+            get
+            {
+                float m = Multiplier;
+                if (m >= KillBonusHighAt)
+                    return KillBonusHigh;
+                return m >= KillBonusLowAt ? KillBonusLow : 1f;
+            }
+        }
+
         // Abate de um inimigo da sala (RoomManager)
         public static void RewardKill(EnemyDefinition definition, float baseHealth, Vector3 position)
         {
             if (Instance)
-                Instance.RewardTime(Instance.KillReduction(definition, baseHealth), position);
+                Instance.RewardTime(Instance.KillReduction(definition, baseHealth) * Instance.KillBonus, position);
         }
 
         // Tira 'amount' do multiplicador com o aviso para o feedback (abates e fatias de chefe); só durante a luta

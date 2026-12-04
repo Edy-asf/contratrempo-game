@@ -39,7 +39,7 @@ namespace Icaro
             if (Physics.Raycast(start, m_Direction, out RaycastHit hit, step, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && !IsEnemy(hit.collider))
             {
-                if (hit.collider.GetComponentInParent<PlayerCharacterController>())
+                if (HoloDecoy.IsPlayerOrDecoy(hit.collider))
                 {
                     var damageable = hit.collider.GetComponentInParent<Damageable>();
                     if (damageable)

@@ -9,7 +9,7 @@ namespace Icaro.EditorTools
     // ruína, trepadeiras) e o que ela pôs no mapa (colisões, rampas, luzes) junto. Mover, girar, copiar ou apagar a peça
     // leva tudo junto e sobrevive a gerar de novo. Desde 2026-11-17 (pedido do usuário) o Bosque inteiro: a área inicial,
     // os caminhos e, nas salas, cada pilha de rocha, pedra, coluna, muro, laje, escadaria, poleiro, o altar, o arco do
-    // Portal, as partes do Templo Engolido e da Clareira de Anéis (cada menir) e as pilhas dos barrancos.
+    // Portal, as partes do Templo dos Mineiros e da Clareira de Anéis (cada menir) e as pilhas dos barrancos.
     // Nada aqui gasta sorteios: o que a construção sorteia continua igual; só as malhas deixam de ir para as malhas juntas
     // do mapa (s_Rocks, s_Ruins, trepadeiras).
     public static partial class BosqueBuilder

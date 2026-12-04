@@ -220,7 +220,7 @@ namespace Icaro
             float multiplier = TimeManager.CurrentMultiplier;
             UpdateMovement(multiplier);
 
-            GameObject player = m_ActorsManager ? m_ActorsManager.Player : null;
+            GameObject player = HoloDecoy.Redirect(gameObject, m_ActorsManager ? m_ActorsManager.Player : null);
             if (!player)
                 return;
             UpdateAttack(player, multiplier);
@@ -347,7 +347,7 @@ namespace Icaro
         {
             Vector3 aimPoint = player.transform.position + Vector3.up * k_ChestHeight;
             float distance = Vector3.Distance(transform.position, player.transform.position);
-            bool seeing = m_Controller.IsSeeingTarget;
+            bool seeing = m_Controller.IsSeeingTarget || HoloDecoy.Targets(gameObject);
             bool canShoot = seeing && distance <= AttackRange;
             if (canShoot)
                 AimAt(aimPoint, multiplier);
@@ -463,6 +463,7 @@ namespace Icaro
                 : k_DefaultSpeed;
             EnemyBolt.Fire(EnemyFxStyle.Plasma, gameObject, origin, direction, speed, damage, ProjectileLifetime);
             EnemyFxBurst.Play(EnemyFxSprites.Flash(EnemyFxStyle.Plasma), origin, 30f, 1f, Muzzle);
+            FxLights.Flash(origin, new Color(0.35f, 0.9f, 1f), 2f, 4f, 0.12f, true);
             EnemySounds.Play(EnemySounds.PlasmaShot, origin, 0.85f, 1f, 0.07f, 5f);
         }
 
@@ -494,9 +495,11 @@ namespace Icaro
                 m_MortarCharge.Hide();
             Vector3 origin = MortarOrigin;
             float damage = (m_Stats ? m_Stats.Damage : k_DefaultDamage) * MortarDamage;
-            EnemyMortar.Launch(gameObject, origin, BossTarget.Feet, CombatTiming.Warning(MortarFlightTime),
+            EnemyMortar.Launch(gameObject, origin, HoloDecoy.FeetFor(gameObject, BossTarget.Feet),
+                CombatTiming.Warning(MortarFlightTime),
                 MortarRadius, damage);
             EnemyFxBurst.Play(EnemyFxSprites.Flash(EnemyFxStyle.Spore), origin, 24f);
+            FxLibrary.Sparks(origin, Vector3.up, FxPalette.Amber, 10, 0.7f, true);
             EnemySounds.Play(EnemySounds.MortarLaunch, origin, 0.9f, 1f, 0.05f, 5f);
 
             m_MortarTimer = CombatTiming.Scaled(MortarCooldown);

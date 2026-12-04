@@ -6,9 +6,9 @@ namespace Icaro
 {
     // Defesas do jogador, aplicadas no instante em que ele perde vida (Health.OnDamaged), antes do evento central
     // de dano e da checagem de morte do Health. Em ordem:
-    // 1. Justiça: um acerto tira no máximo MaxHitFraction da vida máxima (20%; 25% para chefes e ataques pesados,
-    //    HeavyMaxHitFraction). A ficha do inimigo pode ter o próprio limite (1 = sem limite: Predador e Golem).
-    //    O excesso volta para a vida.
+    // 1. Limite por acerto: um acerto tira no máximo MaxHitFraction da vida máxima (HeavyMaxHitFraction para chefes e
+    //    ataques pesados); a ficha do inimigo pode ter o próprio limite. Desde 2026-11-25 (pedido do usuário) os dois
+    //    valem 1, sem limite: o dano dos inimigos escala normalmente. O excesso, se houver limite, volta para a vida.
     // 2. Barreira do dash (Égide de Impulso) e depois o Escudo de Sincronia absorvem o resto do dano; a barreira
     //    some sozinha em alguns segundos, o escudo recarrega depois de alguns segundos sem levar dano.
     // 3. Justiça: depois de um acerto, HitInvulnerability segundos (0,3 s) de invulnerabilidade, para um enxame não
@@ -18,8 +18,8 @@ namespace Icaro
     // do PlayerBalance ligar o DamageReporter.
     public class PlayerDefenses : MonoBehaviour
     {
-        const float k_DefaultMaxHitFraction = 0.2f;
-        const float k_DefaultHeavyMaxHitFraction = 0.25f;
+        const float k_DefaultMaxHitFraction = 1f;
+        const float k_DefaultHeavyMaxHitFraction = 1f;
         const float k_DefaultHitInvulnerability = 0.3f;
 
         public float Shield { get; private set; }
@@ -77,6 +77,17 @@ namespace Icaro
 
             if (Barrier > 0f)
                 Barrier = Mathf.Max(0f, Barrier - m_BarrierDecay * Time.deltaTime);
+        }
+
+        // Égide: imortal por alguns segundos (nem o dano contínuo, que atravessa a invulnerabilidade curta, passa)
+        public bool IsImmortal => Time.time < m_ImmortalUntil;
+
+        float m_ImmortalUntil = float.NegativeInfinity;
+
+        public void GrantImmortality(float seconds)
+        {
+            m_ImmortalUntil = Mathf.Max(m_ImmortalUntil, Time.time + seconds);
+            GrantInvulnerability(seconds);
         }
 
         // Invulnerável por alguns segundos (dash); não encurta uma invulnerabilidade maior em andamento

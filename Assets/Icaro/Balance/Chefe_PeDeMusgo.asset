@@ -33,7 +33,7 @@ MonoBehaviour:
   MoveSpeed: 3.2
   PreferredDistance: 13
   AttackGap: 1.7
-  PhaseTwoAt: 0.6
+  PhaseTwoAt: 0.75
   PhaseThreeAt: 0.3
   PhaseGapFactor: 0.75
   AttackColor: {r: 0.75, g: 0.95, b: 0.45, a: 0.9}
@@ -41,13 +41,6 @@ MonoBehaviour:
   TimeRewind: 1
   TimeSlice: 0.1
   TimeSliceReduction: 0.15
-  Reinforcements:
-  - {fileID: 11400000, guid: 561de3ddd0f1df346afcf61a50a44c5b, type: 2}
-  ReinforcementQuota: -1
-  ReinforcementAlive: -1
-  ReinforcementsDieWithBoss: 1
-  InfiniteReinforcements: 1
-  ReinforcementRespawn: 15
   QuietFight: 1
   LeapEntrance: 1
   EntranceDistance: 35
@@ -57,6 +50,30 @@ MonoBehaviour:
   EntranceJumpHeight: 24
   FightSecondsPerStep: 60
   PhaseCeilings: {x: 1.5, y: 2, z: 2.5}
+  Reinforcements:
+  - {fileID: 11400000, guid: 561de3ddd0f1df346afcf61a50a44c5b, type: 2}
+  ReinforcementQuota: -1
+  ReinforcementAlive: -1
+  ReinforcementsDieWithBoss: 1
+  InfiniteReinforcements: 1
+  ReinforcementRespawn: 15
+  Music:
+    Folder: Musica/Chefes/PeDeMusgo
+    Bpm: 170
+    BeatsPerBar: 4
+    TailBars: 3
+    Intro: ChefeBosque_0_Entrada
+    Phases:
+    - Into: 
+      Loop: ChefeBosque_1_Fase1
+      Out: ChefeBosque_2_Saida1
+    - Into: ChefeBosque_3_Ponte
+      Loop: ChefeBosque_4_Fase2
+      Out: ChefeBosque_5_Saida2
+    - Into: ChefeBosque_6_Fuga
+      Loop: ChefeBosque_7_Fase3
+      Out: 
+    Death: ChefeBosque_8_Fim
   JumpWarning: 0.8
   JumpAirTime: 0.9
   JumpHeight: 7
@@ -81,9 +98,29 @@ MonoBehaviour:
   ClodRadius: 3
   ClodDamage: 24
   ClodCount: {x: 3, y: 5, z: 7}
+  ClodChainInterval: 0.4
+  ClodBoxIn: 6
+  ClodFinalRadius: 1.6
+  ClodFinalDamage: 1.3
   ClodShards: 6
   ShardSpeed: 11
   ShardDamage: 8
+  RainChance: 0.22
+  RainWarning: 1.1
+  RainRise: 0.7
+  RainHeight: 18
+  RainBlockScale: 4
+  RainCount: {x: 9, y: 12}
+  RainArea: 11
+  RainRadius: 2.4
+  RainDamage: 20
+  RainSpacing: 1.8
+  RainFlight: {x: 0.9, y: 1.6}
+  StalkChance: 0.2
+  StalkTime: 5
+  StalkInterval: 0.9
+  FarDistance: 25
+  FarTime: 4
   RoarWarning: 1
   RoarTime: 1.2
   SporeClouds: 3

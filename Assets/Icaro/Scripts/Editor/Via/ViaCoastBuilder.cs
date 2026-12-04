@@ -18,6 +18,10 @@ namespace Icaro.EditorTools
     public static class ViaCoastBuilder
     {
         const string k_SceneName = "Via_Grade";
+
+        // Rochas da transição nunca têm pedra molhada (pedido do usuário em 2026-11-27: a linha d'água em -100 m
+        // pegava a base dos paredões, que na Via ficam abaixo dela; só as texturas normais da rocha)
+        const float k_NoWaterLine = -100000f;
         const float k_Length = 220f;
         const float k_Drop = 6f;
         const float k_Bend = 22f;
@@ -290,8 +294,8 @@ namespace Icaro.EditorTools
 
             for (int s = 0; s < k_BlendSteps; s++)
                 ArquipelagoBuilder.CreateRuin($"Desfiladeiro_Rocha_{s}", wallMeshes[s], new[] { wallSteps[s] }, parent,
-                    true, -100f);
-            ArquipelagoBuilder.CreateRuin("Desfiladeiro_Ruinas", ruins, coast.StoneTones, parent, true, -100f);
+                    true, k_NoWaterLine);
+            ArquipelagoBuilder.CreateRuin("Desfiladeiro_Ruinas", ruins, coast.StoneTones, parent, true, k_NoWaterLine);
             ArquipelagoRuinKit.Vines.Build(k_SceneName + "_Desfiladeiro_Trepadeiras", parent);
             ArquipelagoRuinKit.Vines = null;
         }
@@ -327,7 +331,7 @@ namespace Icaro.EditorTools
                 }
             }
 
-            ArquipelagoBuilder.CreateRuin("Trilha_Bosque_Rocha", mesh, new[] { forest.Rock }, parent, true, -100f);
+            ArquipelagoBuilder.CreateRuin("Trilha_Bosque_Rocha", mesh, new[] { forest.Rock }, parent, true, k_NoWaterLine);
             ArquipelagoRuinKit.Vines.Build(k_SceneName + "_Trilha_Bosque_Trepadeiras", parent);
             ArquipelagoRuinKit.Vines = null;
         }

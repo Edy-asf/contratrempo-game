@@ -43,8 +43,11 @@ namespace Icaro
 
         public bool IsActive => Enabled && Intensity > 0f;
 
-        // Zona e giro efetivos, já com a intensidade
-        public float EffectiveZoneRadius => IsActive ? ZoneRadius * Intensity : 0f;
-        public float EffectiveTurnRate => IsActive ? TurnRate * Intensity : 0f;
+        // Zona e giro efetivos, já com a intensidade. Na habilidade Sobrecarga a zona cobre a tela inteira e o giro é o
+        // máximo, mesmo com a assistência desligada nas configurações
+        public float EffectiveZoneRadius => PlayerAbilities.OverdriveActive ? AbilitySettings.Current.OverdriveAimZone
+            : IsActive ? ZoneRadius * Intensity : 0f;
+        public float EffectiveTurnRate => PlayerAbilities.OverdriveActive ? Mathf.Max(TurnRate, 1440f)
+            : IsActive ? TurnRate * Intensity : 0f;
     }
 }

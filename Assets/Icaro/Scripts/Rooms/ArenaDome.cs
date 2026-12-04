@@ -16,7 +16,8 @@ namespace Icaro
     // Os inimigos também ficam dentro: o NavMesh, o voo do Zangão e os saltos dos chefes ignoram a colisão, então as IAs
     // usam o domo como limite (Contains, Center, Radius) e, durante a luta, todo inimigo vivo da sala (e o chefe) que
     // passa da borda volta para dentro no mesmo frame (pelo NavMesh quando anda nele).
-    // Shader Icaro/ArenaDome.
+    // Shader Icaro/ArenaDome; na sala da ampulheta (RoomObjective.DomeStyle "Areia"), a barreira de areia
+    // (Icaro/SandBarrier, sempre visível), que sobe na chegada (LockOnEnter) e se estilhaça igual.
     public class ArenaDome : MonoBehaviour
     {
         const float k_Margin = 6f;
@@ -58,6 +59,7 @@ namespace Icaro
         int m_NextRipple;
         float m_NextTouch;
         bool m_Locked;
+        string m_Style;
 
         // ---------- montagem ----------
 
@@ -86,8 +88,12 @@ namespace Icaro
             m_Renderer = gameObject.AddComponent<MeshRenderer>();
             m_Renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             m_Renderer.receiveShadows = false;
-            var source = Resources.Load<Material>("Domo/Domo_Arena");
-            Shader shader = Shader.Find("Icaro/ArenaDome");
+            // Estilo próprio da sala (a barreira de areia da ampulheta, RoomObjective.DomeStyle)
+            var objective = room.GetComponent<RoomObjective>();
+            m_Style = objective ? objective.DomeStyle : null;
+            bool sand = m_Style == "Areia";
+            var source = Resources.Load<Material>(sand ? "Domo/Domo_Areia" : "Domo/Domo_Arena");
+            Shader shader = Shader.Find(sand ? "Icaro/SandBarrier" : "Icaro/ArenaDome");
             m_Material = source ? new Material(source) : shader ? new Material(shader) : null;
             m_Renderer.sharedMaterial = m_Material;
             if (m_Material)
@@ -212,7 +218,9 @@ namespace Icaro
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 3f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.8f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.3f, 0.9f, 1f), new Color(0.8f, 1f, 1f));
+            main.startColor = m_Style == "Areia"
+                ? new ParticleSystem.MinMaxGradient(new Color(0.8f, 0.55f, 1f), new Color(1f, 0.82f, 0.5f))
+                : new ParticleSystem.MinMaxGradient(new Color(0.3f, 0.9f, 1f), new Color(0.8f, 1f, 1f));
             main.gravityModifier = 0.8f;
             main.maxParticles = 1500;
             ParticleSystem.EmissionModule emission = system.emission;
@@ -251,6 +259,17 @@ namespace Icaro
         // A sala trancou: o domo sobe do chão, fica aceso um instante e some (fica só perto do jogador)
         public void Lock(Transform player)
         {
+            // Já trancado na chegada (LockOnEnter): só confere o jogador, sem subir de novo
+            if (m_Locked)
+            {
+                if (player && player != m_Player)
+                {
+                    m_Player = player;
+                    m_PlayerBody = player.GetComponent<CharacterController>();
+                }
+                return;
+            }
+
             m_Player = player;
             m_PlayerBody = player ? player.GetComponent<CharacterController>() : null;
             m_LastInside = player ? player.position : transform.position;

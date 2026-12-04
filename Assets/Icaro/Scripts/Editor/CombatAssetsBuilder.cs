@@ -17,6 +17,9 @@ namespace Icaro.EditorTools
         public const string CascudoPath = Folder + "/Inimigo_Cascudo.asset";
         public const string VagantePath = Folder + "/Inimigo_Vagante.asset";
         public const string ZangaoPath = Folder + "/Inimigo_Zangao.asset";
+        public const string CarrapatoPath = Folder + "/Inimigo_Carrapato.asset";
+        public const string RoedorPath = Folder + "/Inimigo_Roedor.asset";
+        public const string GolemAnciaoPath = Folder + "/Inimigo_GolemAnciao.asset";
         public const string ReiFungoPath = Folder + "/Chefe_ReiFungo.asset";
         public const string PeDeMusgoPath = Folder + "/Chefe_PeDeMusgo.asset";
         public const string SapoPath = Folder + "/Chefe_Sapo.asset";
@@ -37,6 +40,9 @@ namespace Icaro.EditorTools
         public static CascudoDefinition Cascudo => AssetDatabase.LoadAssetAtPath<CascudoDefinition>(CascudoPath);
         public static VaganteDefinition Vagante => AssetDatabase.LoadAssetAtPath<VaganteDefinition>(VagantePath);
         public static ZangaoDefinition Zangao => AssetDatabase.LoadAssetAtPath<ZangaoDefinition>(ZangaoPath);
+        public static CarrapatoDefinition Carrapato => AssetDatabase.LoadAssetAtPath<CarrapatoDefinition>(CarrapatoPath);
+        public static RoedorDefinition Roedor => AssetDatabase.LoadAssetAtPath<RoedorDefinition>(RoedorPath);
+        public static GolemDefinition GolemAnciao => AssetDatabase.LoadAssetAtPath<GolemDefinition>(GolemAnciaoPath);
 
         // Material aditivo das linhas de aviso (trajetória, mira, anéis), visível dos dois lados
         public static Material LineMaterial
@@ -114,6 +120,38 @@ namespace Icaro.EditorTools
                 d.MaxHealth = 52f; d.Damage = 4f; d.AttackCooldown = 2.5f; d.ProjectileSpeed = 45f;
             });
 
+            // Carrapato de Cristal (só na Pedreira de Cristal, pelo QuarryObjective; fora das tabelas): pequeno, rápido,
+            // em bando de 3 a 5, pouca vida e mordida fraca; o perigo é reacender os veios
+            CreateIfMissing<CarrapatoDefinition>(CarrapatoPath, d =>
+            {
+                d.DisplayName = "Carrapato de Cristal";
+                d.MinArena = 1; d.MaxAlive = 9; d.GroupMin = 3; d.GroupMax = 5; d.CronitaValue = 1;
+                d.MaxHealth = 60f; d.Damage = 8f; d.AttackCooldown = 1.2f;
+                d.MovementMultiplierCap = 2.5f;
+            });
+
+            // Golem Ancião: mini-chefe do Elevador de Cristal (sala 7, LiftObjective.MiniBoss; fora das tabelas). Mesmo
+            // prefab do Golem, maior (CombatBalance.MiniBossScale), com o triplo da vida e golpes mais fortes
+            CreateIfMissing<GolemDefinition>(GolemAnciaoPath, d =>
+            {
+                d.DisplayName = "Golem Ancião";
+                d.MinArena = 99; d.MaxAlive = 1; d.CronitaValue = 30;
+                d.MaxHealth = 2600f; d.Damage = 55f; d.AttackCooldown = 4.2f;
+                d.ExplosionDamage = 20f; d.SlamDamage = 40f;
+                d.CrystalLine = true; // chuva de cristais, golpe só dele
+                d.MaxHitFraction = 1f; // sem limite de dano por acerto: escala normalmente (pedido do usuário em 2026-11-25)
+            });
+
+            // Roedor de Cristal (só na Pedreira de Cristal, pelo QuarryObjective; fora das tabelas): toupeira de vida
+            // média que caça o jogador com patadas curtas
+            CreateIfMissing<RoedorDefinition>(RoedorPath, d =>
+            {
+                d.DisplayName = "Roedor de Cristal";
+                d.MinArena = 1; d.MaxAlive = 6; d.GroupMin = 1; d.GroupMax = 2; d.CronitaValue = 1;
+                d.MaxHealth = 110f; d.Damage = 10f; d.AttackCooldown = 1.4f;
+                d.MovementMultiplierCap = 2.2f;
+            });
+
             BossKit kit = BossPrefabBuilder.BuildKit();
             EnsureBosses(kit);
 
@@ -162,7 +200,7 @@ namespace Icaro.EditorTools
             {
                 d.DisplayName = "Pé-de-Musgo"; d.MaxHealth = 5000f; d.Damage = 20f;
                 d.MoveSpeed = 3.2f; d.PreferredDistance = 13f; d.AttackGap = 1.7f;
-                d.PhaseTwoAt = 0.6f; d.PhaseThreeAt = 0.3f;
+                d.PhaseTwoAt = 0.75f; d.PhaseThreeAt = 0.3f;   // fases de 25%, 45% e 30% (pedido do usuário em 2026-11-21)
                 d.AttackColor = new Color(0.75f, 0.95f, 0.45f, 0.9f);
                 d.Reinforcements = new[] { Espinhento };
             });

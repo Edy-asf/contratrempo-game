@@ -18,7 +18,10 @@ namespace Icaro
 
         public static float SlowProgress { get; set; }
 
-        Volume m_SlowVolume, m_RewindVolume;
+        Volume m_SlowVolume, m_RewindVolume, m_BuffVolume;
+        Vignette m_BuffVignette;
+        ColorAdjustments m_BuffAdjust;
+        float m_BuffEnd = -99f, m_BuffLength = 1f, m_Buff;
         LensDistortion m_SlowLens, m_RewindLens;
         Vignette m_SlowVignette;
         RawImage m_Tape;
@@ -54,6 +57,14 @@ namespace Icaro
             rewind.Add<ChromaticAberration>(true).intensity.Override(1f);
             m_RewindLens = rewind.Add<LensDistortion>(true);
 
+            // Sobrecarga e Égide: borda da tela na cor da habilidade, um pouco de cor puxada e um pulso no começo
+            m_BuffVolume = CreateVolume("Volume_Habilidade", 60f, out VolumeProfile buff);
+            m_BuffAdjust = buff.Add<ColorAdjustments>(true);
+            m_BuffAdjust.saturation.Override(12f);
+            m_BuffVignette = buff.Add<Vignette>(true);
+            m_BuffVignette.intensity.Override(0.4f);
+            m_BuffVignette.smoothness.Override(0.55f);
+
             CreateTape();
         }
 
@@ -65,6 +76,8 @@ namespace Icaro
                 Destroy(m_SlowVolume.profile);
             if (m_RewindVolume && m_RewindVolume.profile)
                 Destroy(m_RewindVolume.profile);
+            if (m_BuffVolume && m_BuffVolume.profile)
+                Destroy(m_BuffVolume.profile);
         }
 
         Volume CreateVolume(string name, float priority, out VolumeProfile profile)
@@ -100,7 +113,8 @@ namespace Icaro
 
         public static void SlowBegin()
         {
-            UiSounds.Play(TimeSounds.SlowIn, 0.9f);
+            AudioClip slowIn = FxAudio.Clip("Habilidades/Folego_Entrar");
+            UiSounds.Play(slowIn ? slowIn : TimeSounds.SlowIn, 0.9f);
             SlowProgress = 0f;
             if (!s_Instance)
                 return;
@@ -111,7 +125,8 @@ namespace Icaro
 
         public static void SlowEnding()
         {
-            UiSounds.Play(TimeSounds.SlowOut, 0.8f);
+            AudioClip slowOut = FxAudio.Clip("Habilidades/Folego_Sair");
+            UiSounds.Play(slowOut ? slowOut : TimeSounds.SlowOut, 0.8f);
             if (s_Instance)
                 s_Instance.m_SlowEnding = true;
         }
@@ -138,6 +153,17 @@ namespace Icaro
             if (!s_Instance)
                 return;
             s_Instance.m_RewindAge = s_Instance.m_RewindLength;
+        }
+
+        // Habilidade com duração (Sobrecarga, Égide): a borda da tela fica na cor dela até acabar (pisca no último segundo)
+        public static void BuffBegin(Color color, float duration)
+        {
+            if (!s_Instance)
+                return;
+            s_Instance.m_BuffEnd = Time.time + duration;
+            s_Instance.m_BuffLength = duration;
+            s_Instance.m_BuffVignette.color.Override(color);
+            s_Instance.m_BuffAdjust.colorFilter.Override(Color.Lerp(Color.white, color, 0.18f));
         }
 
         // Um inimigo voltou à vida ou sumiu (surgiu dentro do trecho voltado)
@@ -169,6 +195,17 @@ namespace Icaro
             {
                 m_RewindVolume.weight = rewind * effects;
                 m_RewindLens.intensity.Override(u < 1f ? 0.3f * Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI) : 0f);
+            }
+
+            // Habilidade com duração (no relógio do jogador, como a recarga)
+            float left = m_BuffEnd - Time.time;
+            float buffTarget = left > 0f ? (left < 1f ? 0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * 18f) : 1f) : 0f;
+            m_Buff = Mathf.MoveTowards(m_Buff, buffTarget, dt * 6f);
+            if (m_BuffVolume)
+            {
+                float since = m_BuffLength - left;
+                m_BuffVignette.intensity.Override(0.38f + (since < 0.25f ? 0.25f * (1f - since / 0.25f) : 0f));
+                m_BuffVolume.weight = m_Buff * effects;
             }
 
             if (m_Tape && m_Tape.enabled)

@@ -30,6 +30,8 @@ namespace Icaro.EditorTools
                 s_Random = new System.Random(5181);
                 MoreValleyRuins();
                 EastSpring();
+                s_Random = new System.Random(5291);
+                CrystalCargo();   // planta v3: a carga de cristal caída na trilha de baixo
             }
             finally
             {

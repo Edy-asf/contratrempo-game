@@ -131,7 +131,7 @@ namespace Icaro
 
         void Update()
         {
-            GameObject player = m_ActorsManager ? m_ActorsManager.Player : null;
+            GameObject player = HoloDecoy.Redirect(gameObject, m_ActorsManager ? m_ActorsManager.Player : null);
             if (!player)
                 return;
 
@@ -156,7 +156,8 @@ namespace Icaro
         }
 
         bool CanAttack(GameObject player) =>
-            m_Controller.IsSeeingTarget && FlatDistance(player.transform.position) <= AttackRange;
+            (m_Controller.IsSeeingTarget || HoloDecoy.Targets(gameObject)) &&
+            FlatDistance(player.transform.position) <= AttackRange;
 
         void UpdateApproach(GameObject player, float multiplier)
         {

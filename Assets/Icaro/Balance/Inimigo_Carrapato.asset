@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b1b6eae1430716428fe321dec78b772, type: 3}
+  m_Name: Inimigo_Carrapato
+  m_EditorClassIdentifier: Assembly-CSharp::Icaro.CarrapatoDefinition
+  Prefab: {fileID: 6024893763134915963, guid: fc8c2e1ec31a8c6479c2c52d47582005, type: 3}
+  DisplayName: Carrapato de Cristal
+  MinArena: 1
+  MaxAlive: 9
+  RequiresHighSpawn: 0
+  GroupMin: 3
+  GroupMax: 5
+  Pooled: 0
+  MaxHealth: 60
+  Damage: 8
+  AttackCooldown: 1.2
+  ProjectileSpeed: 0
+  FaceTurnSpeed: 360
+  FaceAngle: 12
+  MovementMultiplierCap: 2.5
+  MaxHitFraction: 0
+  TimeReduction: 0
+  CronitaValue: 1
+  MoveSpeed: 6.2
+  VeinSearchRadius: 70
+  RelightTime: 3
+  PerVein: 2
+  AttackRange: 4.5
+  WindupDuration: 0.4
+  LeapTime: 0.35
+  LeapHeight: 1.1
+  LeapMaxDistance: 6
+  BiteRadius: 1.6

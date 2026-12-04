@@ -41,10 +41,29 @@ MonoBehaviour:
   TimeRewind: 0
   TimeSlice: 0.1
   TimeSliceReduction: 0.15
+  QuietFight: 0
+  LeapEntrance: 0
+  EntranceDistance: 35
+  EntranceWait: 1.5
+  EntranceRoarTime: 1.8
+  EntranceAirTime: 1.6
+  EntranceJumpHeight: 24
+  FightSecondsPerStep: 0
+  PhaseCeilings: {x: 0, y: 0, z: 0}
   Reinforcements: []
   ReinforcementQuota: -1
   ReinforcementAlive: -1
   ReinforcementsDieWithBoss: 1
+  InfiniteReinforcements: 0
+  ReinforcementRespawn: 0
+  Music:
+    Folder: 
+    Bpm: 170
+    BeatsPerBar: 4
+    TailBars: 3
+    Intro: 
+    Phases: []
+    Death: 
   RingCount: 3
   BulletsPerRing: 16
   BulletSpeed: 9

@@ -13,6 +13,9 @@ namespace Icaro
     {
         public static event Action<DamageInfo> OnDamage;
 
+        // Golpe no jogador barrado pela imortalidade (Égide): ponto do golpe e quem atacou (o escudo reage)
+        public static event Action<Vector3, GameObject> OnPlayerBlocked;
+
         struct HitContext
         {
             public bool Active;
@@ -46,10 +49,25 @@ namespace Icaro
             if (!target)
                 return;
 
+            // Eco Holográfico: golpes dos inimigos gastam a vida dele; os do jogador não contam
+            if (target.Health && target.Health.TryGetComponent(out HoloDecoy decoy))
+            {
+                if (!attacker || attacker != AbilityCombat.Player)
+                    decoy.Absorb(amount);
+                return;
+            }
+
             // Acelerador Térmico: inimigos em chamas (EnemyBurn) recebem mais dano de todas as fontes
             PlayerStats stats = PlayerStats.Instance;
             if (stats && EnemyBurn.Burning(target.Health))
                 amount *= 1f + stats.Get(PlayerStat.BurningVulnerability);
+
+            if (amount > 0f && target.Health)
+            {
+                var guard = target.Health.GetComponent<PlayerDefenses>();
+                if (guard && guard.IsImmortal)
+                    OnPlayerBlocked?.Invoke(point, attacker);
+            }
 
             HitContext previous = s_Context;
             s_Context = new HitContext
@@ -60,7 +78,7 @@ namespace Icaro
 
             // Dano contínuo atravessa a invulnerabilidade curta pós-acerto (PlayerDefenses)
             var defenses = continuous && target.Health ? target.Health.GetComponent<PlayerDefenses>() : null;
-            bool bypass = defenses && defenses.IsHitInvulnerable;
+            bool bypass = defenses && defenses.IsHitInvulnerable && !defenses.IsImmortal;
             if (bypass)
                 target.Health.Invincible = false;
             try

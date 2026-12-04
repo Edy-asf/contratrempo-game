@@ -724,6 +724,8 @@ MonoBehaviour:
   SlamDamage: 30
   SlamWarning: 0.9
   SlamCooldown: 3
+  CrystalMaterial: {fileID: 0}
+  CrystalColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   PreferredDistance: 18
   RepathInterval: 0.4
   TurnSharpness: 3

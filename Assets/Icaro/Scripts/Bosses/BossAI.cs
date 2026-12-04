@@ -258,13 +258,47 @@ namespace Icaro
 
             OnEntranceJump();
             yield return JumpTo(m_EntranceTarget, Definition.EntranceAirTime, Definition.EntranceJumpHeight);
-            if (Agent)
+            // Pousa no NavMesh mais perto (o meio da arena pode cair numa peça sem chão andável). O corpo vai para o
+            // ponto antes de ligar o agente, para ele nascer já no NavMesh; sem ponto nenhum, o agente fica desligado
+            // (as rotinas de andar conferem isOnNavMesh) em vez de ligar fora dele e dar erro a cada quadro.
+            Vector3 landed = m_EntranceTarget;
+            if (FindLanding(m_EntranceTarget, out Vector3 ground))
             {
-                Agent.enabled = true;
-                if (NavMesh.SamplePosition(m_EntranceTarget, out NavMeshHit hit, 6f, NavMesh.AllAreas))
-                    Agent.Warp(hit.position);
+                landed = ground;
+                transform.position = ground;
+                if (Agent)
+                {
+                    Agent.enabled = true;
+                    if (Agent.isOnNavMesh)
+                        Agent.Warp(ground);
+                }
             }
-            OnEntranceLanded(m_EntranceTarget);
+            else
+                Debug.LogWarning($"[Ícaro] {name}: nenhum NavMesh perto do pouso da entrada ({m_EntranceTarget}); " +
+                                 "o chefe fica parado. Gere o NavMesh da sala de novo.", this);
+            OnEntranceLanded(landed);
+        }
+
+        // Ponto do NavMesh para o pouso: perto do alvo (até 30 m), senão perto do jogador
+        static bool FindLanding(Vector3 target, out Vector3 point)
+        {
+            foreach (float radius in new[] { 6f, 15f, 30f })
+            {
+                if (NavMesh.SamplePosition(target, out NavMeshHit hit, radius, NavMesh.AllAreas))
+                {
+                    point = hit.position;
+                    return true;
+                }
+            }
+
+            if (BossTarget.Exists && NavMesh.SamplePosition(BossTarget.Feet, out NavMeshHit near, 12f, NavMesh.AllAreas))
+            {
+                point = near.position;
+                return true;
+            }
+
+            point = target;
+            return false;
         }
 
         // Rugido da entrada (cada chefe põe o próprio som e pose); o padrão estica o corpo

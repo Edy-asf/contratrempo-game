@@ -43,6 +43,21 @@ MonoBehaviour:
     Biome: "Arquip\xE9lago"
     Description: "Colosso de pedras angulosas que anda apoiado nos punhos. Mira um laser pelo n\xFAcleo ciano do peito, trava a mira e dispara; de perto, esmurra o ch\xE3o. Mude de lugar depois que a mira travar."
     Sprite: {fileID: 11400000, guid: 47efb9cf6a695574583f8c857de30603, type: 2}
+  - Definition: {fileID: 11400000, guid: c7efc0e6713971c49819b95661289da7, type: 2}
+    Boss: 0
+    Biome: Bosque
+    Description: "Bicho pequeno de casca escura com lascas de cristal lil\xE1s nas costas, que vive nas pedreiras. Vem em bando e corre para os veios quebrados para reacend\xEA-los; sem veio, morde num bote curto. Mate os que est\xE3o grudados num veio antes que ele volte a brilhar."
+    Sprite: {fileID: 11400000, guid: 825cde88ae6f018409f6e04da44ac268, type: 2}
+  - Definition: {fileID: 11400000, guid: 025c26a76deec4140927d748ee0a3937, type: 2}
+    Boss: 0
+    Biome: Bosque
+    Description: "Toupeira gorda de m\xE3os de cavar, com cristais lil\xE1s nas costas, que vive nas pedreiras dos mineiros. Sai do ch\xE3o perto de voc\xEA, persegue sem parar e ergue as garras antes da patada: saia da frente quando elas subirem."
+    Sprite: {fileID: 11400000, guid: 918752add374b6044912a0d39024921f, type: 2}
+  - Definition: {fileID: 11400000, guid: 03b9675e95c1d13488c0880be306696d, type: 2}
+    Boss: 1
+    Biome: Bosque
+    Description: "O mais velho dos golens da mina: pedra escura rachada pela luz lil\xE1s do n\xFAcleo e cristal rompendo as costas. Desperta do ch\xE3o quando o elevador de cristal est\xE1 na metade da subida. Al\xE9m do laser e da pancada, bate o punho e faz brotar uma fileira de agulhas de cristal at\xE9 voc\xEA: quando a trilha acender no ch\xE3o, saia de lado. O elevador n\xE3o basta; ele precisa cair."
+    Sprite: {fileID: 11400000, guid: 9564bba21cbb4bb4699f4a650ac9a15b, type: 2}
   - Definition: {fileID: 11400000, guid: aecf92deba43c844887dbb72583832e0, type: 2}
     Boss: 1
     Biome: Bosque

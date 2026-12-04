@@ -13,10 +13,49 @@ MonoBehaviour:
   m_Name: MusicSettings
   m_EditorClassIdentifier: Assembly-CSharp::Icaro.MusicSettings
   Tracks:
-  - Biome: 
+  - Biome: Bosque
+    Rooms:
+    - 1
+    - 2
     Clip: {fileID: 0}
+    Resource: Musica/Bosque/FightingThroughTimeAndSpace1
+    Bpm: 172
+  - Biome: Bosque
+    Rooms:
+    - 3
+    - 4
+    Clip: {fileID: 0}
+    Resource: Musica/Bosque/FightingThroughTimeAndSpace2
+    Bpm: 115
+  - Biome: Bosque
+    Rooms:
+    - 5
+    Clip: {fileID: 0}
+    Resource: Musica/Bosque/VerdantDial
+    Bpm: 150
+    EndAt: 188.6
+    Loop: 0
+  - Biome: Bosque
+    Rooms:
+    - 6
+    Clip: {fileID: 0}
+    Resource: Musica/Bosque/UndergrowthProtocol
+    Bpm: 160
+    EndAt: 147
+    Loop: 0
+  - Biome: Bosque
+    Rooms:
+    - 7
+    Clip: {fileID: 0}
+    Resource: Musica/Bosque/AlmostThereButNotReally
+    Bpm: 172
+    EndAt: 147.2
+    Loop: 0
+  - Biome: 
+    Rooms: []
+    Clip: {fileID: 0}
+    Resource: 
     Bpm: 128
-    Bars: 16
   Volume: 0.45
   PitchAtMax: 1.35
   ClockAtStart: 0.35

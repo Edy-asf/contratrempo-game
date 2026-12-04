@@ -141,6 +141,9 @@ namespace Icaro
         Vector3 Aim(Vector3 direction)
         {
             WeaponAimMode mode = Definition ? Definition.AimMode : WeaponAimMode.Homing;
+            // Sobrecarga: até a arma sem assistência (Liberdade) sai apontada para o alvo
+            if (mode == WeaponAimMode.None && PlayerAbilities.OverdriveActive)
+                mode = WeaponAimMode.AimOnly;
             if (!Assist || mode == WeaponAimMode.None)
                 return direction;
 
@@ -265,7 +268,7 @@ namespace Icaro
                     return true;
                 }
 
-                if (!IsHitValid(hit.collider))
+                if (!IsHitValid(hit.collider) || HoloDecoy.IsDecoy(hit.collider))
                     continue;
 
                 var damageable = hit.collider.GetComponent<Damageable>();
@@ -279,6 +282,7 @@ namespace Icaro
                 // Domo da arena: ondula onde o tiro bate (e o tiro para, como numa parede)
                 if (!health && hit.collider.TryGetComponent(out ArenaDome dome))
                     dome.Ripple(point);
+                m_HitCollider = hit.collider;
                 HitResponse response = health
                     ? OnEnemyHit(damageable, health, point, normal)
                     : OnWallHit(point, normal, hit.collider);
@@ -362,7 +366,65 @@ namespace Icaro
                 procCoefficient: ProcCoefficient);
         }
 
+        Collider m_HitCollider;
+
+        // Superfície do acerto, pelo colisor (inimigo, cristal, planta, metal ou pedra), para o efeito e o som
+        static FxLibrary.Surface SurfaceOf(Collider collider, out bool enemy)
+        {
+            enemy = false;
+            if (!collider)
+                return FxLibrary.Surface.Stone;
+            if (collider.GetComponentInParent<Damageable>())
+            {
+                enemy = true;
+                var reaction = collider.GetComponentInParent<HitReaction>();
+                return reaction && reaction.CrystalDeath ? FxLibrary.Surface.Crystal : FxLibrary.Surface.Plant;
+            }
+
+            if (collider.GetComponent<ArenaDome>())
+                return FxLibrary.Surface.Energy;
+            string name = collider.name;
+            Renderer renderer = collider.GetComponent<Renderer>();
+            string material = renderer && renderer.sharedMaterial ? renderer.sharedMaterial.name : "";
+            string key = name + " " + material;
+            if (key.Contains("Cristal") || key.Contains("Crystal"))
+                return FxLibrary.Surface.Crystal;
+            if (key.Contains("Arvore") || key.Contains("Tronco") || key.Contains("Raiz") || key.Contains("Planta") ||
+                key.Contains("Musgo") || key.Contains("Madeira"))
+                return FxLibrary.Surface.Plant;
+            if (key.Contains("Metal") || key.Contains("Ferro") || key.Contains("Elevador") || key.Contains("Maquina"))
+                return FxLibrary.Surface.Metal;
+            return FxLibrary.Surface.Stone;
+        }
+
+        // Paleta dos tiros do jogador (ciano da Agulha; armas trocam pelo ImpactPalette)
+        public string ImpactPalette = "Cyan";
+
         protected void SpawnImpact(Vector3 point, Vector3 normal, bool sound)
+        {
+            Collider collider = m_HitCollider;
+            m_HitCollider = null;
+            FxLibrary.Surface surface = SurfaceOf(collider, out bool enemy);
+            FxPalette palette = ImpactPalette == "Amber" ? FxPalette.Amber
+                : ImpactPalette == "Blue" ? FxPalette.Blue
+                : ImpactPalette == "Lilac" ? FxPalette.Lilac : FxPalette.Cyan;
+            FxLibrary.Impact(point, normal, surface, palette, enemy ? 0.8f : 1f);
+            if (sound)
+            {
+                string clip = surface switch
+                {
+                    FxLibrary.Surface.Crystal => "Efeitos/Impacto_Cristal",
+                    FxLibrary.Surface.Plant => "Efeitos/Impacto_Planta",
+                    FxLibrary.Surface.Metal or FxLibrary.Surface.Energy => "Efeitos/Impacto_Metal",
+                    _ => "Efeitos/Impacto_Pedra",
+                };
+                FxAudio.Play3D(clip, point, enemy ? 0.55f : 0.7f, 1f, 3f, 0.08f);
+                return;
+            }
+        }
+
+        // Efeito antigo do prefab (sem uso desde 2026-11-27; o campo ImpactVfx fica para não quebrar os prefabs)
+        void SpawnPrefabImpact(Vector3 point, Vector3 normal, bool sound)
         {
             if (ImpactVfx)
             {

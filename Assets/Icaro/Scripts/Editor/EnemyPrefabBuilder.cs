@@ -22,6 +22,8 @@ namespace Icaro.EditorTools
         public const string VagantePath = IcaroAssetUtility.PrefabsFolder + "/Vagante.prefab";
         public const string VaganteProjectilePath = IcaroAssetUtility.PrefabsFolder + "/Projectile_Vagante.prefab";
         public const string ZangaoPath = IcaroAssetUtility.PrefabsFolder + "/Zangao.prefab";
+        public const string CarrapatoPath = IcaroAssetUtility.PrefabsFolder + "/Carrapato.prefab";
+        public const string RoedorPath = IcaroAssetUtility.PrefabsFolder + "/Roedor.prefab";
         public const string SpikeProjectilePath = IcaroAssetUtility.PrefabsFolder + "/Projectile_Espinho.prefab";
 
         const string k_HoverBotSource = "Assets/FPS/Prefabs/Enemies/Enemy_HoverBot.prefab";
@@ -56,6 +58,8 @@ namespace Icaro.EditorTools
             BuildCascudo(reference);
             BuildVagante(reference);
             BuildZangao();
+            BuildCarrapato(reference);
+            BuildRoedor(reference);
             GolemPrefabBuilder.Build();
 
             // O RoomManager instancia o prefab ligado a cada ficha
@@ -65,7 +69,10 @@ namespace Icaro.EditorTools
             CombatAssetsBuilder.Link(CombatAssetsBuilder.Cascudo, CascudoPath);
             CombatAssetsBuilder.Link(CombatAssetsBuilder.Vagante, VagantePath);
             CombatAssetsBuilder.Link(CombatAssetsBuilder.Zangao, ZangaoPath);
+            CombatAssetsBuilder.Link(CombatAssetsBuilder.Carrapato, CarrapatoPath);
+            CombatAssetsBuilder.Link(CombatAssetsBuilder.Roedor, RoedorPath);
             CombatAssetsBuilder.Link(CombatAssetsBuilder.Golem, GolemPrefabBuilder.GolemPath);
+            CombatAssetsBuilder.Link(CombatAssetsBuilder.GolemAnciao, GolemPrefabBuilder.AnciaoPath);
             AssetDatabase.SaveAssets();
         }
 
@@ -236,6 +243,87 @@ namespace Icaro.EditorTools
             AddHitReaction(root, recoil: 0.12f, centerHeight: 0.7f, burstScale: 1.3f);
 
             Save(root, CascudoPath);
+        }
+
+        // Carrapato de Cristal: pequeno e baixo, visual em sprite (Art/Sprites/Inimigos/Carrapato); sem a folha, um corpo
+        // achatado de primitivas com lascas de cristal
+        static void BuildCarrapato(EnemyController reference)
+        {
+            CarrapatoDefinition definition = CombatAssetsBuilder.Carrapato;
+            Material body = IcaroMaterials.GetOrCreate("Carrapato_Corpo", new Color(0.16f, 0.12f, 0.22f));
+            Material crystal = IcaroMaterials.GetOrCreate("Carrapato_Cristal", new Color(0.7f, 0.45f, 1f),
+                new Color(1.2f, 0.6f, 2.2f));
+
+            GameObject root = CreateEnemyRoot("Carrapato", reference, body, definition.MaxHealth, height: 0.8f,
+                detectionRange: 60f, attackRange: definition.AttackRange);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0.4f, 0f);
+            box.size = new Vector3(1f, 0.8f, 1.2f);
+            root.AddComponent<Damageable>();
+            ConfigureAgent(root, radius: 0.45f, height: 0.8f, speed: definition.MoveSpeed, acceleration: 30f,
+                stoppingDistance: 0.4f);
+
+            EnemySpriteSet sprites = EnemySpriteImporter.SetFor("Carrapato");
+            root.AddComponent<CarrapatoAI>();
+            if (sprites)
+                AddSpriteVisual(root, sprites);
+            else
+            {
+                var visual = new GameObject("Visual").transform;
+                visual.SetParent(root.transform, false);
+                Part(PrimitiveType.Sphere, "Corpo", visual, new Vector3(0f, 0.35f, 0f), new Vector3(0.9f, 0.45f, 1.1f), body);
+                Part(PrimitiveType.Sphere, "Cabeca", visual, new Vector3(0f, 0.3f, 0.6f), new Vector3(0.35f, 0.25f, 0.3f), body);
+                for (int i = -1; i <= 1; i++)
+                    Part(PrimitiveType.Cube, "Lasca", visual, new Vector3(i * 0.22f, 0.7f, -0.1f),
+                        new Vector3(0.1f, 0.35f, 0.1f), crystal);
+            }
+
+            AddEmptyWeapon(root, root.transform, new Vector3(0f, 0.3f, 0.6f));
+            AddStats(root, definition);
+            AddHitReaction(root, recoil: 0.25f, centerHeight: 0.35f, burstScale: 0.7f);
+            Save(root, CarrapatoPath);
+        }
+
+        // Roedor de Cristal: toupeira baixa, visual em sprite (Art/Sprites/Inimigos/Roedor); sem a folha, um corpo
+        // redondo de primitivas com as mãos de cavar e lascas de cristal
+        static void BuildRoedor(EnemyController reference)
+        {
+            RoedorDefinition definition = CombatAssetsBuilder.Roedor;
+            Material body = IcaroMaterials.GetOrCreate("Roedor_Corpo", new Color(0.2f, 0.16f, 0.26f));
+            Material crystal = IcaroMaterials.GetOrCreate("Carrapato_Cristal", new Color(0.7f, 0.45f, 1f),
+                new Color(1.2f, 0.6f, 2.2f));
+
+            GameObject root = CreateEnemyRoot("Roedor", reference, body, definition.MaxHealth, height: 0.7f,
+                detectionRange: 60f, attackRange: definition.AttackRange);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0.35f, 0.05f);
+            box.size = new Vector3(0.95f, 0.7f, 1.2f);
+            root.AddComponent<Damageable>();
+            ConfigureAgent(root, radius: 0.5f, height: 0.7f, speed: definition.MoveSpeed, acceleration: 24f,
+                stoppingDistance: 0.4f);
+
+            EnemySpriteSet sprites = EnemySpriteImporter.SetFor("Roedor");
+            root.AddComponent<RoedorAI>();
+            if (sprites)
+                AddSpriteVisual(root, sprites);
+            else
+            {
+                var visual = new GameObject("Visual").transform;
+                visual.SetParent(root.transform, false);
+                Part(PrimitiveType.Sphere, "Corpo", visual, new Vector3(0f, 0.32f, 0f), new Vector3(0.9f, 0.6f, 1.05f), body);
+                Part(PrimitiveType.Sphere, "Cabeca", visual, new Vector3(0f, 0.28f, 0.55f), new Vector3(0.4f, 0.32f, 0.45f), body);
+                foreach (float s in new[] { -1f, 1f })
+                    Part(PrimitiveType.Cube, "Mao", visual, new Vector3(s * 0.38f, 0.1f, 0.5f),
+                        new Vector3(0.22f, 0.08f, 0.3f), body);
+                for (int i = -1; i <= 1; i++)
+                    Part(PrimitiveType.Cube, "Lasca", visual, new Vector3(i * 0.2f, 0.68f, -0.1f),
+                        new Vector3(0.1f, 0.3f, 0.1f), crystal);
+            }
+
+            AddEmptyWeapon(root, root.transform, new Vector3(0f, 0.3f, 0.6f));
+            AddStats(root, definition);
+            AddHitReaction(root, recoil: 0.2f, centerHeight: 0.35f, burstScale: 0.8f);
+            Save(root, RoedorPath);
         }
 
         // Vagante: humanoide (cápsula com cabeça) segurando uma arma de primitivas. O visual fica no filho "Visual";

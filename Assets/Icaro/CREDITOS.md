@@ -62,3 +62,9 @@ código para o projeto em 2026-11-19 (fonte em `ArteFonte/Musica/Codigo/the_end_
   (https://github.com/musescore/MuseScore, `share/sound/FluidR3Mono_GM.sf3`), licença MIT.
 
 Música da luta do Pé-de-Musgo (`Assets/Icaro/Resources/Musica/Chefes/PeDeMusgo/ChefeBosque_*.wav`), composta em código para o projeto em 2026-11-20 (fonte em `ArteFonte/Musica/Codigo/bosque/chefe_trechos.py`, que usa os outros scripts da pasta e o `batalha/batalha_fm_orgao.py`); tudo sintetizado em código (numpy, scipy e os efeitos do pedalboard, licença GPL-3.0, usado só como ferramenta), sem amostras de terceiros.
+
+Sons das habilidades, impactos, mortes e tiros dos inimigos (`Assets/Icaro/Resources/Sons/Habilidades`, `Efeitos` e
+`Inimigos`, gerados em 2026-11-27 por `ArteFonte/Sons/gerar_sons.py`): bases processadas (tom, filtros, reverberação,
+mistura com síntese em código) dos pacotes de Kenney (https://kenney.nl):
+- Sci-fi Sounds (https://kenney.nl/assets/sci-fi-sounds), Kenney, licença CC0 1.0.
+- Impact Sounds (https://kenney.nl/assets/impact-sounds), Kenney, licença CC0 1.0.

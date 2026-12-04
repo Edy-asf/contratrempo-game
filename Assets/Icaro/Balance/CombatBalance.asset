@@ -214,6 +214,11 @@ MonoBehaviour:
   BossHealthMultiplier: 1
   BossDamageMultiplier: 1
   BossScale: 1
+  VeinBlastDamage: 160
+  VeinBlastRadius: 6.5
+  VeinChainDelay: 0.18
+  MiniBossAt: 0.5
+  MiniBossScale: 1.6
   EliteMaterial: {fileID: 2100000, guid: 811d9c1ed6ccbaa4584ef0220cc7627c, type: 2}
   EliteChanceByRoom:
     serializedVersion: 2
@@ -268,6 +273,7 @@ MonoBehaviour:
   Shop: {fileID: 11400000, guid: 686d477454adaf44a882c176dd3ac87e, type: 2}
   Items: {fileID: 11400000, guid: 9c64be95b20b2e242b10f052387c2f20, type: 2}
   PlayerMaxHealth: 125
+  PlayerSpeedMultiplier: 0.7
   PlayerHeight: 2
   PlayerEyeHeight: 1.8
   PlayerBaseRegen: 1
@@ -311,6 +317,6 @@ MonoBehaviour:
   SlideChainBonus: 1.5
   SlideChainWindow: 0.5
   SlideSpeedCapRatio: 1.6
-  MaxHitFraction: 0.2
-  HeavyMaxHitFraction: 0.25
+  MaxHitFraction: 1
+  HeavyMaxHitFraction: 1
   HitInvulnerability: 0.3

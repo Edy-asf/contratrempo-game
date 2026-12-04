@@ -13,6 +13,8 @@ namespace Icaro.EditorTools
         {
             IcaroAssetUtility.EnsureFolder(k_Folder);
             GetOrCreate("Domo_Arena", "Icaro/ArenaDome");
+            // Barreira de areia da sala da ampulheta (sala 6 do Bosque)
+            GetOrCreate("Domo_Areia", "Icaro/SandBarrier");
 
             Material shards = GetOrCreate("Domo_Estilhacos", "Universal Render Pipeline/Particles/Unlit");
             if (shards)

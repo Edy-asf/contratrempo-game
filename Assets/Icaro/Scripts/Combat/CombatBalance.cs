@@ -157,6 +157,23 @@ namespace Icaro
         [Tooltip("Escala extra do modelo do chefe (o prefab já tem o tamanho dele)")]
         public float BossScale = 1f;
 
+        [Header("Salas com objetivo (Bosque)")]
+        [Tooltip("Pedreira de Cristal: dano da explosão de um veio quebrado a tiros nos inimigos em volta (a 1,0x, " +
+                 "antes da escala por sala; não fere o jogador)")]
+        public float VeinBlastDamage = 160f;
+
+        [Tooltip("Raio da explosão de um veio (m); outro veio aceso dentro dele estoura em cadeia")]
+        public float VeinBlastRadius = 6.5f;
+
+        [Tooltip("Atraso entre um veio e o próximo na reação em cadeia (s)")]
+        public float VeinChainDelay = 0.18f;
+
+        [Tooltip("Elevador de Cristal: em que ponto da subida o Golem Ancião sai do chão (0 a 1)")]
+        [Range(0f, 1f)] public float MiniBossAt = 0.5f;
+
+        [Tooltip("Tamanho do Golem Ancião em relação ao Golem comum")]
+        public float MiniBossScale = 1.6f;
+
         [Header("Elites")]
         [Tooltip("Material aditivo do anel e do losango dos elites")]
         public Material EliteMaterial;
@@ -281,11 +298,12 @@ namespace Icaro
         [Min(1f)] public float SlideSpeedCapRatio = 1.6f;
 
         [Header("Justiça")]
-        [Tooltip("Fração máxima da vida máxima do jogador que um golpe ou projétil comum tira de uma vez")]
-        [Range(0.01f, 1f)] public float MaxHitFraction = 0.2f;
+        [Tooltip("Fração máxima da vida máxima do jogador que um golpe ou projétil comum tira de uma vez (1 = sem " +
+                 "limite; desde 2026-11-25, pedido do usuário, o dano dos inimigos escala normalmente)")]
+        [Range(0.01f, 1f)] public float MaxHitFraction = 1f;
 
-        [Tooltip("Mesmo limite para ataques pesados: laser do Golem e chefes")]
-        [Range(0.01f, 1f)] public float HeavyMaxHitFraction = 0.25f;
+        [Tooltip("Mesmo limite para ataques pesados: laser do Golem e chefes (1 = sem limite)")]
+        [Range(0.01f, 1f)] public float HeavyMaxHitFraction = 1f;
 
         [Tooltip("Segundos de invulnerabilidade do jogador depois de levar dano (dano contínuo ignora)")]
         [Min(0f)] public float HitInvulnerability = 0.3f;

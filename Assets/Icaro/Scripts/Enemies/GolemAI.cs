@@ -23,6 +23,7 @@ namespace Icaro
             Lock,
             Fire,
             SlamWarning,
+            CrystalWindup,
         }
 
         [Header("Partes")]
@@ -48,6 +49,10 @@ namespace Icaro
         public float SlamDamage = 30f;
         public float SlamWarning = 0.9f;
         public float SlamCooldown = 3f;
+
+        [Header("Chuva de cristais (Golem Ancião; valores da ficha)")]
+        public Material CrystalMaterial;
+        public Color CrystalColor = new Color(0.75f, 0.45f, 1f, 1f);
 
         [Header("Movimento (sem ficha)")]
         public float PreferredDistance = 18f;
@@ -100,6 +105,7 @@ namespace Icaro
                     case State.Fire:
                         return SpriteAction.Attack;
                     case State.SlamWarning:
+                    case State.CrystalWindup:
                         return SpriteAction.Windup2;
                 }
 
@@ -121,6 +127,7 @@ namespace Icaro
                     case State.Lock:
                         return 0.85f + 0.15f * state;
                     case State.SlamWarning:
+                    case State.CrystalWindup:
                         return state;
                     case State.Move:
                         if (CombatTiming.Now - m_SlamTime < k_SlamShow)
@@ -150,6 +157,9 @@ namespace Icaro
         float m_NextSlamTime;
         float m_NextRepathTime;
         float m_ExplosionScale = 1f;
+        GolemDefinition m_Golem;
+        float m_CrystalDamage;
+        float m_NextCrystalTime;
 
         void Start()
         {
@@ -165,6 +175,8 @@ namespace Icaro
                 LaserCooldown = stats.AttackCooldown;
                 if (stats.Definition is GolemDefinition golem)
                 {
+                    m_Golem = golem;
+                    m_CrystalDamage = stats.ScaleDamage(golem.CrystalDamage);
                     LaserRange = golem.LaserRange;
                     AimDuration = golem.AimDuration;
                     LockDuration = golem.LockDuration;
@@ -204,6 +216,7 @@ namespace Icaro
 
             // Primeiro tiro só depois de um respiro
             m_NextLaserTime = CombatTiming.Now + CombatTiming.Scaled(1.5f);
+            m_NextCrystalTime = CombatTiming.Now + CombatTiming.Scaled(3f);
         }
 
         void OnDestroy()
@@ -216,7 +229,8 @@ namespace Icaro
 
         void Update()
         {
-            GameObject player = m_ActorsManager ? m_ActorsManager.Player : null;
+            // Eco Holográfico: atraído, persegue e ataca o holograma
+            GameObject player = HoloDecoy.Redirect(gameObject, m_ActorsManager ? m_ActorsManager.Player : null);
             if (!player)
                 return;
 
@@ -243,6 +257,9 @@ namespace Icaro
                 case State.SlamWarning:
                     UpdateSlamWarning(player);
                     break;
+                case State.CrystalWindup:
+                    UpdateCrystalWindup(player);
+                    break;
             }
         }
 
@@ -258,7 +275,13 @@ namespace Icaro
                 return;
             }
 
-            bool seeing = m_Controller.IsSeeingTarget;
+            bool seeing = m_Controller.IsSeeingTarget || HoloDecoy.Targets(gameObject);
+            if (ShouldCrystal(seeing, distance))
+            {
+                EnterCrystal();
+                return;
+            }
+
             if (seeing && distance <= LaserRange && CombatTiming.Now >= m_NextLaserTime)
             {
                 m_Agent.isStopped = true;
@@ -362,11 +385,11 @@ namespace Icaro
 
         void FireLaser()
         {
-            GameObject player = m_ActorsManager.Player;
+            GameObject player = HoloDecoy.Redirect(gameObject, m_ActorsManager.Player);
             bool playerHit = false;
             m_BeamEnd = CastBeam(m_LockedDirection, out Collider hitCollider);
 
-            if (hitCollider && hitCollider.GetComponentInParent<PlayerCharacterController>())
+            if (hitCollider && HoloDecoy.IsPlayerOrDecoy(hitCollider))
             {
                 var damageable = hitCollider.GetComponentInParent<Damageable>();
                 if (damageable)
@@ -493,6 +516,61 @@ namespace Icaro
                 AudioUtility.CreateSFX(SlamSound, transform.position, AudioUtility.AudioGroups.Impact, 1f, 10f);
 
             m_NextSlamTime = CombatTiming.Now + CombatTiming.Scaled(SlamCooldown);
+            EnterState(State.Move, 0f);
+        }
+
+        // ---------- chuva de cristais (Golem Ancião) ----------
+
+        bool ShouldCrystal(bool seeing, float distance) =>
+            m_Golem && m_Golem.CrystalLine && seeing && CombatTiming.Now >= m_NextCrystalTime &&
+            distance >= m_Golem.CrystalMinRange && distance <= m_Golem.CrystalMaxRange;
+
+        // Ergue os punhos (o mesmo quadro da pancada) e vira para o jogador
+        void EnterCrystal()
+        {
+            float windup = CombatTiming.Warning(m_Golem.CrystalWindup);
+            EnterState(State.CrystalWindup, windup);
+            ThreatSignals.Report(transform, windup + CombatTiming.Warning(m_Golem.CrystalWarning) + 0.4f);
+            if (m_Agent.isOnNavMesh)
+            {
+                m_Agent.isStopped = true;
+                m_Agent.ResetPath();
+            }
+
+            EnemySounds.Play(EnemySounds.GolemEmerge, transform.position, 0.6f, 1.4f, 0.05f, 30f);
+        }
+
+        void UpdateCrystalWindup(GameObject player)
+        {
+            TurnBody(AimPoint(player), FaceTurnSpeed);
+            if (Torso)
+                Torso.localPosition = m_TorsoBasePosition +
+                                      Vector3.up * (k_TorsoLift * Mathf.Clamp01(m_StateTime / m_StateDuration));
+            if (m_StateTime < m_StateDuration)
+                return;
+
+            if (Torso)
+                Torso.localPosition = m_TorsoBasePosition;
+
+            // Bate no chão: a fileira sai do golem até além de onde o jogador está agora
+            Vector3 from = transform.position;
+            Vector3 to = player.transform.position;
+            Vector3 flat = Vector3.ProjectOnPlane(to - from, Vector3.up);
+            if (flat.sqrMagnitude > 0.01f)
+                to += flat.normalized * m_Golem.CrystalOvershoot;
+            CrystalSpikeLine.Play(gameObject, from, to, m_CrystalDamage, m_Golem.CrystalRadius,
+                m_Golem.CrystalSpacing, m_Golem.CrystalSpeed, CombatTiming.Warning(m_Golem.CrystalWarning),
+                LineMaterial, CrystalMaterial, CrystalColor);
+
+            SpawnImpact(transform.position, 1.2f * m_ExplosionScale);
+            m_SlamTime = CombatTiming.Now;
+            if (SlamSound)
+                AudioUtility.CreateSFX(SlamSound, transform.position, AudioUtility.AudioGroups.Impact, 1f, 10f);
+            CameraShake.AddTrauma(0.35f);
+
+            m_NextCrystalTime = CombatTiming.Now + CombatTiming.Scaled(m_Golem.CrystalCooldown);
+            // o laser espera um pouco depois do golpe, para não vir tudo junto
+            m_NextLaserTime = Mathf.Max(m_NextLaserTime, CombatTiming.Now + CombatTiming.Scaled(1.5f));
             EnterState(State.Move, 0f);
         }
 

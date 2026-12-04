@@ -222,9 +222,7 @@ namespace Icaro.EditorTools
                 StairHeights();
                 Piece("Escadaria", new Vector3((k_StairX0 + k_StairX1) * 0.5f, s_StairBottom, k_StairSouth + 2f * k_StairLane),
                     BuildCliffStairs);
-                River plateau = s_Rivers.Find(river => river.Plateau);
-                if (plateau != null)
-                    Piece("Cachoeira", OnSurface(CellToWorld(plateau.Points[plateau.Points.Count - 1])), BuildWaterfall);
+                // As cachoeiras (a do platô e a do paredão) saíram em 2026-11-21, pedido do usuário
                 BuildCliffFoot();
                 BuildValleyRuins();
                 BuildCamp();

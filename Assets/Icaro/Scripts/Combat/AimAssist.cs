@@ -67,7 +67,8 @@ namespace Icaro
             Vector3 origin = weapon && weapon.WeaponMuzzle ? weapon.WeaponMuzzle.position : transform.position;
             // Arma sem assistência (Liberdade): os colchetes não travam em ninguém
             var icaro = weapon ? weapon.GetComponent<IcaroWeapon>() : null;
-            bool assisted = !icaro || !icaro.Definition || icaro.Definition.AimMode != WeaponAimMode.None;
+            bool assisted = !icaro || !icaro.Definition || icaro.Definition.AimMode != WeaponAimMode.None ||
+                            PlayerAbilities.OverdriveActive;
             PreviewTarget = assisted ? FindTarget(origin) : null;
             UnderCrosshair = GameSettings.CrosshairTargetTint ? DirectHit() : null;
         }

@@ -11,6 +11,11 @@ namespace Icaro.EditorTools
     public static class GolemPrefabBuilder
     {
         public const string GolemPath = IcaroAssetUtility.PrefabsFolder + "/Golem.prefab";
+
+        // Golem Ancião (mini-chefe da sala 7): o mesmo corpo com o desenho próprio (GolemAnciaoArt), núcleo e laser
+        // lilás e a chuva de cristais (GolemDefinition.CrystalLine)
+        public const string AnciaoPath = IcaroAssetUtility.PrefabsFolder + "/GolemAnciao.prefab";
+        static readonly Color k_Lilac = new Color(0.75f, 0.45f, 1f);
         const string k_HoverBotSource = "Assets/FPS/Prefabs/Enemies/Enemy_HoverBot.prefab";
         const string k_ImpactVfx = "Assets/FPS/Prefabs/VFX/VFX_Explosion.prefab";
         const string k_AimSound = "Assets/FPS/Audio/SFX/Weapons/Launcher_Charge_BuildUp.wav";
@@ -22,18 +27,22 @@ namespace Icaro.EditorTools
         const float k_Radius = 1.1f;
         const float k_Speed = 2.2f;
 
-        public static bool Build()
+        public static bool Build() =>
+            Build(CombatAssetsBuilder.Golem, "Golem", GolemPath, false) &
+            Build(CombatAssetsBuilder.GolemAnciao, "GolemAnciao", AnciaoPath, true);
+
+        static bool Build(GolemDefinition definition, string spriteKey, string path, bool ancient)
         {
             var hoverBot = AssetDatabase.LoadAssetAtPath<GameObject>(k_HoverBotSource);
             EnemyController reference = hoverBot ? hoverBot.GetComponent<EnemyController>() : null;
-            GolemDefinition definition = CombatAssetsBuilder.Golem;
             if (!reference || !definition)
                 return false;
 
             GameObject model = ModelLibrary.LoadModel(k_Group, k_Model);
             Material stone = model ? ConfigureMaterials() : PlaceholderMaterials(out _, out _);
 
-            GameObject root = EnemyPrefabBuilder.CreateEnemyRoot("Golem", reference, stone, definition.MaxHealth,
+            GameObject root = EnemyPrefabBuilder.CreateEnemyRoot(ancient ? "GolemAnciao" : "Golem", reference, stone,
+                definition.MaxHealth,
                 height: k_Height, detectionRange: 50f, attackRange: definition.LaserRange);
             EnemyPrefabBuilder.AddCapsule(root, radius: k_Radius, height: k_Height);
             EnemyPrefabBuilder.ConfigureAgent(root, radius: k_Radius, height: k_Height, speed: k_Speed, acceleration: 4f,
@@ -43,7 +52,7 @@ namespace Icaro.EditorTools
 
             Transform torso;
             Transform muzzle;
-            EnemySpriteSet sprites = EnemySpriteImporter.SetFor("Golem");
+            EnemySpriteSet sprites = EnemySpriteImporter.SetFor(spriteKey);
             if (sprites)
             {
                 // Sprite: o visual é desenhado; o tronco que gira para mirar e a origem do laser viram pontos vazios
@@ -86,6 +95,13 @@ namespace Icaro.EditorTools
             ai.AimSound = AssetDatabase.LoadAssetAtPath<AudioClip>(k_AimSound);
             ai.FireSound = AssetDatabase.LoadAssetAtPath<AudioClip>(k_FireSound);
             ai.SlamSound = ai.FireSound;
+            if (ancient)
+            {
+                ai.BeamColor = new Color(0.85f, 0.65f, 1f, 1f);
+                ai.CrystalColor = k_Lilac;
+                ai.CrystalMaterial = IcaroMaterials.GetOrCreate("GolemAnciao_Cristal", new Color(0.55f, 0.3f, 0.85f),
+                    k_Lilac * 2.2f, 0.85f);
+            }
 
             // Brilho do núcleo no ambiente (luz pequena, só em tempo real)
             Transform core = muzzle ? muzzle.parent : null;
@@ -95,13 +111,13 @@ namespace Icaro.EditorTools
                 light.transform.SetParent(core, false);
                 light.transform.localPosition = new Vector3(0f, 0f, 0.4f);
                 light.type = LightType.Point;
-                light.color = new Color(0.2f, 0.9f, 1f);
+                light.color = ancient ? k_Lilac : new Color(0.2f, 0.9f, 1f);
                 light.range = 7f;
                 light.intensity = 3f;
                 light.shadows = LightShadows.None;
             }
 
-            IcaroPrefabBuilder.SavePrefab(root, GolemPath);
+            IcaroPrefabBuilder.SavePrefab(root, path);
             return true;
         }
 

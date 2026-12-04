@@ -148,6 +148,10 @@ namespace Icaro
         {
             if (s_Clips.TryGetValue(name, out AudioClip cached) && cached)
                 return cached;
+            // Versão gravada fora do Unity (ArteFonte/Sons/gerar_sons.py), se existir; senão, a síntese
+            AudioClip recorded = FxAudio.Clip("Inimigos/" + name);
+            if (recorded)
+                return s_Clips[name] = recorded;
             float[] samples = render();
             AudioClip clip = AudioClip.Create(name, samples.Length, 1, EnemySoundSynth.Rate, false);
             clip.SetData(samples, 0);

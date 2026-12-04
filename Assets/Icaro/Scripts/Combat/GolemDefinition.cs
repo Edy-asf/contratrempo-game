@@ -45,6 +45,36 @@ namespace Icaro
 
         public float SlamCooldown = 3f;
 
+        [Header("Chuva de cristais (Golem Ancião)")]
+        [Tooltip("Golpe próprio do Golem Ancião: bate o punho no chão e uma fileira de agulhas de cristal brota em linha " +
+                 "até onde o jogador estava (aviso: a trilha acende no chão)")]
+        public bool CrystalLine;
+
+        [Tooltip("Dano de uma fileira (um acerto por fileira; escala pela sala)")]
+        public float CrystalDamage = 35f;
+
+        [Tooltip("Distância ao jogador em que ele usa o golpe: de... até... (m)")]
+        public float CrystalMinRange = 6f;
+
+        public float CrystalMaxRange = 32f;
+
+        [Tooltip("Erguer o punho (a 1,0x, encurta com o multiplicador)")]
+        public float CrystalWindup = 0.7f;
+
+        [Tooltip("Tempo da trilha acesa no chão antes das agulhas romperem, a 1,0x")]
+        public float CrystalWarning = 0.6f;
+
+        [Tooltip("Raio de acerto de cada agulha, distância entre elas e velocidade da fileira (m, m, m/s)")]
+        public float CrystalRadius = 1.3f;
+
+        public float CrystalSpacing = 1.6f;
+        public float CrystalSpeed = 24f;
+
+        [Tooltip("Quanto a fileira passa além do jogador (m)")]
+        public float CrystalOvershoot = 6f;
+
+        public float CrystalCooldown = 6f;
+
         [Header("Movimento")]
         [Tooltip("Distância que ele tenta manter do jogador")]
         public float PreferredDistance = 18f;

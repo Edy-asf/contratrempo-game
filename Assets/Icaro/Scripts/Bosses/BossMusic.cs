@@ -286,9 +286,8 @@ namespace Icaro
 
         void UpdatePitchAndVolume()
         {
-            // O mesmo tempo da música do bioma: acelera com o multiplicador e desacelera na câmera lenta
-            float k = KairosBeat.Intensity;
-            m_Pitch = Mathf.Lerp(1f, m_Settings.PitchAtMax, k) * Mathf.Lerp(0.55f, 1f, CombatTiming.WorldSpeed);
+            // O mesmo tempo da música do bioma: 1,0x com qualquer multiplicador (2026-11-27), desacelera na câmera lenta
+            m_Pitch = Mathf.Lerp(0.55f, 1f, CombatTiming.WorldSpeed);
             m_Duck = Mathf.MoveTowards(m_Duck, m_Dying && m_Lead == null ? 0f : 1f, Time.unscaledDeltaTime * 2f);
             if (m_Master < 1f)
                 m_Master = Mathf.MoveTowards(m_Master, 0f, Time.unscaledDeltaTime / 2f);

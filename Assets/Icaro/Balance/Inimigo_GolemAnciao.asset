@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a519e271c468e874c8212ce7b96b6249, type: 3}
+  m_Name: Inimigo_GolemAnciao
+  m_EditorClassIdentifier: Assembly-CSharp::Icaro.GolemDefinition
+  Prefab: {fileID: 2423855010973923996, guid: 6cebf22d32c189545b725484800cc05b, type: 3}
+  DisplayName: "Golem Anci\xE3o"
+  MinArena: 99
+  MaxAlive: 1
+  RequiresHighSpawn: 0
+  GroupMin: 1
+  GroupMax: 1
+  Pooled: 0
+  MaxHealth: 2600
+  Damage: 55
+  AttackCooldown: 4.2
+  ProjectileSpeed: 0
+  FaceTurnSpeed: 360
+  FaceAngle: 12
+  MovementMultiplierCap: 0
+  MaxHitFraction: 1
+  TimeReduction: 0
+  CronitaValue: 30
+  EmergeFromGround: 1
+  LaserRange: 45
+  AimDuration: 2
+  LockDuration: 0.4
+  BeamRadius: 0.45
+  ExplosionRadius: 3
+  ExplosionDamage: 20
+  SlamTriggerRange: 5
+  SlamRadius: 6.5
+  SlamDamage: 40
+  SlamWarning: 0.9
+  SlamCooldown: 3
+  CrystalLine: 1
+  CrystalDamage: 35
+  CrystalMinRange: 6
+  CrystalMaxRange: 32
+  CrystalWindup: 0.7
+  CrystalWarning: 0.6
+  CrystalRadius: 1.3
+  CrystalSpacing: 1.6
+  CrystalSpeed: 24
+  CrystalOvershoot: 6
+  CrystalCooldown: 6
+  PreferredDistance: 18

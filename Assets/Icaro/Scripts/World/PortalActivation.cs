@@ -56,6 +56,10 @@ namespace Icaro
 
         void Start()
         {
+            // De longe, os anéis viram vultos na névoa (a névoa do bioma esconderia o portal inteiro)
+            if (!GetComponent<PortalFarLook>())
+                gameObject.AddComponent<PortalFarLook>();
+
             // Raio do disco de luz (antes de o núcleo ser encolhido)
             var filter = Core ? Core.GetComponentInChildren<MeshFilter>() : null;
             if (filter && filter.sharedMesh)

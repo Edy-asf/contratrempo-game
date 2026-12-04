@@ -74,9 +74,11 @@ namespace Icaro
         // Multiplicador do crítico: o do CombatBalance e o Amplificador Focal
         public float CritDamageMultiplier => CritMultiplier + Get(PlayerStat.CritDamage);
 
-        // Multiplicador do dano dos tiros (antes do crítico): o do CombatBalance, a Pólvora Sintética e o Coração Aeônida
+        // Multiplicador do dano dos tiros (antes do crítico): o do CombatBalance, a Pólvora Sintética, o Coração Aeônida
+        // e a habilidade Sobrecarga
         public float DamageMultiplier =>
-            BaseDamageMultiplier * (1f + Get(PlayerStat.DamageBonus)) * (1f + HeartBonus);
+            BaseDamageMultiplier * (1f + Get(PlayerStat.DamageBonus)) * (1f + HeartBonus) *
+            (PlayerAbilities.OverdriveActive ? AbilitySettings.Current.OverdriveDamage : 1f);
 
         // Coração Aeônida: +x de dano por 0,1x de multiplicador acima de 1,0x, até o teto do catálogo (pilhas extras
         // só chegam ao teto mais cedo)

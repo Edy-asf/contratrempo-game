@@ -52,6 +52,9 @@ namespace Icaro
         EnemyStats m_Stats;
         Health m_Health;
         Transform m_Player;
+
+        // Alvo: o jogador ou, se foi atraído pelo Eco Holográfico, o holograma
+        Transform Target => HoloDecoy.RedirectTransform(gameObject, m_Player);
         Vector3 m_Velocity;
         Vector3 m_Target;
         Vector3 m_ArenaCenter;
@@ -218,7 +221,7 @@ namespace Icaro
             }
 
             Vector3 around = Quaternion.Euler(0f, m_OrbitAngle, 0f) * Vector3.forward * m_OrbitRadius;
-            m_Target = m_Player.position + around;
+            m_Target = Target.position + around;
             m_Target.y = m_GroundY + m_Height;
 
             float speed = d.FlySpeed * CombatTiming.Movement(m_Stats);
@@ -332,12 +335,12 @@ namespace Icaro
         void UpdateAttack(float multiplier)
         {
             ZangaoDefinition d = m_Definition;
-            Vector3 aimPoint = m_Player.position + Vector3.up * k_ChestHeight;
+            Vector3 aimPoint = Target.position + Vector3.up * k_ChestHeight;
 
             if (m_WarningTimer >= 0f)
             {
                 // Mira de frente (EnemyFacing): o aviso só corre com ela virada para o jogador
-                if (EnemyFacing.AngleTo(transform, m_Player.position) <= EnemyFacing.AngleOf(m_Stats))
+                if (EnemyFacing.AngleTo(transform, Target.position) <= EnemyFacing.AngleOf(m_Stats))
                     m_WarningTimer -= CombatTiming.DeltaTime;
                 float warning = CombatTiming.Warning(d.MuzzleWarning);
                 SetGlow(true, 1f - Mathf.Clamp01(m_WarningTimer / warning));
@@ -393,6 +396,7 @@ namespace Icaro
             EnemyBolt.Fire(EnemyFxStyle.Moth, gameObject, origin, aimPoint - origin, speed, damage,
                 m_Definition.ProjectileLifetime);
             EnemyFxBurst.Play(EnemyFxSprites.Flash(EnemyFxStyle.Moth), origin, 30f, 1f, Muzzle);
+            FxLights.Flash(origin, new Color(1f, 0.75f, 0.35f), 1.6f, 3.5f, 0.12f, true);
             EnemySounds.Play(EnemySounds.MothShot, origin, 0.6f, 1f, 0.1f, 3f);
         }
 
@@ -409,7 +413,7 @@ namespace Icaro
         void UpdateVisual(float multiplier)
         {
             // Olha para o jogador durante o aviso; senão, para onde voa
-            Vector3 look = m_WarningTimer >= 0f ? m_Player.position + Vector3.up * k_ChestHeight - transform.position
+            Vector3 look = m_WarningTimer >= 0f ? Target.position + Vector3.up * k_ChestHeight - transform.position
                 : m_Velocity;
             if (m_WarningTimer >= 0f && look.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(look),

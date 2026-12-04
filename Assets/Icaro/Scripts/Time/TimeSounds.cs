@@ -9,11 +9,12 @@ namespace Icaro
     {
         const int k_Rate = 44100;
 
-        static AudioClip s_Freeze, s_Unfreeze, s_Rewind, s_Up, s_Down, s_Drain, s_SlowIn, s_SlowOut, s_Tape;
+        static AudioClip s_Freeze, s_Unfreeze, s_Rewind, s_Up, s_Down, s_Drain, s_SlowIn, s_SlowOut, s_Tape, s_ClockTick, s_ClockTock;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() =>
-            s_Freeze = s_Unfreeze = s_Rewind = s_Up = s_Down = s_Drain = s_SlowIn = s_SlowOut = s_Tape = null;
+            s_Freeze = s_Unfreeze = s_Rewind = s_Up = s_Down = s_Drain = s_SlowIn = s_SlowOut = s_Tape = s_ClockTick =
+                s_ClockTock = null;
 
         // Duração da descida até 1,0x para a qual o som foi feito (tocado com o tom ajustado a outras durações)
         public const float DrainLength = 1.5f;
@@ -31,6 +32,10 @@ namespace Icaro
         public const float TapeLength = 0.9f;
         public static AudioClip SlowIn => s_SlowIn ? s_SlowIn : s_SlowIn = Make("Tempo_Lento", 1.6f, SlowInWave);
         public static AudioClip SlowOut => s_SlowOut ? s_SlowOut : s_SlowOut = Make("Tempo_Lento_Fim", 0.8f, SlowOutWave);
+        // Tique e taque do relógio do multiplicador (TimeTick): estalo seco de escapamento, sem tom de música
+        public static AudioClip ClockTick => s_ClockTick ? s_ClockTick : s_ClockTick = Make("Tempo_Tique", 0.08f, t => ClockWave(t, 2900f));
+        public static AudioClip ClockTock => s_ClockTock ? s_ClockTock : s_ClockTock = Make("Tempo_Taque", 0.08f, t => ClockWave(t, 2300f));
+
         public static AudioClip Tape => s_Tape ? s_Tape : s_Tape = Make("Tempo_Fita", TapeLength + 0.35f, TapeWave);
 
         static float SlowInWave(float t)
@@ -159,6 +164,12 @@ namespace Icaro
                         Mathf.Sin(2f * Mathf.PI * f * 5.4f * t) * 0.12f * Mathf.Exp(-t * 6f) +
                         Mathf.Sin(2f * Mathf.PI * f * 0.5f * t) * 0.2f;
             return sum * env * 0.5f;
+        }
+
+        static float ClockWave(float t, float f)
+        {
+            float click = Hash(t) * Mathf.Exp(-t * 900f) * 0.6f;
+            return (click + Tick(t, f, 0.5f) + Tick(t - 0.012f, f * 1.47f, 0.22f)) * 0.8f;
         }
 
         static float Tick(float t, float f, float gain)

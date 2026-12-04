@@ -44,7 +44,7 @@ namespace Icaro
         public string TranslatorName = "Matriz de Idioma Morto";
         [TextArea(2, 4)]
         public string TranslatorDescription = "Decifra a língua morta de Kairós, que os seus criadores esqueceram com as eras. Sem ela, as conversas são só hieróglifos.";
-        public int TranslatorPrice = 90;
+        public int TranslatorPrice = 80;
 
         static DialogueSettings s_Current;
 

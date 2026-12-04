@@ -25,18 +25,11 @@ namespace Icaro
         [Tooltip("Claridade do reflexo do céu sobre a cor do material do céu")]
         public float SkyTint = 1f;
 
-        static readonly int s_Horizon = Shader.PropertyToID("_OceanSkyHorizon");
-        static readonly int s_Mid = Shader.PropertyToID("_OceanSkyMid");
-        static readonly int s_Top = Shader.PropertyToID("_OceanSkyTop");
-        static readonly int s_Aurora = Shader.PropertyToID("_OceanAurora");
-        static readonly int s_UseDepth = Shader.PropertyToID("_OceanUseDepth");
         static readonly int s_Calm = Shader.PropertyToID("_OceanCalm");
         static readonly int s_CalmAxis = Shader.PropertyToID("_OceanCalmAxis");
         static readonly int s_CalmCount = Shader.PropertyToID("_OceanCalmCount");
         static readonly Vector4[] s_CalmData = new Vector4[OceanCalmZone.Max];
         static readonly Vector4[] s_CalmAxisData = new Vector4[OceanCalmZone.Max];
-
-        Camera m_DepthCamera;
 
         void OnEnable()
         {
@@ -44,9 +37,8 @@ namespace Icaro
             var renderer = GetComponent<MeshRenderer>();
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = true;
-            Shader.SetGlobalFloat(s_UseDepth, 0f);
-            m_DepthCamera = null;
-            CopySky();
+            WaterSky.ResetDepth();
+            WaterSky.Copy(SkyTint);
         }
 
         void OnDisable()
@@ -63,39 +55,10 @@ namespace Icaro
 
         void Update()
         {
-            CopySky();
+            WaterSky.Copy(SkyTint);
             CopyCalmZones();
             if (Application.isPlaying)
-                EnsureDepth();
-        }
-
-        void CopySky()
-        {
-            Material sky = RenderSettings.skybox;
-            Color horizon = new Color(0.12f, 0.28f, 0.62f), mid = new Color(0.24f, 0.07f, 0.38f), top = new Color(0.01f, 0.01f, 0.035f);
-            Color aurora = Color.black;
-            float bright = 1f;
-            if (sky)
-            {
-                if (sky.HasProperty("_HorizonTint"))
-                    horizon = sky.GetColor("_HorizonTint");
-                if (sky.HasProperty("_HorizonColor"))
-                    horizon = Color.Lerp(horizon, sky.GetColor("_HorizonColor"), 0.35f);
-                if (sky.HasProperty("_MidColor"))
-                    mid = sky.GetColor("_MidColor");
-                if (sky.HasProperty("_TopColor"))
-                    top = sky.GetColor("_TopColor");
-                if (sky.HasProperty("_SkyBrightness"))
-                    bright = sky.GetFloat("_SkyBrightness");
-                if (sky.HasProperty("_AuroraStrength") && sky.HasProperty("_AuroraColorA"))
-                    aurora = sky.GetColor("_AuroraColorA") * (sky.GetFloat("_AuroraStrength") * 0.35f);
-            }
-
-            bright *= SkyTint;
-            Shader.SetGlobalVector(s_Horizon, horizon * bright);
-            Shader.SetGlobalVector(s_Mid, mid * bright);
-            Shader.SetGlobalVector(s_Top, top * bright);
-            Shader.SetGlobalVector(s_Aurora, aurora);
+                WaterSky.EnsureDepth();
         }
 
         // Água parada (OceanCalmZone): centro e meio lado no plano, o eixo x girado e a faixa de transição
@@ -126,18 +89,6 @@ namespace Icaro
             Shader.SetGlobalFloat(s_CalmCount, count);
         }
 
-        // Espuma na beira e o raso transparente precisam da profundidade da cena
-        void EnsureDepth()
-        {
-            Camera camera = Camera.main;
-            if (!camera || camera == m_DepthCamera)
-                return;
-            m_DepthCamera = camera;
-            camera.depthTextureMode |= DepthTextureMode.Depth;
-            if (camera.TryGetComponent(out UniversalAdditionalCameraData data))
-                data.requiresDepthOption = CameraOverrideOption.On;
-            Shader.SetGlobalFloat(s_UseDepth, 1f);
-        }
 
         // Anéis: um disco no meio e a distância entre anéis igual à distância entre vértices do anel (quadrados quase
         // iguais em toda a malha)

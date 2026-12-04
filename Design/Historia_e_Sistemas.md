@@ -58,6 +58,12 @@ Documento de ideias da conversa de 2026-11-12. Nada disto está implementado ain
 - O jogador carrega no máximo 2.
 - Comprar uma terceira pede para escolher qual trocar. A trocada vai para o inventário e só pode voltar na transição de biomas.
 - Haverá mais habilidades para compor a loja (a pensar).
+- 2026-11-26: sete habilidades de combate novas, de escolha livre nos dois espaços (sem uma ofensiva e uma defensiva
+  obrigatórias): Singularidade (granada que puxa a 10 m e explode), Disco de Caça (como o bumerangue da Caçadora do
+  Risk of Rain 2: até 4 inimigos e volta), Sobrecarga (4 s de mira na tela toda, dano x2 e munição infinita),
+  Canhão de Plasma (tiro carregado com explosão bem maior que a da Singularidade), Pisão Sísmico (12 m; no ar, para e
+  desce de uma vez), Égide (imortal 4 s) e Eco Holográfico (holograma que atrai os inimigos próximos). A zona de
+  lentidão foi descartada (mal definida e abaixo do Fôlego de Kairós). Detalhes em `Referencia/Sistemas.md`.
 
 **As duas primeiras:**
 - **Voltar no tempo.** Volta alguns segundos: vida e multiplicador do jogador, inimigos, projéteis e efeitos. Quem morreu no intervalo volta à vida, e o multiplicador que o abate tinha tirado volta junto.

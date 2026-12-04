@@ -195,9 +195,9 @@ namespace Icaro
                 SkipTitleOnce = false;
                 IntroSequence.Play(false);
             }
-            else if (debugStart)
+            else if (debugStart || TestRoom.Instance)
             {
-                // Atalhos de teste do Editor: direto no jogo
+                // Atalhos de teste do Editor e a sala de testes: direto no jogo
             }
             else
                 ShowTitle();
@@ -309,7 +309,7 @@ namespace Icaro
 
         static bool OtherOverlayOpen() =>
             ItemDraft.Instance && ItemDraft.Instance.IsOpen || ShopUI.Instance && ShopUI.Instance.IsOpen ||
-            WeaponSpriteTuner.IsOpen || IntroSequence.Playing || DialogueUI.Talking;
+            WeaponSpriteTuner.IsOpen || IntroSequence.Playing || DialogueUI.Talking || TestRoom.PanelOpen;
 
         void UpdateFps()
         {

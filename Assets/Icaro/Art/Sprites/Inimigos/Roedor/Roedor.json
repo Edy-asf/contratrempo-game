@@ -1,0 +1,23 @@
+{
+  "name": "Roedor",
+  "cellWidth": 40,
+  "cellHeight": 32,
+  "columns": 10,
+  "rows": 32,
+  "pixelsPerMeter": 20,
+  "directions": 4,
+  "pivotX": 20,
+  "pivotY": 4,
+  "emission": "Roedor_Brilho.png",
+  "bodyGlow": 0.25,
+  "clips": [
+    {"name": "Idle", "row": 0, "frames": 4, "fps": 6, "loop": true},
+    {"name": "Move", "row": 4, "frames": 6, "fps": 14, "loop": true},
+    {"name": "Windup", "row": 8, "frames": 3, "fps": 8, "loop": false},
+    {"name": "Attack", "row": 12, "frames": 3, "fps": 14, "loop": false},
+    {"name": "Windup2", "row": 16, "frames": 4, "fps": 12, "loop": true},
+    {"name": "Hit", "row": 20, "frames": 2, "fps": 12, "loop": false},
+    {"name": "Death", "row": 24, "frames": 5, "fps": 10, "loop": false},
+    {"name": "Emerge", "row": 28, "frames": 10, "fps": 9, "loop": false}
+  ]
+}

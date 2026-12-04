@@ -33,6 +33,9 @@ namespace Icaro
 
         static Sprite s_Rewind, s_Slow;
 
+        static readonly System.Collections.Generic.Dictionary<AbilityType, Sprite> s_Icons =
+            new System.Collections.Generic.Dictionary<AbilityType, Sprite>();
+
         bool Build()
         {
             if (!HelmetVisor.TryGroup(VisorAnchor.BottomRight, out RectTransform group))
@@ -202,8 +205,31 @@ namespace Icaro
         {
             AbilityType.TimeRewind => s_Rewind ? s_Rewind : s_Rewind = ToSprite(PaintRewind(), "Habilidade_Voltar"),
             AbilityType.TimeSlow => s_Slow ? s_Slow : s_Slow = ToSprite(PaintSlow(), "Habilidade_Lenta"),
-            _ => null,
+            AbilityType.None => null,
+            _ => Cached(type),
         };
+
+        static Sprite Cached(AbilityType type)
+        {
+            if (s_Icons.TryGetValue(type, out Sprite sprite) && sprite)
+                return sprite;
+            PixelCanvas canvas = type switch
+            {
+                AbilityType.Singularity => PaintSingularity(),
+                AbilityType.Glaive => PaintGlaive(),
+                AbilityType.Overdrive => PaintOverdrive(),
+                AbilityType.PlasmaCannon => PaintPlasma(),
+                AbilityType.Stomp => PaintStomp(),
+                AbilityType.Aegis => PaintAegis(),
+                AbilityType.Decoy => PaintDecoy(),
+                _ => null,
+            };
+            if (canvas == null)
+                return null;
+            sprite = ToSprite(canvas, "Habilidade_" + type);
+            s_Icons[type] = sprite;
+            return sprite;
+        }
 
         static Sprite ToSprite(PixelCanvas canvas, string name)
         {
@@ -241,6 +267,118 @@ namespace Icaro
             c.Set(8, 8, s_White);
             c.Set(3, 8, s_Soft);
             c.Set(8, 13, s_Soft);
+            return c;
+        }
+
+        static void Dot(PixelCanvas c, float cx, float cy, float r, Px color)
+        {
+            for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+                if ((x + 0.5f - cx) * (x + 0.5f - cx) + (y + 0.5f - cy) * (y + 0.5f - cy) <= r * r)
+                    c.Set(x, y, color);
+        }
+
+        // Singularidade: esfera no meio com três braços em espiral puxando para dentro
+        static PixelCanvas PaintSingularity()
+        {
+            var c = new PixelCanvas(16, 16);
+            for (int arm = 0; arm < 3; arm++)
+                for (float t = 0.35f; t <= 1f; t += 0.06f)
+                {
+                    float a = (arm * 120f + t * 200f) * Mathf.Deg2Rad;
+                    c.Set(Mathf.RoundToInt(7.5f + Mathf.Cos(a) * 7f * t), Mathf.RoundToInt(7.5f + Mathf.Sin(a) * 7f * t),
+                        t > 0.7f ? s_Soft : s_White);
+                }
+            Dot(c, 8f, 8f, 2.6f, s_White);
+            return c;
+        }
+
+        // Disco de Caça: disco de três lâminas e o rastro do ricochete
+        static PixelCanvas PaintGlaive()
+        {
+            var c = new PixelCanvas(16, 16);
+            c.FillFlat(PixelCanvas.Ring(9f, 7f, 5.5f, 3.2f), s_White);
+            for (int k = 0; k < 3; k++)
+            {
+                float a = (k * 120f + 20f) * Mathf.Deg2Rad;
+                c.Set(Mathf.RoundToInt(9f + Mathf.Cos(a) * 6.5f - 0.5f), Mathf.RoundToInt(7f + Mathf.Sin(a) * 6.5f - 0.5f), s_White);
+            }
+            Dot(c, 9f, 7f, 1.2f, s_White);
+            c.Line(1, 14, 3, 12, s_Soft);
+            c.Line(3, 12, 5, 13, s_Soft);
+            return c;
+        }
+
+        // Sobrecarga: mira com o raio no meio
+        static PixelCanvas PaintOverdrive()
+        {
+            var c = new PixelCanvas(16, 16);
+            c.FillFlat(PixelCanvas.Ring(8f, 8f, 7.5f, 6.4f), s_Soft);
+            c.Line(8, 0, 8, 2, s_White);
+            c.Line(8, 13, 8, 15, s_White);
+            c.Line(0, 8, 2, 8, s_White);
+            c.Line(13, 8, 15, 8, s_White);
+            c.Polyline(s_White, 9, 3, 6, 8, 9, 8, 7, 13);
+            c.Set(10, 3, s_White);
+            c.Set(6, 13, s_White);
+            return c;
+        }
+
+        // Canhão de Plasma: esfera grande com o rastro curto atrás
+        static PixelCanvas PaintPlasma()
+        {
+            var c = new PixelCanvas(16, 16);
+            Dot(c, 10f, 8f, 4.6f, s_White);
+            Dot(c, 10f, 8f, 2f, s_Soft);
+            c.Line(0, 8, 4, 8, s_Soft);
+            c.Line(1, 6, 4, 6, s_Soft);
+            c.Line(1, 10, 4, 10, s_Soft);
+            return c;
+        }
+
+        // Pisão Sísmico: pé batendo e as ondas saindo pelos lados
+        static PixelCanvas PaintStomp()
+        {
+            var c = new PixelCanvas(16, 16);
+            c.Line(8, 0, 8, 7, s_White);
+            c.Line(6, 5, 8, 7, s_White);
+            c.Line(10, 5, 8, 7, s_White);
+            c.Rect(5, 9, 6, 2, s_White);
+            c.Line(0, 14, 15, 14, s_White);
+            c.Polyline(s_Soft, 1, 12, 3, 10);
+            c.Polyline(s_Soft, 14, 12, 12, 10);
+            c.Polyline(s_Soft, 0, 10, 2, 8);
+            c.Polyline(s_Soft, 15, 10, 13, 8);
+            return c;
+        }
+
+        // Égide: escudo com uma estrela de brilho
+        static PixelCanvas PaintAegis()
+        {
+            var c = new PixelCanvas(16, 16);
+            c.FillFlat(PixelCanvas.Poly(0f, 3f, 2f, 13f, 2f, 13f, 8f, 8f, 15f, 3f, 8f), s_White);
+            c.FillFlat(PixelCanvas.Poly(0f, 5f, 4f, 11f, 4f, 11f, 8f, 8f, 12.5f, 5f, 8f), s_Soft);
+            c.Line(8, 5, 8, 10, s_White);
+            c.Line(6, 7, 10, 7, s_White);
+            return c;
+        }
+
+        // Eco Holográfico: silhueta tracejada ao lado de uma cheia
+        static PixelCanvas PaintDecoy()
+        {
+            var c = new PixelCanvas(16, 16);
+            Dot(c, 4.5f, 3.5f, 1.8f, s_White);
+            c.Rect(2, 6, 5, 5, s_White);
+            c.Rect(2, 11, 2, 4, s_White);
+            c.Rect(5, 11, 2, 4, s_White);
+            for (int y = 1; y < 15; y += 2)
+            {
+                c.Set(9, y, s_Soft);
+                c.Set(14, y, s_Soft);
+            }
+            c.Line(10, 1, 13, 1, s_Soft);
+            c.Line(10, 6, 13, 6, s_Soft);
+            c.Line(10, 14, 13, 14, s_Soft);
             return c;
         }
 

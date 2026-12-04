@@ -83,6 +83,16 @@ namespace Icaro
             if (!m_Input)
                 m_Input = Weapon.Owner.GetComponent<PlayerInputHandler>();
 
+            // Sobrecarga: pente sempre cheio e sem recarga (o UseAmmo marcaria um disparo e travaria a cadência; enche
+            // pelo mesmo caminho da recarga)
+            if (PlayerAbilities.OverdriveActive && Weapon.IsWeaponActive && Weapon.Owner == AbilityCombat.Player)
+            {
+                IsReloading = false;
+                if (Weapon.GetCurrentAmmo() < Weapon.MaxAmmo)
+                    Refill();
+                return;
+            }
+
             if (IsReloading)
             {
                 if (!Weapon.IsWeaponActive)

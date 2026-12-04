@@ -38,9 +38,9 @@ namespace Icaro
         public float CrystalLifetime = 45f;
 
         [Header("Preços (a 1,0x)")]
-        public int CommonItemPrice = 30;
-        public int UncommonItemPrice = 70;
-        public int RareItemPrice = 160;
+        public int CommonItemPrice = 75;
+        public int UncommonItemPrice = 180;
+        public int RareItemPrice = 400;
 
         public int HealPrice = 25;
         [Range(0f, 1f)] public float HealFraction = 0.5f;
@@ -109,6 +109,9 @@ namespace Icaro
 
         [Tooltip("Armas à venda em cada loja (sorteadas do catálogo, sem as que o jogador já carrega)")]
         [Min(0)] public int WeaponOffers = 2;
+
+        [Tooltip("Habilidades ativas à venda em cada loja (sorteadas, diferentes entre si, sem as que o jogador já tem)")]
+        [Min(0)] public int AbilityOffers = 3;
 
         [Tooltip("Distância do terminal em que dá para abrir a loja")]
         public float InteractRadius = 3.5f;

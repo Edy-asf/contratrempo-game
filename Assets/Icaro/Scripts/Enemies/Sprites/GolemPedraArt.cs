@@ -10,7 +10,7 @@ namespace Icaro
     // 15 px/m. Mirando (sempre de frente), o núcleo cresce e os veios acendem (Windup); no disparo só o clarão no núcleo (o feixe é o
     // laser do GolemAI); para a pancada ergue os punhos (Windup2) e bate no chão com uma onda (Attack2). Ao morrer,
     // as pedras desabam e o núcleo apaga.
-    public sealed class GolemPedraArt : EnemyArt
+    public class GolemPedraArt : EnemyArt
     {
         public override string Key => "Golem";
         public override int Width => 120;
@@ -34,9 +34,20 @@ namespace Icaro
         static readonly Px[] k_Soil = R(0x140d09, 0x2a1b11, 0x45301d, 0x634528, 0x856036);
         static readonly Px k_SocketColor = Px.Hex(0x0e1018);
 
+        // Golem Ancião (GolemAnciaoArt, pedido do usuário em 2026-11-25): pedra quase preta, sem musgo nem trepadeiras,
+        // rachaduras a mais que vazam a luz lilás do núcleo e drusas de cristal lilás rompendo a corcova, os ombros, os
+        // punhos e a cabeça (ele dormiu séculos na mina)
+        static readonly Px[] k_DarkStone = R(0x0b0a10, 0x18161f, 0x26232e, 0x37333f, 0x4a4553, 0x625c6b, 0x7e7888);
+        static readonly Px[] k_Lilac = R(0x2a1440, 0x5a2e8c, 0x9a5ee0, 0xd2a8ff, 0xf6eaff);
+
+        protected virtual bool Ancient => false;
+
+        Px[] m_StoneR = k_Stone;
+        Px[] m_Glow = k_Cyan;
+
         // Peças de detalhe (depois das pedras)
         const int k_Socket = 60, k_Crystal = 61, k_Slit = 62, k_Rune = 63, k_Vein = 64, k_Vine = 65, k_Leaf = 66,
-            k_Leaf2 = 67;
+            k_Leaf2 = 67, k_Druse = 68, k_Druse2 = 69;
 
         public override EnemyClipSpec[] Clips { get; } =
         {
@@ -173,6 +184,8 @@ namespace Icaro
             // essas vistas usam a de frente em todas as direções
             if (clip == "Windup" || clip == "Attack")
                 view = EnemyView.Front;
+            m_StoneR = Ancient ? k_DarkStone : k_Stone;
+            m_Glow = Ancient ? k_Lilac : k_Cyan;
             m_Parts.Clear();
             m_NextStone = 1;
             Build(p, out float coreX, out float coreY, out float coreZ);
@@ -278,6 +291,15 @@ namespace Icaro
                         Stone(fx + j * 5.7f, fy + 5.6f, fz + 1f, 2.6f, 2.5f, 2.6f, 0f, 0f, j * 4f, 2, 0.2f, 0);
                 }
 
+                // Ancião: drusas no ombro e no punho
+                if (Ancient && p.Crumble <= 0f)
+                {
+                    Druse(sx + k * 2f, sy + 6f, -1f, sx + k * 9f, sy + 18f, -4f, 1.9f, 0);
+                    Druse(sx - k * 3f, sy + 6.5f, 2f, sx - k * 2f, sy + 13f, -1f, 1.2f, 1);
+                    Druse(fx + k * 2f, fy + 5f, fz - 2f, fx + k * 6f, fy + 11f, fz - 6f, 1.3f, 2);
+                    Druse(fx - k * 2.5f, fy + 5f, fz - 3f, fx - k * 3f, fy + 9f, fz - 5f, 0.9f, 3);
+                }
+
                 // Trepadeira do alto do ombro descendo pelo braço
                 if (p.Crumble <= 0f)
                 {
@@ -293,6 +315,16 @@ namespace Icaro
                     10.1f);
                 Vine(111, sway - 12f, ty + 9f, 9.7f, sway - 13.5f, ty + 1f, 11.8f, sway - 12.5f, ty - 6f, 11.8f);
                 Vine(112, sway - 2f, hy + 5.1f, 5.5f, sway - 5f, hy + 2f, 10.8f, sway - 6f, hy - 2.5f, 10.8f);
+            }
+
+            if (Ancient && p.Crumble <= 0f)
+            {
+                // Drusas rompendo a corcova (para cima e para trás) e uma na cabeça
+                Druse(sway - 6f, ty + 10f, -12f, sway - 10f, ty + 25f, -18f, 2.3f, 4);
+                Druse(sway + 1f, ty + 11f, -13f, sway + 2f, ty + 29f, -19f, 2.7f, 5);
+                Druse(sway + 7f, ty + 9f, -11f, sway + 12f, ty + 21f, -16f, 1.9f, 6);
+                Druse(sway - 2f, ty + 6f, -17f, sway - 3f, ty + 15f, -25f, 1.6f, 7);
+                Druse(sway + 3f, hy + 4f, 3f, sway + 5.5f, hy + 10f, 0f, 1f, 8);
             }
 
             ApplyLean(p.Lean + 6f);
@@ -320,8 +352,8 @@ namespace Icaro
         {
             int id = m_NextStone++;
             m_Tone[id] = tone;
-            m_Moss[id] = moss;
-            m_CrackPlanes[id] = CrackPlanes(id, cracks, ha, hb, hc);
+            m_Moss[id] = Ancient ? 0f : moss;
+            m_CrackPlanes[id] = CrackPlanes(id, cracks + (Ancient ? 2 : 0), ha, hb, hc);
             m_Parts.Add(new Part
             {
                 Id = id, X = x, Y = y, Z = z, Ha = ha, Hb = hb, Hc = hc,
@@ -338,9 +370,9 @@ namespace Icaro
             float len = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
             int id = m_NextStone++;
             m_Tone[id] = tone;
-            m_Moss[id] = moss;
+            m_Moss[id] = Ancient ? 0f : moss;
             float ha = len * 0.5f + extra;
-            m_CrackPlanes[id] = CrackPlanes(id, cracks, ha, hb, hc);
+            m_CrackPlanes[id] = CrackPlanes(id, cracks + (Ancient ? 2 : 0), ha, hb, hc);
             m_Parts.Add(new Part
             {
                 Id = id, X = (x0 + x1) * 0.5f, Y = (y0 + y1) * 0.5f, Z = (z0 + z1) * 0.5f, Ha = ha, Hb = hb, Hc = hc,
@@ -370,6 +402,8 @@ namespace Icaro
         // Trepadeira: caule fino pelos pontos e folhas alternadas a cada ~3 px
         void Vine(int seed, params float[] xyz)
         {
+            if (Ancient)
+                return;
             int n = xyz.Length / 3;
             int leaf = 0;
             for (int i = 1; i < n; i++)
@@ -396,6 +430,13 @@ namespace Icaro
                     });
                 }
             }
+        }
+
+        // Agulha de cristal: cone de 'r' na base até a ponta fina; tom claro ou escuro sorteado por agulha
+        void Druse(float x0, float y0, float z0, float x1, float y1, float z1, float r, int seed)
+        {
+            int id = Hash(seed, 3, 9, 31) < 0.5f ? k_Druse : k_Druse2;
+            m_Parts.Add(new Part { Id = id, Tube = true, X = x0, Y = y0, Z = z0, X1 = x1, Y1 = y1, Z1 = z1, R0 = r * 1.25f, R1 = 0.25f });
         }
 
         // Inclinação do corpo inteiro para a frente (positivo) ou para trás, em volta do pé
@@ -483,7 +524,7 @@ namespace Icaro
         void Shade(SpriteVolume v, Pose p)
         {
             var ignore = new bool[80];
-            for (int i = k_Crystal; i <= k_Leaf2; i++)
+            for (int i = k_Crystal; i <= k_Druse2; i++)
                 ignore[i] = true;
             PixelCanvas c = Canvas;
             PixelCanvas mask = GlowMask;
@@ -512,20 +553,20 @@ namespace Icaro
                     switch (id)
                     {
                         case k_Socket:
-                            col = p.Glow > 0.5f && lit ? k_Cyan[1] : k_SocketColor;
+                            col = p.Glow > 0.5f && lit ? m_Glow[1] : k_SocketColor;
                             break;
                         case k_Crystal:
-                            col = !lit ? k_Cyan[0] : light > 0.3f || p.Glow >= 0.5f ? k_Cyan[p.Glow < 0.5f ? 3 : 4]
-                                : k_Cyan[p.Glow < 0.5f ? 2 : 3];
+                            col = !lit ? m_Glow[0] : light > 0.3f || p.Glow >= 0.5f ? m_Glow[p.Glow < 0.5f ? 3 : 4]
+                                : m_Glow[p.Glow < 0.5f ? 2 : 3];
                             glow = lit;
                             break;
                         case k_Slit:
-                            col = lit ? k_Cyan[p.Glow < 0.5f ? 3 : 4] : k_Cyan[0];
+                            col = lit ? m_Glow[p.Glow < 0.5f ? 3 : 4] : m_Glow[0];
                             glow = lit;
                             break;
                         case k_Rune:
                         case k_Vein:
-                            col = lit ? k_Cyan[p.Glow < 0.5f ? 2 : 3] : k_Stone[2];
+                            col = lit ? m_Glow[p.Glow < 0.5f ? 2 : 3] : m_StoneR[2];
                             glow = lit;
                             break;
                         case k_Vine:
@@ -537,13 +578,31 @@ namespace Icaro
                         case k_Leaf2:
                             col = light > 0.3f ? k_Moss[3] : k_Moss[2];
                             break;
+                        case k_Druse:
+                        case k_Druse2:
+                        {
+                            int b = (id == k_Druse ? 1 : 0) + (light > 0.55f ? 2 : light > 0.05f ? 1 : 0);
+                            col = m_Glow[Math.Min(4, 1 + b)];
+                            glow = lit && b >= 2;
+                            break;
+                        }
                         default:
                             col = StoneColor(v, x, y, id, light, moss, crack);
+                            // Ancião: boa parte das rachaduras vaza a luz do núcleo
+                            if (Ancient && lit && crack[y * Width + x] && Hash(x, y, id, 13) < 0.65f)
+                            {
+                                col = m_Glow[p.Glow < 0.5f ? 1 : 2];
+                                glow = true;
+                            }
+
                             break;
                     }
 
                     if (id < k_Socket && v.IsSeam(x, y, 0f, ignore))
-                        col = k_Stone[0];
+                    {
+                        col = m_StoneR[0];
+                        glow = false;
+                    }
                     c.Set(x, y, col);
                     if (glow)
                         mask.Set(x, y, PixelRamps.White);
@@ -560,7 +619,7 @@ namespace Icaro
                     if (id == 0 || id >= k_Socket || c.Get(x, y).A == 0 || c.Get(x, y + 1).A == 0)
                         continue;
                     if (crack[i] && !crack[i - Width] && v.IdAt(x, y - 1) == id && Hash(x, y, id, 11) < 0.55f)
-                        c.Set(x, y - 1, k_Stone[Math.Min(6, m_Tone[id] + 2)]);
+                        c.Set(x, y - 1, m_StoneR[Math.Min(6, m_Tone[id] + 2)]);
                     if (moss[i] && !moss[i + Width] && v.IdAt(x, y + 1) == id && v.UpAt(x, y + 1) < 0.5f &&
                         Hash(x, y, id, 12) < 0.55f)
                         c.Set(x, y + 1, k_Moss[1]);
@@ -585,7 +644,7 @@ namespace Icaro
                 if (Math.Abs(d) < 0.55f && ex * ex + ey * ey + ez * ez < planes[k + 6] * planes[k + 6])
                 {
                     crack[y * Width + x] = true;
-                    return h < m_Moss[id] * 0.35f ? k_Moss[1] : k_Stone[Math.Max(0, tone - 2)];
+                    return h < m_Moss[id] * 0.35f ? k_Moss[1] : m_StoneR[Math.Max(0, tone - 2)];
                 }
             }
 
@@ -596,10 +655,10 @@ namespace Icaro
             }
 
             if (h < 0.035f)
-                return k_Stone[Math.Max(0, i - 1)];
+                return m_StoneR[Math.Max(0, i - 1)];
             if (h > 0.985f)
-                return k_Lichen;
-            return k_Stone[i];
+                return Ancient ? m_Glow[1] : k_Lichen;
+            return m_StoneR[i];
         }
 
         // ---------- efeitos ----------
@@ -626,7 +685,7 @@ namespace Icaro
                 {
                     float r = s * 1.2f + i;
                     int X = (int)(sx + dirs[d * 2] * r), Y = (int)(sy + dirs[d * 2 + 1] * r);
-                    c.Set(X, Y, i < n * 0.5f ? k_Cyan[4] : k_Cyan[3]);
+                    c.Set(X, Y, i < n * 0.5f ? m_Glow[4] : m_Glow[3]);
                     mask.Set(X, Y, PixelRamps.White);
                 }
             }
@@ -638,7 +697,7 @@ namespace Icaro
                     continue;
                 double a = i / 24.0 * Math.PI * 2.0;
                 int X = (int)(sx + Math.Cos(a) * ring), Y = (int)(sy + Math.Sin(a) * ring);
-                c.Set(X, Y, k_Cyan[3]);
+                c.Set(X, Y, m_Glow[3]);
                 mask.Set(X, Y, PixelRamps.White);
             }
         }
@@ -684,7 +743,7 @@ namespace Icaro
                     Px col = depth < 1f ? k_Soil[4] : depth < 2.5f ? k_Soil[3] : y > bottom - 1.5f ? k_Soil[1] : k_Soil[2];
                     float n = Hash(x, y, 3, 22);
                     if (depth >= 1f && n < 0.07f)
-                        col = k_Stone[n < 0.03f ? 4 : 3];
+                        col = m_StoneR[n < 0.03f ? 4 : 3];
                     else if (depth < 2.5f && n > 0.95f)
                         col = k_Moss[2];
                     else if (depth >= 2.5f && n > 0.88f)
@@ -712,7 +771,7 @@ namespace Icaro
                     float d = (float)Math.Sqrt(ex * ex + ey * ey);
                     if (d > 0.86f && d <= 1f)
                     {
-                        c.Set(x, y, k_Cyan[3]);
+                        c.Set(x, y, m_Glow[3]);
                         mask.Set(x, y, PixelRamps.White);
                     }
                 }
@@ -724,7 +783,7 @@ namespace Icaro
                 {
                     int X = (int)(gx + k * (sr * 0.62f + j * 2.5f)), Y = (int)(gy - 4f - j * 2f);
                     if (c.Get(X, Y).A == 0)
-                        c.Set(X, Y, k_Stone[j % 2 == 0 ? 3 : 4]);
+                        c.Set(X, Y, m_StoneR[j % 2 == 0 ? 3 : 4]);
                 }
             }
         }
