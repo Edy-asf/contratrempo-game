@@ -8,7 +8,6 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using UnityEngine.EventSystems;
 using UnityEngine.Video;
 
 namespace Icaro
@@ -63,16 +62,6 @@ namespace Icaro
             }
 
             m_Canvas = ItemUI.CreateCanvas(transform, "MenusIcaro", 999);
-
-            if (m_Canvas.GetComponent<GraphicRaycaster>() == null)
-                m_Canvas.gameObject.AddComponent<GraphicRaycaster>();
-
-            if (EventSystem.current == null)
-            {
-                GameObject eventSystemObj = new GameObject("EventSystem_Menus");
-                eventSystemObj.AddComponent<EventSystem>();
-                eventSystemObj.AddComponent<StandaloneInputModule>();
-            }
 
             m_Layer = (RectTransform)m_Canvas.transform;
             m_Fps = ItemUI.Text("FPS", m_Layer, new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(200f, 30f), 20f,
@@ -267,126 +256,38 @@ namespace Icaro
             m_DeathTime = Time.unscaledTime + k_DeathScreenDelay;
         }
 
-        // Função modificada para ler ficheiros diretamente da pasta StreamingAssets
-        RectTransform Backdrop(string title, string subtitle, float alpha, Color titleColor, string bgVideoFile = null)
+        // Vídeo de fundo em tela cheia, lido direto da pasta StreamingAssets
+        void VideoBackground(string file, float alpha)
         {
-            if (!string.IsNullOrEmpty(bgVideoFile))
-            {
-                GameObject videoObj = new GameObject("FundoVideo");
-                videoObj.transform.SetParent(m_Layer, false);
+            GameObject videoObj = new GameObject("FundoVideo");
+            videoObj.transform.SetParent(m_Layer, false);
 
-                RectTransform rt = videoObj.AddComponent<RectTransform>();
-                rt.anchorMin = Vector2.zero;
-                rt.anchorMax = Vector2.one;
-                rt.sizeDelta = Vector2.zero;
+            RectTransform rt = videoObj.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.sizeDelta = Vector2.zero;
 
-                RawImage rawImage = videoObj.AddComponent<RawImage>();
-                rawImage.color = new Color(1f, 1f, 1f, alpha);
+            RawImage rawImage = videoObj.AddComponent<RawImage>();
+            rawImage.color = new Color(1f, 1f, 1f, alpha);
 
-                VideoPlayer vp = videoObj.AddComponent<VideoPlayer>();
-                vp.playOnAwake = true;
-                vp.isLooping = true;
-                vp.audioOutputMode = VideoAudioOutputMode.None;
-                vp.renderMode = VideoRenderMode.RenderTexture;
-                vp.targetTexture = m_VideoTexture;
-                
-                // Lê o ficheiro diretamente pelo caminho nativo no disco
-                vp.source = VideoSource.Url;
-                vp.url = System.IO.Path.Combine(Application.streamingAssetsPath, bgVideoFile);
-                
-                rawImage.texture = m_VideoTexture;
-                vp.Play();
-            }
-            else
-            {
-                ItemUI.Fill("Fundo", m_Layer, 0f, new Color(0.02f, 0.03f, 0.05f, alpha));
-            }
+            VideoPlayer vp = videoObj.AddComponent<VideoPlayer>();
+            vp.playOnAwake = true;
+            vp.isLooping = true;
+            vp.audioOutputMode = VideoAudioOutputMode.None;
+            vp.renderMode = VideoRenderMode.RenderTexture;
+            vp.targetTexture = m_VideoTexture;
+            vp.source = VideoSource.Url;
+            vp.url = System.IO.Path.Combine(Application.streamingAssetsPath, file);
 
-            RectTransform panel = ItemUI.Rect("Painel", m_Layer, new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(1920f, 1080f));
-
-            TextMeshProUGUI head = ItemUI.Text("Titulo", panel, new Vector2(0f, 1f), new Vector2(96f, -70f),
-                new Vector2(1200f, 200f), 120f, TextAlignmentOptions.TopLeft, titleColor);
-            head.fontStyle = FontStyles.Bold;
-            head.text = title;
-            head.rectTransform.pivot = new Vector2(0f, 1f);
-
-            TMP_FontAsset fonteCustomizada = Resources.Load<TMP_FontAsset>("FonteRE");
-                        if (fonteCustomizada != null)
-                        {
-                            head.font = fonteCustomizada;
-                        }
-            
-            head.fontMaterial = new Material(head.fontSharedMaterial);
-            head.fontMaterial.EnableKeyword("OUTLINE_ON");
-            head.fontMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.25f);
-            head.fontMaterial.SetColor(ShaderUtilities.ID_OutlineColor, Color.white);
-
-            head.fontMaterial.EnableKeyword("UNDERLAY_ON");
-            head.fontMaterial.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.6f);
-            head.fontMaterial.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.6f);
-            head.fontMaterial.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0f);
-            head.fontMaterial.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0.05f, 0.05f, 0.05f, 0.9f));
-
-            if (!string.IsNullOrEmpty(subtitle))
-            {
-                TextMeshProUGUI sub = ItemUI.Text("Subtitulo", panel, new Vector2(0f, 1f), new Vector2(100f, -185f),
-                    new Vector2(1200f, 50f), 30f, TextAlignmentOptions.TopLeft, MenuKit.Muted);
-                sub.text = subtitle;
-                sub.rectTransform.pivot = new Vector2(0f, 1f);
-            }
-
-            return panel;
+            rawImage.texture = m_VideoTexture;
+            vp.Play();
         }
 
-        void Buttons(RectTransform panel, float top, params (string Label, System.Action Action)[] buttons)
-        {
-            for (int i = 0; i < buttons.Length; i++)
-                CreateBreachButton(panel, buttons[i].Label, top - i * 74f, buttons[i].Action);
-        }
-
-        void CreateBreachButton(RectTransform parent, string label, float yPos, System.Action onClick)
-        {
-            const float normalWidth = 460f;
-            const float hoverWidth = 640f;
-            const float height = 58f;
-
-            RectTransform rt = ItemUI.Rect($"Btn_{label}", parent, new Vector2(0f, 1f), new Vector2(0f, yPos),
-                new Vector2(normalWidth, height));
-            rt.pivot = new Vector2(0f, 1f);
-
-            Image bg = rt.gameObject.AddComponent<Image>();
-            bg.raycastTarget = true;
-            
-            Color normalBg = new Color(0.08f, 0.09f, 0.12f, 0.72f);
-            Color hoverBg = new Color(0.09f, 0.12f, 0.15f, 0.96f);
-            bg.color = normalBg;
-
-            TextMeshProUGUI txt = ItemUI.Text("Label", rt, new Vector2(0f, 0.5f), new Vector2(96f, 0f),
-                new Vector2(hoverWidth - 110f, height), 32f, TextAlignmentOptions.MidlineLeft,
-                new Color(0.82f, 0.85f, 0.88f, 1f));
-            txt.rectTransform.pivot = new Vector2(0f, 0.5f);
-            txt.fontStyle = FontStyles.Bold;
-            txt.text = label;
-            txt.raycastTarget = false;
-
-            BreachButtonHover hover = rt.gameObject.AddComponent<BreachButtonHover>();
-            hover.Setup(rt, bg, txt, onClick, normalWidth, hoverWidth, normalBg, hoverBg);
-        }
-
+        // Menu principal no mesmo estilo da pausa (PauseScreen.CreateTitle), com o vídeo de fundo
         private void BuildTitle()
         {
-            Color darkBlueTitle = new Color(0.05f, 0.15f, 0.55f, 1f);
-
-            RectTransform panel = Backdrop(
-                title: "CONTRATEMPO",
-                subtitle: "",
-                alpha: 1f,
-                titleColor: darkBlueTitle, 
-                bgVideoFile: "bg_title.webm"
-            );
-
-            Buttons(panel, -320f,
+            VideoBackground("bg_title.webm", 1f);
+            PauseScreen.CreateTitle(m_Layer, m_Kit,
                 ("Jogar", Resume),
                 ("Configurações", () => OpenSettings(Page.Title)),
                 ("Créditos", () =>
@@ -398,11 +299,10 @@ namespace Icaro
             );
         }
 
+        // Menu de pausa próprio (PauseScreen): fonte RE, placas azul-escuras (MenuStyle), resumo da run à direita
         private void BuildPause()
         {
-            RectTransform panel = Backdrop("Pausado", null, 0.75f, Color.white);
-            Summary(panel, -200f);
-            Buttons(panel, -420f,
+            PauseScreen.Create(m_Layer, m_Kit,
                 ("Continuar", Resume),
                 ("Configurações", () => OpenSettings(Page.Pause)),
                 ("Reiniciar run", () => Reload(true)),
@@ -411,53 +311,19 @@ namespace Icaro
             );
         }
 
+        // Tela de morte própria (DeathScreen): fonte RE, fundo vermelho e botões com atalho no canto inferior esquerdo
         private void BuildDeath()
         {
-            Color deathAccent = new Color(1f, 0.35f, 0.3f);
-            RectTransform panel = Backdrop("ÍCARO-9 FOI DESTRUÍDO", "Os itens e as Cronitas desta run se perderam",
-                0.85f, deathAccent);
-            Summary(panel, -270f);
-            Buttons(panel, -560f,
-                ("Recomeçar", () => Reload(true)),
-                ("Menu principal", () => Reload(false)),
-                ("Sair do jogo", Quit)
-            );
+            DeathScreen.Create(m_Layer, m_Kit,
+                restart: () => Reload(true),
+                menu: () => Reload(false),
+                quit: Quit);
         }
 
-        void Summary(RectTransform panel, float top)
-        {
-            RunStats stats = RunStats.Instance;
-            if (!stats) return;
-            string left = $"Tempo de run\nSalas limpas\nChefes derrotados\nAbates\nMaior multiplicador\nItens";
-            string right = $"{RunStats.FormatTime(stats.PlayTime)}\n{stats.RoomsCleared}\n{stats.BossesDefeated}\n{stats.Kills}\n{stats.MaxMultiplier:0.0}x\n{stats.ItemsCollected}";
-            string left2 = "Dano causado\nDano recebido\nCronitas ganhas\nMultiplicador agora";
-            string right2 = $"{stats.DamageDealt:0}\n{stats.DamageTaken:0}\n{stats.CronitasEarned}\n{TimeManager.CurrentMultiplier:0.0}x";
-            Column(panel, left, right, new Vector2(-280f, top));
-            Column(panel, left2, right2, new Vector2(280f, top));
-        }
-
-        void Column(RectTransform panel, string labels, string values, Vector2 position)
-        {
-            ItemUI.Text("Rotulos", panel, new Vector2(0.5f, 1f), position + new Vector2(-60f, 0f),
-                new Vector2(320f, 240f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Muted).text = labels;
-            ItemUI.Text("Valores", panel, new Vector2(0.5f, 1f), position + new Vector2(130f, 0f),
-                new Vector2(180f, 240f), 26f, TextAlignmentOptions.TopRight, MenuKit.Text).text = values;
-        }
-
+        // Créditos no estilo dos menus (CreditsScreen)
         void BuildCredits()
         {
-            RectTransform panel = Backdrop("Créditos", null, 0.92f, MenuKit.Accent);
-            ItemUI.Text("Texto", panel, new Vector2(0.5f, 1f), new Vector2(0f, -220f), new Vector2(1000f, 520f), 26f,
-                TextAlignmentOptions.Top, MenuKit.Text).text =
-                "<b>ÍCARO</b>\n\n" +
-                "Base: Unity FPS Microgame\n" +
-                "Chefes: Ultimate Monsters Pack, de Quaternius (CC BY 4.0)\n" +
-                "Nave Dédalo: SPACESHIP - CARGO, de Keremz (CC BY 4.0)\n" +
-                "Texturas e céu: Poly Haven (CC0)\n" +
-                "Sons de combate: Kenney (CC0)\n" +
-                "Música: composta em código para o jogo\n\n" +
-                "<size=80%><color=#9AA4AE>Lista completa em Assets/Icaro/CREDITOS.md</color></size>";
-            Buttons(panel, -800f, ("Voltar", () => ShowPage(m_ReturnPage)));
+            CreditsScreen.Create(m_Layer, m_Kit, () => ShowPage(m_ReturnPage));
         }
 
         static void Reload(bool skipTitle)
@@ -484,44 +350,6 @@ namespace Icaro
 #else
             Application.Quit();
 #endif
-        }
-    }
-
-    public class BreachButtonHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
-    {
-        RectTransform m_Rect;
-        Image m_Bg;
-        TextMeshProUGUI m_Text;
-        System.Action m_OnClick;
-        float m_NormalWidth, m_HoverWidth;
-        Color m_NormalBg, m_HoverBg;
-        bool m_Hovered;
-
-        public void Setup(RectTransform rect, Image bg, TextMeshProUGUI text, System.Action onClick,
-            float normalWidth, float hoverWidth, Color normalBg, Color hoverBg)
-        {
-            m_Rect = rect; m_Bg = bg; m_Text = text; m_OnClick = onClick;
-            m_NormalWidth = normalWidth; m_HoverWidth = hoverWidth;
-            m_NormalBg = normalBg; m_HoverBg = hoverBg;
-        }
-
-        public void OnPointerEnter(PointerEventData eventData) => m_Hovered = true;
-        public void OnPointerExit(PointerEventData eventData) => m_Hovered = false;
-
-        public void OnPointerClick(PointerEventData eventData)
-        {
-            if (eventData.button == PointerEventData.InputButton.Left) m_OnClick?.Invoke();
-        }
-
-        void Update()
-        {
-            float dt = Time.unscaledDeltaTime * 16f;
-            float targetWidth = m_Hovered ? m_HoverWidth : m_NormalWidth;
-            Vector2 size = m_Rect.sizeDelta;
-            size.x = Mathf.Lerp(size.x, targetWidth, dt);
-            m_Rect.sizeDelta = size;
-            m_Bg.color = Color.Lerp(m_Bg.color, m_Hovered ? m_HoverBg : m_NormalBg, dt);
-            m_Text.color = Color.Lerp(m_Text.color, m_Hovered ? Color.white : new Color(0.82f, 0.85f, 0.88f, 1f), dt);
         }
     }
 }

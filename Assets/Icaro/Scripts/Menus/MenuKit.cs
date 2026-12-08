@@ -13,12 +13,14 @@ namespace Icaro
     // e a loja). Cada tela tem um MenuKit com os controles dela; o GameMenus chama Tick a cada frame.
     public class MenuKit
     {
-        public static readonly Color Accent = new Color(0.45f, 0.9f, 1f);
-        public static readonly Color Text = new Color(0.9f, 0.94f, 0.97f);
-        public static readonly Color Muted = new Color(0.6f, 0.66f, 0.72f);
-        public static readonly Color ButtonColor = new Color(0.12f, 0.15f, 0.19f, 0.95f);
-        public static readonly Color ButtonHover = new Color(0.2f, 0.32f, 0.4f, 0.98f);
-        public static readonly Color RowColor = new Color(0.08f, 0.1f, 0.13f, 0.85f);
+        // Paleta azul-escura dos menus (a mesma do MenuStyle)
+        public static readonly Color Accent = new Color(0.45f, 0.85f, 1f);
+        public static readonly Color Text = new Color(0.86f, 0.92f, 0.98f);
+        public static readonly Color Muted = new Color(0.55f, 0.65f, 0.78f);
+        public static readonly Color ButtonColor = new Color(0.06f, 0.11f, 0.19f, 0.95f);
+        public static readonly Color ButtonHover = new Color(0.1f, 0.32f, 0.62f, 0.98f);
+        public static readonly Color RowColor = new Color(0.035f, 0.065f, 0.12f, 0.88f);
+        public static readonly Color RowMark = new Color(0.22f, 0.38f, 0.6f, 1f);
 
         public const float RowWidth = 1040f;
         public const float RowHeight = 50f;
@@ -386,6 +388,8 @@ namespace Icaro
         {
             Image row = ItemUI.Panel("Linha_" + label, parent, new Vector2(0.5f, 1f), new Vector2(0f, y),
                 new Vector2(RowWidth, RowHeight), RowColor);
+            ItemUI.Panel("Marca", row.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(4f, RowHeight),
+                RowMark);
             TextMeshProUGUI text = ItemUI.Text("Rotulo", row.transform, new Vector2(0f, 0.5f), new Vector2(24f, 0f),
                 new Vector2(RowWidth - k_ControlWidth - 40f, RowHeight), 24f, TextAlignmentOptions.Left, Text);
             text.rectTransform.pivot = new Vector2(0f, 0.5f);

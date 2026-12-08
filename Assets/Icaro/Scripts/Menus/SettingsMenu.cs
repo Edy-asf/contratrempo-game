@@ -13,7 +13,7 @@ namespace Icaro
     //   campo de visão e intensidade dos efeitos de tempo na tela.
     // - Áudio: volume geral e da música.
     // - Controles: sensibilidade, inverter Y e as teclas (ações do Microgame, dash e loja), com "Restaurar teclas".
-    // Tudo é aplicado e salvo na hora (GameSettings). Esc ou "Voltar" fecham.
+    // Tudo é aplicado e salvo na hora (GameSettings). Esc ou "Voltar" fecham. Visual dos menus (MenuStyle).
     public class SettingsMenu
     {
         static readonly string[] k_Tabs = { "Jogo", "Vídeo", "Áudio", "Controles" };
@@ -21,7 +21,9 @@ namespace Icaro
 
         readonly MenuKit m_Nav = new MenuKit();
         readonly MenuKit m_Rows = new MenuKit();
-        readonly List<MenuKit.ButtonControl> m_TabButtons = new List<MenuKit.ButtonControl>();
+        readonly List<MenuStyle.PlateButton> m_TabButtons = new List<MenuStyle.PlateButton>();
+        readonly List<UnityEngine.Object> m_Owned = new List<UnityEngine.Object>();
+        MenuStyle.PlateButton m_BackButton;
         RectTransform m_Root;
         RectTransform m_Content;
         Action m_Back;
@@ -29,29 +31,29 @@ namespace Icaro
 
         public bool IsWaitingKey => m_Rows.Waiting != null;
 
+        // Tela cheia no estilo dos menus (MenuStyle): placa do título, abas em placas, linhas e "Voltar" embaixo
         public void Build(Transform parent, Action back)
         {
             m_Back = back;
-            m_Root = ItemUI.Rect("Configuracoes", parent, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200f, 980f));
-            ItemUI.Fill("Fundo", m_Root, 0f, new Color(0.04f, 0.06f, 0.08f, 0.96f));
+            m_Root = MenuStyle.FullRect("Configuracoes", parent);
+            MenuStyle.Backdrop(m_Root, false, m_Owned);
 
-            TextMeshProUGUI title = ItemUI.Text("Titulo", m_Root, new Vector2(0.5f, 1f), new Vector2(0f, -24f),
-                new Vector2(1100f, 60f), 46f, TextAlignmentOptions.Center, MenuKit.Accent);
-            title.fontStyle = FontStyles.Bold;
-            title.text = "Configurações";
+            MenuStyle.Header(m_Root, "Configurações", new Vector2(40f, -70f), 600f, m_Owned);
 
             for (int i = 0; i < k_Tabs.Length; i++)
             {
                 int tab = i;
-                float x = (i - (k_Tabs.Length - 1) * 0.5f) * 250f;
-                m_TabButtons.Add(m_Nav.Button(m_Root, k_Tabs[i], new Vector2(x, -110f), new Vector2(230f, 50f),
-                    () => ShowTab(tab), new Vector2(0.5f, 1f)));
+                MenuStyle.PlateButton button = MenuStyle.Button(m_Root, k_Tabs[i], new Vector2(0f, 1f),
+                    new Vector2(50f + i * 262f, -175f), 250f, () => ShowTab(tab), m_Owned, 24f);
+                m_Nav.Add(button);
+                m_TabButtons.Add(button);
             }
 
-            m_Nav.Button(m_Root, "Voltar", new Vector2(0f, 50f), new Vector2(260f, 56f), () => m_Back?.Invoke(),
-                new Vector2(0.5f, 0f));
+            m_BackButton = MenuStyle.Button(m_Root, "Voltar", new Vector2(0f, 0f), new Vector2(50f, 100f), 300f,
+                () => m_Back?.Invoke(), m_Owned);
+            m_Nav.Add(m_BackButton);
 
-            m_Content = ItemUI.Rect("Conteudo", m_Root, new Vector2(0.5f, 1f), new Vector2(0f, -170f),
+            m_Content = ItemUI.Rect("Conteudo", m_Root, new Vector2(0f, 1f), new Vector2(60f, -260f),
                 new Vector2(MenuKit.RowWidth, 700f));
             ShowTab(m_Tab);
         }
@@ -61,6 +63,12 @@ namespace Icaro
             if (m_Root)
                 UnityEngine.Object.Destroy(m_Root.gameObject);
             m_Root = null;
+            foreach (UnityEngine.Object owned in m_Owned)
+            {
+                if (owned) UnityEngine.Object.Destroy(owned);
+            }
+
+            m_Owned.Clear();
             m_Nav.Clear();
             m_Rows.Clear();
             m_TabButtons.Clear();
@@ -80,14 +88,19 @@ namespace Icaro
 
             if (!IsWaitingKey)
                 m_Nav.Tick();
+            if (!m_Root)
+                return;
             m_Rows.Tick();
 
-            // Aba atual destacada
+            // Aba atual acesa; as outras e o "Voltar" acendem com o mouse em cima
+            float dt = Time.unscaledDeltaTime;
             for (int i = 0; i < m_TabButtons.Count; i++)
             {
-                if (i == m_Tab)
-                    m_TabButtons[i].Background.color = new Color(0.18f, 0.42f, 0.52f, 1f);
+                m_TabButtons[i].Selected = i == m_Tab;
+                m_TabButtons[i].Animate(1f, dt, m_TabButtons[i].Hovered);
             }
+
+            m_BackButton.Animate(1f, dt, m_BackButton.Hovered);
         }
 
         void ShowTab(int tab)
