@@ -7,9 +7,11 @@ namespace Icaro
 {
     // Zangão: inseto voador que atira. Não usa NavMesh nem o EnemyController do Microgame (para poder voltar ao
     // PrefabPool ao morrer); usa o Health/Damageable/Actor do Microgame e a ficha (ZangaoDefinition) pelo EnemyStats.
-    // Voo: mantém de HeightMin a HeightMax acima do chão e circula o jogador a OrbitMin..OrbitMax metros, mudando o
-    // ângulo em zigue-zague aleatório, com ruído suave; desvia de paredes por raycast, se afasta dos outros Zangões
-    // e nunca sai do raio da arena. Tiro: com linha de visão, a cada ShotIntervalMin..Max o ferrão brilha
+    // Voo (refeito em 2026-12-08: o zigue-zague antigo era rápido e imprevisível demais para acertar): mantém de
+    // HeightMin a HeightMax acima do chão e contorna o jogador a OrbitMin..OrbitMax metros num sentido só, devagar
+    // (OrbitSpeed), com aceleração baixa e um balanço leve; a cada TurnIntervalMin..Max pode inverter o sentido e
+    // desliza para outra distância e altura. Enquanto carrega o tiro, e um pouco depois, quase para no ar
+    // (HoverFactor). Desvia de paredes por raycast, se afasta dos outros Zangões e nunca sai do raio da arena. Tiro: com linha de visão, a cada ShotIntervalMin..Max o ferrão brilha
     // (MuzzleWarning, nunca abaixo de 60%) e dispara um projétil pequeno e rápido; no máximo MaxShooters Zangões
     // atiram ao mesmo tempo, os outros esperam a vez. Velocidade de voo, cadência e projétil seguem o multiplicador.
     // Tiro em pixel art (EnemyBolt: gota âmbar com borda lilás e rastro em degraus), carga no ferrão (EnemyCharge) e
@@ -64,7 +66,11 @@ namespace Icaro
         float m_Height;
         float m_GroundY;
         float m_NextGroundProbe;
-        float m_NextZigzag;
+        float m_NextTurn;
+        float m_OrbitDirection = 1f;
+        float m_TargetRadius;
+        float m_TargetHeight;
+        float m_HoverUntil = -10f;
         float m_NoiseSeed;
         float m_ShotTimer;
         float m_WarningTimer;
@@ -121,9 +127,11 @@ namespace Icaro
             m_Velocity = Vector3.up * 2f;
             m_NoiseSeed = Random.value * 100f;
             m_OrbitAngle = Random.Range(0f, 360f);
-            m_OrbitRadius = Random.Range(m_Definition.OrbitMin, m_Definition.OrbitMax);
-            m_Height = Random.Range(m_Definition.HeightMin, m_Definition.HeightMax);
-            m_NextZigzag = 0f;
+            m_OrbitRadius = m_TargetRadius = Random.Range(m_Definition.OrbitMin, m_Definition.OrbitMax);
+            m_Height = m_TargetHeight = Random.Range(m_Definition.HeightMin, m_Definition.HeightMax);
+            m_OrbitDirection = Random.value < 0.5f ? -1f : 1f;
+            m_NextTurn = 0f;
+            m_HoverUntil = -10f;
             m_NextGroundProbe = 0f;
             m_GroundY = transform.position.y;
             m_ShotTimer = Random.Range(0.5f, m_Definition.ShotIntervalMax);
@@ -184,6 +192,10 @@ namespace Icaro
                 return;
             }
 
+            // Atordoado pelo soco (EnemyStun): a IA fica parada onde estava
+            if (EnemyStun.IsStunned(gameObject))
+                return;
+
             if (!m_Player)
             {
                 var player = FindAnyObjectByType<PlayerCharacterController>();
@@ -211,26 +223,37 @@ namespace Icaro
                 ProbeGround();
             }
 
-            // Zigue-zague: de tempos em tempos, muda o ângulo em volta do jogador para um lado ou o outro
-            if (CombatTiming.Now >= m_NextZigzag)
+            // Virada: de tempos em tempos pode inverter o sentido da volta e escolhe outra distância e altura
+            if (CombatTiming.Now >= m_NextTurn)
             {
-                m_NextZigzag = CombatTiming.Now + CombatTiming.Scaled(Random.Range(d.ZigzagIntervalMin, d.ZigzagIntervalMax));
-                m_OrbitAngle += Random.Range(0.4f, 1f) * d.ZigzagAngle * (Random.value < 0.5f ? -1f : 1f);
-                m_OrbitRadius = Random.Range(d.OrbitMin, d.OrbitMax);
-                m_Height = Random.Range(d.HeightMin, d.HeightMax);
+                m_NextTurn = CombatTiming.Now + CombatTiming.Scaled(Random.Range(d.TurnIntervalMin, d.TurnIntervalMax));
+                if (Random.value < d.ReverseChance)
+                    m_OrbitDirection = -m_OrbitDirection;
+                m_TargetRadius = Random.Range(d.OrbitMin, d.OrbitMax);
+                m_TargetHeight = Random.Range(d.HeightMin, d.HeightMax);
             }
+
+            float movement = CombatTiming.Movement(m_Stats);
+            // Pairando: carregando o tiro ou logo depois dele, quase parada (o ângulo da órbita também segura)
+            bool hovering = m_WarningTimer >= 0f || CombatTiming.Now < m_HoverUntil;
+            float pace = hovering ? d.HoverFactor : 1f;
+            m_OrbitRadius = Mathf.MoveTowards(m_OrbitRadius, m_TargetRadius, d.DriftSpeed * movement * pace * dt);
+            m_Height = Mathf.MoveTowards(m_Height, m_TargetHeight, d.DriftSpeed * movement * pace * dt);
+            m_OrbitAngle += m_OrbitDirection * d.OrbitSpeed * movement * pace * dt / Mathf.Max(1f, m_OrbitRadius) *
+                Mathf.Rad2Deg;
 
             Vector3 around = Quaternion.Euler(0f, m_OrbitAngle, 0f) * Vector3.forward * m_OrbitRadius;
             m_Target = Target.position + around;
             m_Target.y = m_GroundY + m_Height;
 
-            float speed = d.FlySpeed * CombatTiming.Movement(m_Stats);
-            Vector3 desired = Vector3.ClampMagnitude(m_Target - transform.position, speed);
+            float speed = d.FlySpeed * movement * pace;
+            // Chega ao ponto da órbita freando (sem passar dele e voltar)
+            Vector3 desired = Vector3.ClampMagnitude((m_Target - transform.position) * 0.8f, speed);
 
-            // Ruído suave (Perlin), para o voo não ficar mecânico
-            float t = CombatTiming.Now * 0.8f + m_NoiseSeed;
+            // Balanço suave (Perlin), para o voo não ficar mecânico
+            float t = CombatTiming.Now * 0.3f + m_NoiseSeed;
             desired += new Vector3(Mathf.PerlinNoise(t, 0f) - 0.5f, (Mathf.PerlinNoise(0f, t) - 0.5f) * 0.5f,
-                Mathf.PerlinNoise(t, t) - 0.5f) * (2f * d.NoiseStrength);
+                Mathf.PerlinNoise(t, t) - 0.5f) * (2f * d.NoiseStrength * (hovering ? 0.3f : 1f));
 
             desired += Separation(d.SeparationRadius) * speed;
             desired = Avoid(desired, d.AvoidDistance);
@@ -349,6 +372,7 @@ namespace Icaro
                     SetGlow(false, 0f);
                     Fire(aimPoint);
                     m_LastShotTime = CombatTiming.Now;
+                    m_HoverUntil = CombatTiming.Now + CombatTiming.Scaled(d.HoverAfterShot);
                     ReleaseShooterSlot();
                     m_ShotTimer = CombatTiming.Scaled(Random.Range(d.ShotIntervalMin, d.ShotIntervalMax));
                 }

@@ -23,7 +23,7 @@ MonoBehaviour:
   MaxHealth: 210
   Damage: 11
   AttackCooldown: 2.2
-  ProjectileSpeed: 0
+  ProjectileSpeed: 25
   FaceTurnSpeed: 360
   FaceAngle: 12
   MovementMultiplierCap: 0
@@ -31,3 +31,6 @@ MonoBehaviour:
   TimeReduction: 0
   CronitaValue: 3
   MinShotInterval: 1.4
+  ShotsPerBurst: 3
+  SpreadAngle: 4
+  ProjectileLifetime: 5

@@ -11,7 +11,9 @@ namespace Icaro
     //   esticando ao entrar; um "vuuum" grave descendo com o coração batendo, e subindo ao sair (no último segundo a
     //   vinheta pisca para avisar que vai acabar);
     // - voltar no tempo: a cena fica quase sem cor e ciano, com aberração forte, a lente puxando, faixas de fita
-    //   correndo pela tela e o som da fita rebobinando; um relógio ciano marca cada inimigo que volta à vida ou some.
+    //   correndo pela tela, o símbolo de Kairós gigante e fraco no meio com os ponteiros girando para trás (estala ao
+    //   acabar) e o som da fita rebobinando; quem volta à vida se remonta de lascas de cristal com o símbolo, quem some
+    //   se desfaz em lascas (TimeRewindBurst).
     public class AbilityFx : MonoBehaviour
     {
         static AbilityFx s_Instance;
@@ -25,6 +27,9 @@ namespace Icaro
         LensDistortion m_SlowLens, m_RewindLens;
         Vignette m_SlowVignette;
         RawImage m_Tape;
+        // Símbolo de Kairós gigante e fraco sobre a tela durante o Retorno (os ponteiros voltando)
+        Image m_SigilFace, m_SigilHour, m_SigilMinute;
+        float m_SigilSpin, m_SigilSnap;
 
         float m_SlowTarget, m_Slow;
         bool m_SlowEnding;
@@ -107,6 +112,46 @@ namespace Icaro
             rect.anchorMax = Vector2.one;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             m_Tape.enabled = false;
+
+            m_SigilFace = SigilPart("Simbolo_Rosto", canvas.transform, KairosSigil.Face);
+            m_SigilHour = SigilPart("Simbolo_Horas", canvas.transform, KairosSigil.Hour);
+            m_SigilMinute = SigilPart("Simbolo_Minutos", canvas.transform, KairosSigil.Minute);
+        }
+
+        static Image SigilPart(string name, Transform parent, Sprite sprite)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var image = go.AddComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            image.enabled = false;
+            return image;
+        }
+
+        // O símbolo gigante: gira para trás durante a volta e, no fim, dá um estalo (cresce, clareia e some)
+        void UpdateSigil(float dt, float rewind, bool playing, float effects)
+        {
+            if (!m_SigilFace)
+                return;
+            m_SigilSnap = Mathf.MoveTowards(m_SigilSnap, 0f, dt * 2.8f);
+            float alpha = (playing ? 0.16f * rewind : 0f) + 0.4f * m_SigilSnap * m_SigilSnap;
+            bool on = alpha * effects > 0.002f;
+            m_SigilFace.enabled = m_SigilHour.enabled = m_SigilMinute.enabled = on;
+            if (!on)
+                return;
+            if (playing)
+                m_SigilSpin += dt * 900f;
+            float size = 860f * (1f + 0.18f * (1f - m_SigilSnap) * (m_SigilSnap > 0f ? 1f : 0f));
+            var delta = new Vector2(size, size);
+            m_SigilFace.rectTransform.sizeDelta = m_SigilHour.rectTransform.sizeDelta = m_SigilMinute.rectTransform.sizeDelta = delta;
+            m_SigilFace.rectTransform.localRotation = Quaternion.Euler(0f, 0f, m_SigilSpin * 0.12f);
+            m_SigilMinute.rectTransform.localRotation = Quaternion.Euler(0f, 0f, m_SigilSpin);
+            m_SigilHour.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 60f + m_SigilSpin / 12f);
+            Color c = Color.Lerp(KairosSigil.Cyan, Color.white, m_SigilSnap);
+            c.a = alpha * effects;
+            m_SigilFace.color = m_SigilHour.color = m_SigilMinute.color = c;
         }
 
         // ---------- chamadas das habilidades ----------
@@ -153,6 +198,7 @@ namespace Icaro
             if (!s_Instance)
                 return;
             s_Instance.m_RewindAge = s_Instance.m_RewindLength;
+            s_Instance.m_SigilSnap = 1f;
         }
 
         // Habilidade com duração (Sobrecarga, Égide): a borda da tela fica na cor dela até acabar (pisca no último segundo)
@@ -167,8 +213,11 @@ namespace Icaro
         }
 
         // Um inimigo voltou à vida ou sumiu (surgiu dentro do trecho voltado)
-        public static void Revive(Vector3 position) => TimeRewindBurst.Spawn(position + Vector3.up * 1.2f, 0.4f);
-        public static void Vanish(Vector3 position) => TimeRewindBurst.Spawn(position + Vector3.up * 1.2f, 0.25f);
+        // Voltar à vida: as lascas de cristal se juntam e o símbolo surge; sumir: o símbolo se desfaz em lascas
+        public static void Revive(Vector3 position) => TimeRewindBurst.Spawn(position + Vector3.up * 1.2f, 0.4f,
+            KairosSigil.Cyan, 0, TimeRewindBurst.Mode.Revive);
+        public static void Vanish(Vector3 position) => TimeRewindBurst.Spawn(position + Vector3.up * 1.2f, 0.25f,
+            KairosSigil.Cyan, 0, TimeRewindBurst.Mode.Vanish);
 
         // ---------- quadro a quadro ----------
 
@@ -196,6 +245,8 @@ namespace Icaro
                 m_RewindVolume.weight = rewind * effects;
                 m_RewindLens.intensity.Override(u < 1f ? 0.3f * Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI) : 0f);
             }
+
+            UpdateSigil(dt, rewind, u < 1f, effects);
 
             // Habilidade com duração (no relógio do jogador, como a recarga)
             float left = m_BuffEnd - Time.time;

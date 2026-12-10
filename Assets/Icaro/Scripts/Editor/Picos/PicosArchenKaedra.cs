@@ -461,11 +461,15 @@ namespace Icaro.EditorTools
                         new Vector3(width, height, k < steps - 1 ? stepRun + 0.02f : stepRun), rotation, 0.03f);
                 }
 
+                // A quina do degrau k fica na beira de baixo dele (a + dir * run * k, altura a.y + (k + 1) * rise): a
+                // linha das quinas vai do chão um piso antes do primeiro degrau até o alto um piso antes de 'b'. (Até
+                // 2026-12-08 a rampa ia de 'a' a 'b', um espelho abaixo das quinas, e os degraus furavam a rampa.)
+                Vector3 low = a - dir * stepRun, high = b - dir * stepRun;
                 var ramp = new GameObject("Rampa_Beco");
                 ramp.transform.SetParent(s_World, false);
-                Quaternion slope = Quaternion.LookRotation(b - a);
-                ramp.transform.SetPositionAndRotation((a + b) * 0.5f + slope * Vector3.up * -0.12f, slope);
-                ramp.AddComponent<BoxCollider>().size = new Vector3(width, 0.2f, (b - a).magnitude);
+                Quaternion slope = Quaternion.LookRotation(high - low);
+                ramp.transform.SetPositionAndRotation((low + high) * 0.5f + slope * Vector3.up * -0.1f, slope);
+                ramp.AddComponent<BoxCollider>().size = new Vector3(width, 0.2f, (high - low).magnitude);
             }
 
             // Beco: 'w' de largura; (x, z, altura do piso) em cada ponta. Altura diferente vira rampa (a escadaria, no detalhe).

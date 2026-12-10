@@ -3,30 +3,44 @@ using UnityEngine;
 
 namespace Icaro
 {
-    // O tempo voltando onde um inimigo morreu: um relógio ciano em pixel art surge no lugar, o ponteiro gira para trás
-    // (mais voltas quanto mais o abate tirou) e um anel se abre em volta antes de tudo sumir. Sempre virado para a
-    // câmera, em tempo de jogo. Reaproveita as instâncias. O TimeTransitionFx chama Spawn em cada redução.
+    // O tempo voltando num ponto do mundo, com o símbolo de Kairós (KairosSigil; refeito em 2026-12-09, pedido do
+    // usuário, no lugar do relógio simples). Sempre virado para a câmera, em tempo de jogo, reaproveitando as instâncias.
+    // - Abate (Kill): o símbolo surge rachado com um tranco, as lascas de cristal saltam da rachadura, a coroa e os
+    //   ponteiros giram para trás (mais voltas quanto mais o abate tirou), a rachadura se fecha com um pulso e o símbolo
+    //   implode num ponto de luz, com a onda abrindo em volta. Na sequência de abates o halo em segmentos aparece em
+    //   volta (um anel a mais por abate, até 3). Cor pelo abate: ciano, âmbar com o bônus do multiplicador alto.
+    // - Voltar à vida (Revive, Retorno de Kairós): as lascas vêm de fora e se juntam no ponto antes de o símbolo surgir.
+    // - Sumir (Vanish): o símbolo surge inteiro e se desfaz em lascas.
+    // O TimeTransitionFx chama Spawn em cada redução do multiplicador.
     public class TimeRewindBurst : MonoBehaviour
     {
-        const float k_Duration = 0.75f;
+        public enum Mode { Kill, Revive, Vanish }
 
-        static Sprite s_Dial, s_Hand, s_Ring;
+        const int k_MaxShards = 16;
+
         static readonly Stack<TimeRewindBurst> s_Pool = new Stack<TimeRewindBurst>();
 
-        SpriteRenderer m_Dial, m_Hand, m_Ring;
-        float m_Age;
-        float m_Size;
-        float m_Turns;
+        SpriteRenderer m_Face, m_Minute, m_Hour, m_Ring;
+        readonly SpriteRenderer[] m_Halo = new SpriteRenderer[3];
+        readonly SpriteRenderer[] m_Shards = new SpriteRenderer[k_MaxShards];
+        readonly Vector2[] m_ShardDir = new Vector2[k_MaxShards];
+        readonly float[] m_ShardSpin = new float[k_MaxShards];
+        int m_ShardCount;
+
+        float m_Age, m_Duration, m_Size, m_Turns;
+        int m_Streak;
+        Mode m_Mode;
+        Color m_Color;
+        bool m_Healed, m_Flashed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics()
-        {
-            s_Dial = s_Hand = s_Ring = null;
-            s_Pool.Clear();
-        }
+        static void ResetStatics() => s_Pool.Clear();
 
-        // amount: quanto o multiplicador caiu (o tamanho e as voltas do ponteiro crescem com ele)
-        public static void Spawn(Vector3 position, float amount)
+        // amount: quanto o multiplicador caiu (o tamanho, as voltas e as lascas crescem com ele)
+        public static void Spawn(Vector3 position, float amount) =>
+            Spawn(position, amount, KairosSigil.Cyan, 0, Mode.Kill);
+
+        public static void Spawn(Vector3 position, float amount, Color color, int streak, Mode mode)
         {
             TimeRewindBurst burst = null;
             while (s_Pool.Count > 0 && !burst)
@@ -35,9 +49,28 @@ namespace Icaro
                 burst = Create();
             float k = Mathf.Clamp01(amount / 0.4f);
             burst.transform.position = position;
-            burst.m_Size = Mathf.Lerp(0.9f, 2.4f, k);
+            burst.m_Size = Mathf.Lerp(1f, 2.5f, k) * (1f + Mathf.Min(streak, 3) * 0.08f);
             burst.m_Turns = Mathf.Lerp(0.6f, 2.2f, k);
+            burst.m_Duration = mode == Mode.Revive ? 1.05f : 0.85f;
+            burst.m_Color = color;
+            burst.m_Streak = Mathf.Clamp(streak, 0, 3);
+            burst.m_Mode = mode;
             burst.m_Age = 0f;
+            burst.m_Healed = mode != Mode.Kill;
+            burst.m_Flashed = false;
+            burst.m_HealAt = -1f;
+            burst.m_ShardCount = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(6f, k_MaxShards, k)), 4, k_MaxShards);
+            burst.m_Face.sprite = mode == Mode.Kill ? KairosSigil.Cracked : KairosSigil.Face;
+            for (int i = 0; i < k_MaxShards; i++)
+            {
+                // Abate: saem da rachadura (embaixo à direita) num leque; senão, em volta toda
+                float a = mode == Mode.Kill ? Random.Range(-75f, 15f) : Random.Range(0f, 360f);
+                burst.m_ShardDir[i] = new Vector2(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad)) *
+                                      Random.Range(0.6f, 1.25f);
+                burst.m_ShardSpin[i] = Random.Range(-720f, 720f);
+                burst.m_Shards[i].gameObject.SetActive(i < burst.m_ShardCount);
+            }
+
             burst.gameObject.SetActive(true);
             burst.Animate();
         }
@@ -46,9 +79,14 @@ namespace Icaro
         {
             var go = new GameObject("Tempo_Voltando");
             var burst = go.AddComponent<TimeRewindBurst>();
-            burst.m_Ring = Part(go.transform, "Anel", Ring(), 0);
-            burst.m_Dial = Part(go.transform, "Mostrador", Dial(), 1);
-            burst.m_Hand = Part(go.transform, "Ponteiro", Hand(), 2);
+            burst.m_Ring = Part(go.transform, "Onda", KairosSigil.Ring, 0);
+            for (int i = 0; i < 3; i++)
+                burst.m_Halo[i] = Part(go.transform, "Halo" + i, KairosSigil.Halo, 1);
+            burst.m_Face = Part(go.transform, "Rosto", KairosSigil.Face, 2);
+            burst.m_Hour = Part(go.transform, "Horas", KairosSigil.Hour, 3);
+            burst.m_Minute = Part(go.transform, "Minutos", KairosSigil.Minute, 4);
+            for (int i = 0; i < k_MaxShards; i++)
+                burst.m_Shards[i] = Part(go.transform, "Lasca", KairosSigil.Shard, 5);
             return burst;
         }
 
@@ -67,7 +105,7 @@ namespace Icaro
         void LateUpdate()
         {
             m_Age += Time.deltaTime;
-            if (m_Age >= k_Duration)
+            if (m_Age >= m_Duration)
             {
                 gameObject.SetActive(false);
                 s_Pool.Push(this);
@@ -79,92 +117,126 @@ namespace Icaro
 
         void Animate()
         {
-            float u = m_Age / k_Duration;
             Camera camera = Camera.main;
             if (camera)
             {
                 Vector3 away = transform.position - camera.transform.position;
                 if (away.sqrMagnitude > 0.0001f)
-                    transform.rotation = Quaternion.LookRotation(away);
+                    transform.rotation = Quaternion.LookRotation(away, camera.transform.up);
             }
 
-            // Surge esticando, fica e encolhe no fim
-            float grow = u < 0.18f ? VisorUI.EaseOutBack(u / 0.18f) : 1f;
-            float shrink = u > 0.72f ? 1f - (u - 0.72f) / 0.28f : 1f;
-            float size = m_Size * grow * Mathf.Max(0f, shrink);
-            m_Dial.transform.localScale = Vector3.one * size;
-            m_Hand.transform.localScale = Vector3.one * size;
-            // Ponteiro para trás (anti-horário visto de frente), rápido no começo e assentando no 12
-            float sweep = 1f - Mathf.Pow(1f - Mathf.Clamp01(u / 0.7f), 3f);
-            m_Hand.transform.localRotation = Quaternion.Euler(0f, 0f, -sweep * m_Turns * 360f);
+            // Voltar à vida: as lascas se juntam primeiro (0,3 s) e o símbolo vem depois
+            float lead = m_Mode == Mode.Revive ? 0.3f : 0f;
+            float t = m_Age - lead;
+            float body = m_Duration - lead;
+            float u = Mathf.Clamp01(t / body);
 
-            float alpha = Mathf.Clamp01(shrink * 1.5f);
-            m_Dial.color = new Color(1f, 1f, 1f, alpha);
-            m_Hand.color = new Color(1f, 1f, 1f, alpha);
-            // Anel que se abre
-            float ring = Mathf.Clamp01(u / 0.8f);
-            m_Ring.transform.localScale = Vector3.one * (m_Size * (0.8f + ring * 1.8f));
-            m_Ring.color = new Color(1f, 1f, 1f, (1f - ring) * 0.9f);
-        }
-
-        // Mostrador de 24 x 24 px: aro ciano, fundo escuro e as marcas das horas
-        internal static Sprite Dial()
-        {
-            if (s_Dial)
-                return s_Dial;
-            var canvas = new PixelCanvas(24, 24);
-            canvas.Fill(PixelCanvas.Circle(12f, 12f, 10.5f), PixelRamps.Cyan);
-            canvas.Fill(PixelCanvas.Circle(12f, 12f, 8.6f), PixelRamps.Dark, -0.25f);
-            for (int i = 0; i < 12; i++)
+            if (t >= 0f && !m_Flashed)
             {
-                float a = i * Mathf.PI / 6f;
-                float r = i % 3 == 0 ? 6.8f : 7.4f;
-                canvas.Set(Mathf.RoundToInt(12f + Mathf.Cos(a) * r - 0.5f), Mathf.RoundToInt(12f + Mathf.Sin(a) * r - 0.5f),
-                    i % 3 == 0 ? PixelRamps.White : PixelRamps.Cyan[3]);
+                m_Flashed = true;
+                FxLights.Flash(transform.position, m_Color, m_Mode == Mode.Kill ? 3.5f : 2.5f, 3f + m_Size * 2f, 0.3f);
             }
 
-            canvas.Rect(11, 11, 2, 2, PixelRamps.White);
-            canvas.Outline(PixelRamps.Outline);
-            return s_Dial = ToSprite(canvas, "Tempo_Mostrador");
-        }
+            // Tamanho: surge com tranco, pulso ao fechar a rachadura e implode no fim
+            float size;
+            if (t < 0f)
+                size = 0f;
+            else if (u < 0.14f)
+                size = Mathf.Lerp(1.3f, 1f, VisorUI.EaseOutBack(u / 0.14f)) * Mathf.Clamp01(u / 0.05f);
+            else if (u < 0.72f)
+                size = 1f + (m_Healed ? 0.1f * Mathf.Max(0f, 1f - (u - m_HealAt) / 0.12f) : 0f);
+            else
+                size = Mathf.Pow(1f - (u - 0.72f) / 0.28f, 1.6f);
+            size *= m_Size;
 
-        // Ponteiro: do centro até perto do aro, com a ponta clara (gira em volta do centro do sprite)
-        internal static Sprite Hand()
-        {
-            if (s_Hand)
-                return s_Hand;
-            var canvas = new PixelCanvas(24, 24);
-            canvas.Line(11, 12, 11, 19, PixelRamps.Cyan[4]);
-            canvas.Line(12, 12, 12, 19, PixelRamps.Cyan[3]);
-            canvas.Set(11, 20, PixelRamps.White);
-            canvas.Set(12, 20, PixelRamps.White);
-            return s_Hand = ToSprite(canvas, "Tempo_Ponteiro");
-        }
-
-        // Anel fino de 32 px
-        static Sprite Ring()
-        {
-            if (s_Ring)
-                return s_Ring;
-            var canvas = new PixelCanvas(32, 32);
-            for (int y = 0; y < 32; y++)
-            for (int x = 0; x < 32; x++)
+            // A rachadura fecha aos 38%
+            if (!m_Healed && u >= 0.38f)
             {
-                float dx = x + 0.5f - 16f, dy = y + 0.5f - 16f;
-                float d = Mathf.Sqrt(dx * dx + dy * dy);
-                if (d > 13.6f && d < 15.4f)
-                    canvas.Set(x, y, d > 14.5f ? PixelRamps.Cyan[2] : PixelRamps.Cyan[4]);
+                m_Healed = true;
+                m_HealAt = u;
+                m_Face.sprite = KairosSigil.Face;
             }
 
-            return s_Ring = ToSprite(canvas, "Tempo_Anel");
+            // Giro para trás (anti-horário): a coroa um pouco, os ponteiros muitas voltas, assentando
+            float sweep = 1f - Mathf.Pow(1f - Mathf.Clamp01((u - 0.08f) / 0.6f), 3f);
+            m_Face.transform.localRotation = Quaternion.Euler(0f, 0f, sweep * 90f * m_Turns);
+            m_Minute.transform.localRotation = Quaternion.Euler(0f, 0f, sweep * m_Turns * 360f);
+            m_Hour.transform.localRotation = Quaternion.Euler(0f, 0f, 60f + sweep * m_Turns * 30f);
+
+            Vector3 scale = Vector3.one * size;
+            m_Face.transform.localScale = scale;
+            m_Minute.transform.localScale = scale;
+            m_Hour.transform.localScale = scale;
+
+            // Brilha mais no fim (implodindo num ponto)
+            Color c = m_Color;
+            Color bright = Color.Lerp(c, Color.white, u > 0.72f ? (u - 0.72f) / 0.28f : (u < 0.1f ? 0.6f : 0f));
+            bright.a = t < 0f ? 0f : 1f;
+            m_Face.color = m_Minute.color = m_Hour.color = bright;
+
+            // Halo da sequência: um anel a mais por abate, girando para o lado contrário
+            for (int i = 0; i < 3; i++)
+            {
+                bool on = i < m_Streak && t >= 0f;
+                m_Halo[i].enabled = on;
+                if (!on)
+                    continue;
+                float grow = Mathf.Clamp01((u - i * 0.06f) / 0.2f);
+                m_Halo[i].transform.localScale = Vector3.one * (size * (1.18f + i * 0.2f) * VisorUI.EaseOutBack(grow));
+                m_Halo[i].transform.localRotation = Quaternion.Euler(0f, 0f, -u * (120f + i * 60f) * (i % 2 == 0 ? 1f : -1f));
+                Color h = c;
+                h.a = 0.85f - i * 0.2f;
+                m_Halo[i].color = h;
+            }
+
+            // Onda: abre dos 25% ao fim
+            float ring = Mathf.Clamp01((u - 0.25f) / 0.75f);
+            m_Ring.enabled = t >= 0f && ring > 0f;
+            m_Ring.transform.localScale = Vector3.one * (m_Size * (0.9f + ring * 2.2f));
+            Color r = c;
+            r.a = (1f - ring) * 0.8f;
+            m_Ring.color = r;
+
+            UpdateShards(t, body);
         }
 
-        // O sprite inteiro mede 1 m (a escala do objeto dá o tamanho)
-        static Sprite ToSprite(PixelCanvas canvas, string name)
+        float m_HealAt;
+
+        void UpdateShards(float t, float body)
         {
-            Texture2D texture = ItemArt.ToTexture(canvas, name);
-            return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f),
-                texture.width);
+            for (int i = 0; i < m_ShardCount; i++)
+            {
+                SpriteRenderer shard = m_Shards[i];
+                Vector2 dir = m_ShardDir[i];
+                float p;
+                Vector2 pos;
+                float alpha;
+                if (m_Mode == Mode.Revive)
+                {
+                    // de fora para o meio em 0,3 s (cada uma com um atraso), somem ao chegar
+                    float arrive = Mathf.Clamp01((m_Age + i * 0.012f) / 0.3f);
+                    p = 1f - arrive * arrive;
+                    pos = dir * (p * 1.6f * m_Size);
+                    alpha = arrive < 1f ? Mathf.Clamp01(arrive * 3f) : 0f;
+                }
+                else
+                {
+                    // saem com velocidade e freiam, caindo um pouco (Kill: da rachadura; Vanish: em volta)
+                    float start = m_Mode == Mode.Kill ? 0f : body * 0.55f;
+                    float s = Mathf.Max(0f, t - start);
+                    p = 1f - Mathf.Exp(-s * 5f);
+                    Vector2 origin = m_Mode == Mode.Kill ? new Vector2(0.3f, -0.25f) * m_Size : Vector2.zero;
+                    pos = origin + dir * (p * 1.4f * m_Size) + Vector2.down * (s * s * 1.2f);
+                    alpha = t < start ? 0f : Mathf.Clamp01(1f - s / 0.55f);
+                }
+
+                shard.transform.localPosition = new Vector3(pos.x, pos.y, -0.01f);
+                shard.transform.localRotation = Quaternion.Euler(0f, 0f, m_ShardSpin[i] * m_Age);
+                shard.transform.localScale = Vector3.one * (0.16f * Mathf.Sqrt(m_Size));
+                Color c = Color.Lerp(m_Color, Color.white, 0.35f);
+                c.a = alpha;
+                shard.color = c;
+            }
         }
     }
 }

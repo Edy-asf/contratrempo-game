@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0c4da3a51d05514680ba669191ea508, type: 3}
+  m_Name: AbilityHandSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Icaro.AbilityHandSettings
+  Height: 0.78
+  Offset: {x: -0.18, y: -0.08}
+  Palm: {x: 0.445, y: 0.48}
+  Pivot: {x: 0.29, y: 0}
+  WeaponLowerTime: 0.18
+  WeaponRaiseTime: 0.6
+  RiseTime: 0.28
+  RiseFrom: {x: -0.25, y: -0.9}
+  RiseAngle: 25
+  RiseOvershoot: 1.2
+  SingularityCharge: 0.7
+  ChargeScale: 1.04
+  ChargeShake: 0.006
+  PushTime: 0.12
+  PushOffset: {x: 0.05, y: 0.07}
+  PushScale: 0.88
+  PushAngle: -7
+  KickOffset: {x: -0.03, y: 0.1}
+  KickScale: 1.1
+  KickAngle: 12
+  SettleTime: 0.26
+  HoldTime: 0.15
+  ExitTime: 0.34
+  ExitTo: {x: 0.62, y: -0.8}
+  ExitAngle: -30
+  OrbScale: 3
+  OrbForward: -0.12

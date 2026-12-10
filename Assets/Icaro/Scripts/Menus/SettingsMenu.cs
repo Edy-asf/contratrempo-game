@@ -315,8 +315,8 @@ namespace Icaro
         void BuildControls()
         {
             Transform c = m_Content;
-            // 13 linhas: um passo menor que o das outras abas para caberem no painel
-            float Y(int row) => -row * 44f;
+            // 14 linhas: um passo menor que o das outras abas para caberem no painel
+            float Y(int row) => -row * 41f;
             m_Rows.Slider(c, "Sensibilidade do mouse", Y(0), 0.1f, 3f, 0.05f, () => GameSettings.MouseSensitivity,
                 v => GameSettings.MouseSensitivity = v, v => v.ToString("0.00"));
             m_Rows.Toggle(c, "Inverter eixo Y", Y(1), () => GameSettings.InvertY, v => GameSettings.InvertY = v);
@@ -329,7 +329,8 @@ namespace Icaro
             m_Rows.KeyCustom(c, "Dash", Y(row++), () => GameSettings.DashKey, k => GameSettings.DashKey = k);
             m_Rows.KeyCustom(c, "Abrir loja", Y(row++), () => GameSettings.ShopKey, k => GameSettings.ShopKey = k);
             m_Rows.KeyCustom(c, "Habilidade 1", Y(row++), () => GameSettings.Ability1Key, k => GameSettings.Ability1Key = k);
-            m_Rows.KeyCustom(c, "Habilidade 2", Y(row), () => GameSettings.Ability2Key, k => GameSettings.Ability2Key = k);
+            m_Rows.KeyCustom(c, "Habilidade 2", Y(row++), () => GameSettings.Ability2Key, k => GameSettings.Ability2Key = k);
+            m_Rows.KeyCustom(c, "Soco / parry", Y(row), () => GameSettings.MeleeKey, k => GameSettings.MeleeKey = k);
         }
 
         // ---------- listas ----------

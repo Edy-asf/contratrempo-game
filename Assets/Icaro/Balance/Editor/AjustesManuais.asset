@@ -7367,7 +7367,7 @@ MonoBehaviour:
     Key: ~/===== SISTEMAS =====/GameManager/GameHUD/FeedbackFlashCanvas
     Deleted: 0
     Hidden: 0
-    Position: {x: 686.6325, y: 392.1997, z: -3.6451833}
+    Position: {x: 561.6325, y: 321.6997, z: -3.6451833}
     Rotation: {x: -0, y: -0, z: -0, w: 1}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
@@ -7381,9 +7381,9 @@ MonoBehaviour:
     Key: ~/===== SISTEMAS =====/GameManager/GameHUD/HUD
     Deleted: 0
     Hidden: 0
-    Position: {x: 686.6325, y: 392.1997, z: -3.6451833}
+    Position: {x: 561.6325, y: 321.6997, z: -3.6451833}
     Rotation: {x: -0, y: -0, z: -0, w: 1}
-    Scale: {x: 1.4625, y: 1.4625, z: 1.4625}
+    Scale: {x: 1.2020833, y: 1.2020833, z: 1.2020833}
     Added: 0
     Model: 
     Folder: 
@@ -7605,8 +7605,8 @@ MonoBehaviour:
     Key: Construcao_Mirante_Confluencia@9860,375,28880
     Deleted: 0
     Hidden: 0
-    Position: {x: 417.4, y: 14.47, z: 1502.73}
-    Rotation: {x: -0, y: -0, z: -0, w: 1}
+    Position: {x: 430.004, y: 14.12, z: 1534.395}
+    Rotation: {x: -0, y: 0.5140856, z: -0, w: 0.85773885}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
     Model: 
@@ -9789,7 +9789,7 @@ MonoBehaviour:
     Key: ~/===== SISTEMAS =====/GameManager/GameHUD/HUD/BottomLeftcorner
     Deleted: 0
     Hidden: 0
-    Position: {x: -480, y: -269.7856, z: 0}
+    Position: {x: -480, y: -269.948, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
@@ -9803,7 +9803,7 @@ MonoBehaviour:
     Key: ~/===== SISTEMAS =====/GameManager/GameHUD/HUD/Compass
     Deleted: 0
     Hidden: 0
-    Position: {x: 0, y: 244.78561, z: 0}
+    Position: {x: 0, y: 244.948, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
@@ -9817,7 +9817,7 @@ MonoBehaviour:
     Key: ~/===== SISTEMAS =====/GameManager/GameHUD/HUD/FramerateCounter
     Deleted: 0
     Hidden: 1
-    Position: {x: 458, y: 259.7856, z: 0}
+    Position: {x: 458, y: 259.948, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
@@ -9831,7 +9831,7 @@ MonoBehaviour:
     Key: ~/===== SISTEMAS =====/GameManager/GameHUD/HUD/NotificationsRect
     Deleted: 0
     Hidden: 0
-    Position: {x: -480, y: -163.08562, z: 0}
+    Position: {x: -480, y: -163.248, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
@@ -9845,7 +9845,7 @@ MonoBehaviour:
     Key: ~/===== SISTEMAS =====/GameManager/GameHUD/HUD/ObjectivesRect
     Deleted: 0
     Hidden: 0
-    Position: {x: -480, y: 214.78561, z: 0}
+    Position: {x: -480, y: 214.948, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
@@ -9859,7 +9859,7 @@ MonoBehaviour:
     Key: ~/===== SISTEMAS =====/GameManager/GameHUD/HUD/PauseMenuInfo
     Deleted: 0
     Hidden: 0
-    Position: {x: -458, y: 269.7856, z: 0}
+    Position: {x: -458, y: 269.948, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
@@ -10813,6 +10813,384 @@ MonoBehaviour:
     Hidden: 0
     Position: {x: 0, y: -0.018, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 1
+    ParentRef: 
+    Name: 
+  - Scope: Arquipelago
+    Key: Construcao_Torre_Torre_Casa@7220,37,35620
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 370.88, y: 1.8499985, z: 1777.73}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Elevador_Altar@8880,286,30620
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 429.98, y: 14.300002, z: 1534.23}
+    Rotation: {x: -0, y: -0, z: -0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: ~/Player_Icaro~1.0
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 329.836, y: 36.602, z: 127.681}
+    Rotation: {x: 0, y: -0.20474699, z: -0, w: 0.97881496}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 1
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11484,466,27030
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 574.38434, y: 23.3, z: 1334.0791}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11488,466,27038
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 573.34863, y: 23.3, z: 1339.5554}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11496,466,27010
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 575.5827, y: 23.3, z: 1333.9908}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11490,466,26997
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 575.9252, y: 23.3, z: 1333.3672}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11448,466,26986
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 575.15436, y: 23.3, z: 1331.3152}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11494,466,27033
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 573.6926, y: 23.3, z: 1339.6338}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11460,466,27009
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 574.373, y: 23.3, z: 1332.075}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11461,466,27009
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 573.7212, y: 23.3, z: 1337.6019}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11496,466,27027
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 574.87, y: 23.3, z: 1334.4852}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11438,466,26996
+    Deleted: 1
+    Hidden: 0
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11468,466,27011
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 574.7, y: 23.3, z: 1332.88}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11443,466,26990
+    Deleted: 1
+    Hidden: 0
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11431,466,26997
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 574.21136, y: 23.3, z: 1330.9779}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11496,466,27016
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 574.4743, y: 23.3, z: 1339.2323}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11466,466,27013
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 574.3462, y: 23.3, z: 1332.423}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11493,466,26997
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 575.1276, y: 23.3, z: 1338.5397}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro_Cupula@11475,466,26971
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 576.5265, y: 23.3, z: 1331.9941}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro_Cupula@11474,466,27002
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 574.3705, y: 23.3, z: 1337.9098}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11368,466,26640
+    Deleted: 1
+    Hidden: 0
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11406,466,26623
+    Deleted: 1
+    Hidden: 0
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11434,466,26622
+    Deleted: 1
+    Hidden: 0
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11376,466,26614
+    Deleted: 1
+    Hidden: 0
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: Construcao_Templo_Escombro@11336,466,26655
+    Deleted: 1
+    Hidden: 0
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+    Scale: {x: 1, y: 1, z: 1}
+    Added: 0
+    Model: 
+    Folder: 
+    ParentPath: 
+    Local: 0
+    ParentRef: 
+    Name: 
+  - Scope: Bosque
+    Key: ~/Mapa/Arenas~1.0/Arena_06_Templo_dos_Mineiros~1.0/NavMesh~1.0
+    Deleted: 0
+    Hidden: 0
+    Position: {x: 3.1880493, y: 0, z: -20.21106}
+    Rotation: {x: -0, y: -0.45711, z: -0, w: 0.88941026}
     Scale: {x: 1, y: 1, z: 1}
     Added: 0
     Model: 

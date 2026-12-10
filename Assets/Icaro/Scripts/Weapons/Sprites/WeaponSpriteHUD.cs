@@ -151,11 +151,20 @@ namespace Icaro
         // último solta, ela levanta. Estático para valer mesmo antes de o HUD existir; dono destruído conta como solto.
         static readonly HashSet<object> s_Lowerers = new HashSet<object>();
         static bool s_LowerInstant;
+        // Donos com tempos próprios (x = abaixar, y = levantar; a mão das habilidades abaixa e levanta rápido)
+        static readonly Dictionary<object, Vector2> s_QuickTimes = new Dictionary<object, Vector2>();
+        static Vector2 s_LastRaiseTimes = new Vector2(-1f, -1f);
+
+        // Cor que a luz do ambiente dá ao sprite agora (a mão das habilidades usa a mesma)
+        public static Color CurrentTint { get; private set; } = Color.white;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetLowerers()
         {
             s_Lowerers.Clear();
+            s_QuickTimes.Clear();
+            s_LastRaiseTimes = new Vector2(-1f, -1f);
+            CurrentTint = Color.white;
             s_Guards.Clear();
             s_LowerInstant = false;
             s_TestRaiseAt = -1f;
@@ -212,6 +221,15 @@ namespace Icaro
                 s_LowerInstant = true;
         }
 
+        // Abaixa com tempos próprios (segundos para abaixar e para levantar quando este dono soltar)
+        public static void Lower(object owner, float lowerTime, float liftTime)
+        {
+            if (owner == null)
+                return;
+            s_QuickTimes[owner] = new Vector2(lowerTime, liftTime);
+            s_Lowerers.Add(owner);
+        }
+
         // Guarda baixa (perto de NPCs, NpcGuard; pedido do usuário em 2026-11-14): a arma desce só um pouco e tomba,
         // sem sair da tela (Guard* do WeaponMotionSettings). Mesmo esquema de donos do Lower.
         static readonly HashSet<object> s_Guards = new HashSet<object>();
@@ -240,8 +258,37 @@ namespace Icaro
         // Solta o pedido; sem mais ninguém pedindo, a arma levanta
         public static void Raise(object owner)
         {
-            if (owner != null)
-                s_Lowerers.Remove(owner);
+            if (owner == null)
+                return;
+            s_Lowerers.Remove(owner);
+            if (s_QuickTimes.TryGetValue(owner, out Vector2 times))
+            {
+                s_QuickTimes.Remove(owner);
+                s_LastRaiseTimes = times;
+            }
+            else
+                s_LastRaiseTimes = new Vector2(-1f, -1f);
+        }
+
+        // Tempo do movimento em curso: o de um dono com tempos próprios (só se todos os que pedem tiverem) ou o padrão
+        float m_PoseDuration = 0.65f;
+
+        float PoseDuration(bool down)
+        {
+            if (down)
+            {
+                float quick = -1f;
+                foreach (object owner in s_Lowerers)
+                {
+                    if (!s_QuickTimes.TryGetValue(owner, out Vector2 times))
+                        return M.LowerTime;
+                    quick = Mathf.Max(quick, times.x);
+                }
+
+                return quick > 0f ? quick : M.LowerTime;
+            }
+
+            return s_LastRaiseTimes.y > 0f ? s_LastRaiseTimes.y : M.LiftTime;
         }
 
         // Pose atual de abaixar (x, y em fração da altura do sprite; z = giro em graus) e a animação em curso
@@ -253,7 +300,7 @@ namespace Icaro
         Vector3 DownPose => new Vector3(M.LoweredOffset.x, M.LoweredOffset.y, M.LoweredAngle);
 
         // Totalmente abaixada (fora da tela): os quads nem desenham
-        bool FullyDown => m_Down && Time.unscaledTime - m_PoseStart >= M.LowerTime;
+        bool FullyDown => m_Down && Time.unscaledTime - m_PoseStart >= m_PoseDuration;
 
         void UpdateLowered()
         {
@@ -282,9 +329,10 @@ namespace Icaro
                 m_Down = down;
                 m_PoseFrom = m_Pose;
                 m_PoseStart = Time.unscaledTime;
+                m_PoseDuration = PoseDuration(down);
             }
 
-            float duration = Mathf.Max(0.01f, m_Down ? M.LowerTime : M.LiftTime);
+            float duration = Mathf.Max(0.01f, m_PoseDuration);
             float u = Mathf.Clamp01((Time.unscaledTime - m_PoseStart) / duration);
             Vector3 to = m_Down ? DownPose : Vector3.zero;
             float x, y, angle;
@@ -521,6 +569,7 @@ namespace Icaro
             float width = height * frames.Idle.width / Mathf.Max(1f, frames.Idle.height);
             anchor += new Vector2(width, -height) * (0.5f * overscan / (1f + overscan));
             Color tint = AmbientColor(camera.transform.position);
+            CurrentTint = tint;
             foreach (Side side in akimbo ? new[] { m_Right, m_Left } : new[] { m_Right })
             {
                 side.Material.mainTexture = FrameFor(frames, icaro, side);
@@ -626,12 +675,15 @@ namespace Icaro
         Vector2 AlignMuzzle(Vector2 uv, Side side, Transform muzzle)
         {
             Vector3 local = ToCamera(side.Layout, new Vector2(uv.x - 1f, 1f - uv.y), side.Left);
-            Vector3 screen = WeaponCamera.WorldToScreenPoint(side.Quad.TransformPoint(local));
+            // Em fração da tela, não em pixels: a câmera da arma e a do jogador podem ter tamanhos diferentes (a do
+            // jogador renderizando numa textura, como na gravação do trailer)
+            Vector3 viewport = WeaponCamera.WorldToViewportPoint(side.Quad.TransformPoint(local));
+            var screen = new Vector3(viewport.x * Screen.width, viewport.y * Screen.height, viewport.z);
             Camera camera = PlayerCamera;
             if (!muzzle || !camera)
                 return screen;
 
-            Ray ray = camera.ScreenPointToRay(new Vector3(screen.x, screen.y, 0f));
+            Ray ray = camera.ViewportPointToRay(new Vector3(viewport.x, viewport.y, 0f));
             Vector3 origin = ray.GetPoint(MuzzleDistance);
             Ray center = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             Vector3 target = Physics.Raycast(center, out RaycastHit hit, 300f, Physics.DefaultRaycastLayers,

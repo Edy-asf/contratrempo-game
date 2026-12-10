@@ -7,7 +7,7 @@ namespace Icaro
     // Projétil do Zangão: pequeno e rápido, reaproveitado pelo PrefabPool (sem Rigidbody nem colisor). Anda em linha
     // reta com a velocidade da ficha vezes o multiplicador de tempo e testa o trecho do frame com um raycast; ao
     // acertar o jogador, causa o dano pelo evento central. Passa através de outros inimigos.
-    public class ZangaoProjectile : MonoBehaviour
+    public class ZangaoProjectile : MonoBehaviour, IParryable
     {
         GameObject m_Owner;
         Vector3 m_Direction;
@@ -52,6 +52,14 @@ namespace Icaro
 
             transform.position = start + m_Direction * step;
         }
+
+        // ---------- parry (soco do jogador, PlayerMelee) ----------
+
+        void OnEnable() => ParryRegistry.Add(this);
+        void OnDisable() => ParryRegistry.Remove(this);
+        public Vector3 ParryPosition => transform.position;
+        public bool CanBeParried => isActiveAndEnabled;
+        public void OnParried() => PrefabPool.Release(gameObject);
 
         static bool IsEnemy(Collider collider) => collider.GetComponentInParent<EnemyStats>();
     }

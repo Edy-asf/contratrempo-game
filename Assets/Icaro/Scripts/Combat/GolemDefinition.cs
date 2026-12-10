@@ -23,6 +23,14 @@ namespace Icaro
         [Tooltip("Tempo com a mira travada antes do disparo, a 1,0x")]
         public float LockDuration = 0.4f;
 
+        [Tooltip("Tiros por rajada de laser (1 = um tiro só). Na rajada, cada tiro depois do primeiro mira de novo " +
+                 "acompanhando o jogador e trava antes de sair; a recarga (AttackCooldown) só conta depois do último")]
+        [Min(1)] public int LaserBurst = 1;
+
+        [Tooltip("Segundos de um disparo ao próximo dentro da rajada, a 1,0x (encurta com o multiplicador como os " +
+                 "avisos): o feixe some, a linha volta a seguir o jogador e trava (LockDuration) no fim")]
+        public float LaserBurstInterval = 2f;
+
         [Tooltip("Raio do feixe para acertar o jogador")]
         public float BeamRadius = 0.45f;
 

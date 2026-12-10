@@ -15,13 +15,15 @@ namespace Icaro.EditorTools
         {
             public string Name;
             public float Distance, Grid, DirectionSteps;
+            public bool Solid;      // junta só pela posição (sem buracos entre as faces) e desenha as faces dos dois lados
 
-            public LodTier(string name, float distance, float grid, float directionSteps)
+            public LodTier(string name, float distance, float grid, float directionSteps, bool solid = false)
             {
                 Name = name;
                 Distance = distance;
                 Grid = grid;
                 DirectionSteps = directionSteps;
+                Solid = solid;
             }
         }
 
@@ -31,12 +33,14 @@ namespace Icaro.EditorTools
             new LodTier("Leve", 900f, 3f, 1.5f)
         };
 
-        // Montanhas: tudo o que usa o material de rocha e neve, também as que forem postas depois no fundo
+        // Montanhas: tudo o que usa o material de rocha e neve, também as que forem postas depois no fundo. Sólidas
+        // (pedido do usuário em 2026-12-08): juntar os vértices também pela direção da face abria frestas entre as faces
+        // (cada lado de uma aresta caía num grupo diferente) e via-se o céu pelos buracos das montanhas do fundo
         static readonly LodTier[] k_MountainTiers =
         {
-            new LodTier("Media", 380f, 2.5f, 1.5f),
-            new LodTier("Leve", 850f, 6f, 1.5f),
-            new LodTier("Silhueta", 1700f, 14f, 1f)
+            new LodTier("Media", 380f, 2.5f, 1.5f, true),
+            new LodTier("Leve", 850f, 6f, 1.5f, true),
+            new LodTier("Silhueta", 1700f, 14f, 1f, true)
         };
 
         const float k_LodCell = 128f, k_MountainLodCell = 256f;
@@ -284,14 +288,118 @@ namespace Icaro.EditorTools
             return result;
         }
 
+        // Versão sólida: junta os vértices só pela posição (a média do grupo), então as faces vizinhas continuam
+        // emendadas; tira os triângulos que viraram linha e os repetidos (também os do avesso) e dá a cada triângulo a
+        // normal da própria face, virado para o lado das normais originais (um triângulo que o encolhimento virou do
+        // avesso volta para fora). A UV e a cor ficam as do primeiro vértice do grupo.
+        static GridSceneKit.MeshData SimplifySolid(GridSceneKit.MeshData source, float size, Vector3 origin)
+        {
+            bool colors = source.Colors.Count == source.Count && source.Count > 0;
+            var map = new Dictionary<(int, int, int), int>();
+            var remap = new int[source.Count];
+            var sums = new List<Vector3>();
+            var counts = new List<int>();
+            var uvs = new List<Vector2>();
+            var tints = new List<Color>();
+            for (int i = 0; i < source.Count; i++)
+            {
+                Vector3 p = source.Vertices[i];
+                var key = (Mathf.FloorToInt(p.x / size), Mathf.FloorToInt(p.y / size), Mathf.FloorToInt(p.z / size));
+                if (!map.TryGetValue(key, out int target))
+                {
+                    map[key] = target = sums.Count;
+                    sums.Add(Vector3.zero);
+                    counts.Add(0);
+                    uvs.Add(source.Uvs[i]);
+                    tints.Add(colors ? source.Colors[i] : Color.white);
+                }
+
+                sums[target] += p;
+                counts[target]++;
+                remap[i] = target;
+            }
+
+            var points = new Vector3[sums.Count];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = sums[i] / counts[i] - origin;
+
+            var result = new GridSceneKit.MeshData();
+            var seen = new HashSet<(int, int, int)>();
+            for (int i = 0; i + 2 < source.Triangles.Count; i += 3)
+            {
+                int ia = source.Triangles[i], ib = source.Triangles[i + 1], ic = source.Triangles[i + 2];
+                int a = remap[ia], b = remap[ib], c = remap[ic];
+                if (a == b || b == c || a == c)
+                    continue;
+                // O mesmo triângulo (em qualquer ordem e orientação) entra uma vez só
+                int lo = Mathf.Min(a, Mathf.Min(b, c)), hi = Mathf.Max(a, Mathf.Max(b, c));
+                if (!seen.Add((lo, a + b + c - lo - hi, hi)))
+                    continue;
+                Vector3 pa = points[a], pb = points[b], pc = points[c];
+                Vector3 normal = Vector3.Cross(pb - pa, pc - pa);
+                if (normal.sqrMagnitude < 1e-8f)
+                    continue;
+                Vector3 facing = source.Normals[ia] + source.Normals[ib] + source.Normals[ic];
+                if (Vector3.Dot(normal, facing) < 0f)
+                {
+                    (b, c) = (c, b);
+                    (pb, pc) = (pc, pb);
+                    normal = -normal;
+                }
+
+                normal.Normalize();
+                int start = result.Count;
+                result.Vertices.Add(pa);
+                result.Vertices.Add(pb);
+                result.Vertices.Add(pc);
+                foreach (int v in new[] { a, b, c })
+                {
+                    result.Normals.Add(normal);
+                    result.Uvs.Add(uvs[v]);
+                    result.Colors.Add(tints[v]);
+                }
+
+                result.Triangles.Add(start);
+                result.Triangles.Add(start + 1);
+                result.Triangles.Add(start + 2);
+            }
+
+            return result;
+        }
+
+        // Cópia do material com as faces dos dois lados (o que ainda ficar aberto numa versão leve não vira buraco)
+        static readonly Dictionary<Material, Material> s_TwoSided = new Dictionary<Material, Material>();
+
+        static Material TwoSidedMaterial(Material material)
+        {
+            if (!material || !material.HasProperty("_Cull"))
+                return material;
+            if (s_TwoSided.TryGetValue(material, out Material copy) && copy)
+                return copy;
+            string path = $"{GridTextureKit.MaterialsFolder}/{material.name}_DoisLados.mat";
+            copy = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!copy)
+            {
+                copy = new Material(material) { name = material.name + "_DoisLados" };
+                AssetDatabase.CreateAsset(copy, path);
+            }
+            else
+                copy.CopyPropertiesFromMaterial(material);
+            copy.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            EditorUtility.SetDirty(copy);
+            s_TwoSided[material] = copy;
+            return copy;
+        }
+
         static int MakeProxy(string meshName, LodTier tier, GridSceneKit.MeshData raw, Material material, Vector3 origin,
             Vector2Int key, int index, Transform root, List<Renderer> list)
         {
-            GridSceneKit.MeshData data = Simplify(raw, tier.Grid, tier.DirectionSteps, origin);
+            GridSceneKit.MeshData data = tier.Solid ? SimplifySolid(raw, tier.Grid, origin) : Simplify(raw, tier.Grid, tier.DirectionSteps, origin);
             if (data.Triangles.Count == 0)
                 return 0;
             string name = $"{tier.Name}_{key.x}_{key.y}_{index}";
-            GameObject go = GridSceneKit.CreateObject($"{k_Prefix}_{meshName}_{name}", name, data, material, root, false, false, false);
+            GameObject go = GridSceneKit.CreateObject($"{k_Prefix}_{meshName}_{name}", name, data,
+                tier.Solid ? TwoSidedMaterial(material) : material, root, false, false, false);
             go.transform.position = origin;     // na cidade, a altura da origem é a da rua: o desgaste das pedras conta a sujeira a partir dela
             var renderer = go.GetComponent<MeshRenderer>();
             renderer.enabled = false;

@@ -92,6 +92,15 @@ namespace Icaro
                 StartDash();
         }
 
+        // Dash pedido por código (o jogador roteirizado do trailer, TrailerPlay), na direção do movimento
+        public bool TryDash()
+        {
+            if (m_DashTime > 0f || Charges <= 0 || !m_Input || m_Controller.IsDead)
+                return false;
+            StartDash();
+            return true;
+        }
+
         void UpdateCharges()
         {
             // Cargas extras de item entram (ou saem) na hora

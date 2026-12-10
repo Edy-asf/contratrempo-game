@@ -83,6 +83,7 @@ namespace Icaro
             }
 
             // Volta para o jogador (atravessa tudo)
+            bool catchReady = false;
             FxAudio.Play3D("Habilidades/Esquiva", transform.position, 0.6f, 0.85f, 3f);
             while (m_Life < k_MaxLife)
             {
@@ -92,8 +93,18 @@ namespace Icaro
                 Vector3 chest = player.transform.position + Vector3.up * 1.3f;
                 Vector3 offset = chest - transform.position;
                 float step = s.GlaiveSpeed * 1.2f * Time.deltaTime;
+                // A mão aberta sobe um pouco antes de o disco chegar (AbilityHand)
+                if (!catchReady && AbilityHand.Instance &&
+                    offset.magnitude - 1.2f <= s.GlaiveSpeed * 1.2f * AbilityHandSettings.Current.CatchLead)
+                {
+                    catchReady = true;
+                    AbilityHand.Instance.PrepareCatch();
+                }
+
                 if (offset.magnitude <= Mathf.Max(1.2f, step))
                 {
+                    if (AbilityHand.Instance)
+                        AbilityHand.Instance.Catch();
                     // 'Clack' mecânico da mão pegando o disco (no lugar do plim agudo)
                     FxAudio.Play2D("Habilidades/Disco_Pegar", 0.8f);
                     break;

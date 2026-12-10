@@ -11,7 +11,7 @@ namespace Icaro
     // velocidade vezes o multiplicador, no relógio dos inimigos, e testa o trecho do frame com raycast: passa por
     // inimigos, acerta o jogador pelo evento central de dano e, em parede ou chão, deixa o impacto e um queimado.
     // Criado e reaproveitado aqui mesmo (Fire), sem prefab.
-    public class EnemyBolt : MonoBehaviour
+    public class EnemyBolt : MonoBehaviour, IParryable
     {
         const int k_Ghosts = 3;
         const float k_GhostStep = 1f / 30f;
@@ -146,7 +146,7 @@ namespace Icaro
                 m_GhostTimer = k_GhostStep;
                 for (int i = k_Ghosts - 1; i > 0; i--)
                     m_GhostPositions[i] = m_GhostPositions[i - 1];
-                float gap = m_Style == EnemyFxStyle.Plasma ? 0.42f : 0.26f;
+                float gap = m_Style == EnemyFxStyle.Plasma ? 0.42f : m_Style == EnemyFxStyle.Toxic ? 0.34f : 0.26f;
                 m_GhostPositions[0] = transform.position - m_Direction * Mathf.Min(gap, m_Travelled);
                 for (int i = 0; i < k_Ghosts; i++)
                 {
@@ -224,10 +224,20 @@ namespace Icaro
                     plasma ? 1f : 0.7f);
             }
 
-            EnemySounds.Play(plasma ? EnemySounds.PlasmaHit : EnemySounds.MothHit, point, plasma ? 0.8f : 0.55f,
-                1f, 0.08f, plasma ? 3f : 2f);
+            // Veneno: o estalo da Mariposa mais grave, como uma gota que espirra
+            bool toxic = m_Style == EnemyFxStyle.Toxic;
+            EnemySounds.Play(plasma ? EnemySounds.PlasmaHit : EnemySounds.MothHit, point, plasma ? 0.8f : toxic ? 0.6f : 0.55f,
+                toxic ? 0.75f : 1f, 0.08f, plasma ? 3f : 2f);
             Release();
         }
+
+        // ---------- parry (soco do jogador, PlayerMelee) ----------
+
+        void OnEnable() => ParryRegistry.Add(this);
+        void OnDisable() => ParryRegistry.Remove(this);
+        public Vector3 ParryPosition => transform.position;
+        public bool CanBeParried => isActiveAndEnabled;
+        public void OnParried() => Release();
 
         void Release()
         {

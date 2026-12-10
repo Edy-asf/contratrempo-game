@@ -52,7 +52,7 @@ namespace Icaro
             m_Set = PodSet.Build(m_Settings);
 
             int scale = Mathf.Max(1, m_Settings.PixelScale);
-            m_Target = new RenderTexture(Mathf.Max(64, Screen.width / scale), Mathf.Max(36, Screen.height / scale), 24,
+            m_Target = new RenderTexture(Mathf.Max(64, TrailerRecorder.ScreenWidth / scale), Mathf.Max(36, TrailerRecorder.ScreenHeight / scale), 24,
                 RenderTextureFormat.DefaultHDR)
             {
                 name = "Cutscene_Imagem", filterMode = FilterMode.Point, antiAliasing = 1,

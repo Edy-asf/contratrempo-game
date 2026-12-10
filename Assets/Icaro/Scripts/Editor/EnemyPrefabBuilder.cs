@@ -441,7 +441,8 @@ namespace Icaro.EditorTools
             actor.AimPoint = aimPoint;
 
             var sphere = root.AddComponent<SphereCollider>();
-            sphere.radius = 0.56f;
+            // Cobre o corpo e o começo das asas (alvo pequeno e longe: o colisor folgado ajuda a acertar)
+            sphere.radius = 0.75f;
             root.AddComponent<Damageable>();
             var rigidbody = root.AddComponent<Rigidbody>();
             rigidbody.isKinematic = true;

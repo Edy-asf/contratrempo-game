@@ -74,6 +74,11 @@ namespace Icaro
         [Min(0f)] public float TimeReduction;
 
 
+        [Header("Tamanho")]
+        [Tooltip("Tamanho do inimigo inteiro (sprite, colisor, NavMesh e pontos de mira), multiplicando o do prefab; " +
+                 "aplicado quando ele nasce (EnemyStats). 1 = o do prefab")]
+        [Min(0.1f)] public float BodyScale = 1f;
+
         [Header("Cronitas")]
         [Tooltip("Cronitas (moeda da run) que este inimigo solta ao morrer, antes dos bônus de sala e de elite")]
         [Min(0)] public int CronitaValue = 3;

@@ -57,7 +57,10 @@ namespace Icaro
         readonly Dictionary<int, Tracked> m_Tracked = new Dictionary<int, Tracked>();
         int m_NextId = 1;
         float m_NextRecord;
-        RoomManager m_Room;
+        IRewindArena m_Room;
+
+        // Fora de uma sala (planos do trailer): quem controla a luta
+        public static IRewindArena ExtraArena;
 
         Health m_Health;
         PlayerCharacterController m_Controller;
@@ -89,8 +92,8 @@ namespace Icaro
             if (Rewinding)
                 return;
 
-            RoomManager room = RoomManager.Active;
-            if (!room || !room.Fighting || !TimeManager.CurrentlyRunning || (m_Controller && m_Controller.IsDead))
+            IRewindArena room = RoomManager.Active ? (IRewindArena)RoomManager.Active : ExtraArena;
+            if (room == null || (room is Object unityObject && !unityObject) || !room.Fighting || !TimeManager.CurrentlyRunning || (m_Controller && m_Controller.IsDead))
             {
                 Clear();
                 return;
@@ -116,7 +119,7 @@ namespace Icaro
             }
         }
 
-        void Record(RoomManager room)
+        void Record(IRewindArena room)
         {
             Frame frame = m_FramePool.Count > 0 ? m_FramePool.Pop() : new Frame();
             frame.Enemies.Clear();
@@ -143,8 +146,8 @@ namespace Icaro
 
             foreach (GameObject enemy in room.AliveEnemies)
                 Snap(frame, enemy, false);
-            if (room.Boss)
-                Snap(frame, room.Boss.gameObject, true);
+            if (room.BossObject)
+                Snap(frame, room.BossObject, true);
             m_Frames.Add(frame);
         }
 
@@ -201,7 +204,7 @@ namespace Icaro
 
         public bool Rewind(float seconds, float playback)
         {
-            if (!CanRewind || !m_Room)
+            if (!CanRewind || m_Room == null)
                 return false;
             StartCoroutine(RunRewind(Mathf.Max(0.2f, playback)));
             return true;
@@ -225,7 +228,7 @@ namespace Icaro
             if (controllerWasOn)
                 m_Controller.enabled = false;
 
-            RoomManager room = m_Room;
+            IRewindArena room = m_Room;
             Frame oldest = m_Frames[0];
             int last = m_Frames.Count - 1;
 
@@ -264,7 +267,7 @@ namespace Icaro
         static bool GameMenusOpen() => Time.timeScale <= 0f;
 
         // Põe o mundo no instante entre 'from' (mais antigo) e 'to' (mais novo), a fração 't' de 'from' até 'to'
-        void Apply(RoomManager room, Frame from, Frame to, float t)
+        void Apply(IRewindArena room, Frame from, Frame to, float t)
         {
             float time = Mathf.Lerp(from.Time, to.Time, t);
 
@@ -359,7 +362,7 @@ namespace Icaro
         }
 
         // O fim da volta: Cronitas, cadáveres, cristais e tudo o que estava no ar no trecho
-        void Finish(RoomManager room, Frame oldest)
+        void Finish(IRewindArena room, Frame oldest)
         {
             PlayerWallet wallet = PlayerWallet.Instance;
             if (wallet)
@@ -385,6 +388,7 @@ namespace Icaro
                 PrefabPool.Release(p.gameObject);
             EnemyBolt.ClearAll();
             EnemyMortar.ClearAll();
+            ParriedShot.ClearAll();
             SporeCloud.ClearAll();
             EnemyFxBurst.ClearAll();
             GroundExplosion.ClearAll();

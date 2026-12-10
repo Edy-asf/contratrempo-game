@@ -50,6 +50,9 @@ Shader "Icaro/SnowRock"
         [HideInInspector] _BaseMap("Base", 2D) = "white" {}
         [HideInInspector] _BaseColor("Cor", Color) = (1, 1, 1, 1)
         [HideInInspector] _Cutoff("Recorte", Float) = 0.5
+        // Faces desenhadas (Back = só a frente; Off = os dois lados, nas versões leves das montanhas). Também vale para
+        // as passagens de sombra e profundidade do Lit, que leem a mesma propriedade
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull("Faces", Float) = 2
     }
 
     SubShader
@@ -60,6 +63,7 @@ Shader "Icaro/SnowRock"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma target 3.5
@@ -161,9 +165,10 @@ Shader "Icaro/SnowRock"
                 return ValueNoise(p) * 0.55 + ValueNoise(p * 2.3 + 17.1) * 0.3 + ValueNoise(p * 5.1 + 3.7) * 0.15;
             }
 
-            half4 Frag(Varyings input) : SV_Target
+            half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
-                float3 n = normalize(input.normalWS);
+                // O avesso (só com _Cull Off) usa a normal virada
+                float3 n = normalize(input.normalWS) * (front ? 1 : -1);
                 float3 p = input.positionWS;
                 float3 a = abs(n);
 

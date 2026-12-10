@@ -40,6 +40,10 @@ namespace Icaro
         public static readonly FxPalette Moss = new FxPalette("Musgo", H(0.85f, 1f, 0.6f, 3f), H(0.45f, 0.9f, 0.25f, 2.2f),
             H(0.2f, 0.5f, 0.12f, 1.6f), new Color(0.24f, 0.26f, 0.2f, 0.5f));
 
+        // Veneno (tiro da Flor-canhão): verde-neon fraco, puxado para o lima pálido
+        public static readonly FxPalette Toxic = new FxPalette("Toxico", H(0.85f, 1f, 0.7f, 3.2f), H(0.5f, 1f, 0.35f, 2.4f),
+            H(0.18f, 0.6f, 0.12f, 1.6f), new Color(0.22f, 0.28f, 0.2f, 0.5f));
+
         // Uma cor qualquer (a da habilidade, a do inimigo)
         public static FxPalette From(string name, Color color)
         {

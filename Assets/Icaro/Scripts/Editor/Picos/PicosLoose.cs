@@ -86,7 +86,7 @@ namespace Icaro.EditorTools
             root.SetParent(parent, false);
             root.position = pivot;
             string asset = $"{k_LoosePrefix}{index:0000}_{model}";
-            GameObject body = GridSceneKit.CreateObject(asset, "Malha", mesh, s_Materials.Mountain, root, false);
+            GameObject body = GridSceneKit.CreateObject(asset, "Malha", RockColors(mesh), s_Materials.Mountain, root, false);
             if (body)
             {
                 body.transform.position = Vector3.zero;

@@ -8,7 +8,7 @@ namespace Icaro
     // centro) avisa durante todo o voo e pisca no fim; ao cair, explosão de esporos e dano em área. Tempo de voo
     // pelo aviso (nunca abaixo de 60%), no relógio dos inimigos. Sem colisão no caminho (vem por cima). O ronco do voo
     // sai da própria bola (o som anda com ela e cresce chegando); a explosão é no chão (GroundExplosion).
-    public class EnemyMortar : MonoBehaviour
+    public class EnemyMortar : MonoBehaviour, IParryable
     {
         const int k_Ghosts = 3;
 
@@ -207,6 +207,20 @@ namespace Icaro
             m_OnLand = null;
             Release();
             onLand?.Invoke(m_Target);
+        }
+
+        // ---------- parry (soco do jogador, PlayerMelee) ----------
+
+        void OnEnable() => ParryRegistry.Add(this);
+        void OnDisable() => ParryRegistry.Remove(this);
+        public Vector3 ParryPosition => m_Shell ? m_Shell.transform.position : transform.position;
+        public bool CanBeParried => isActiveAndEnabled;
+
+        // Rebatido no ar: some sem cair nem explodir (e sem o aviso de queda do torrão)
+        public void OnParried()
+        {
+            m_OnLand = null;
+            Release();
         }
 
         void Release()

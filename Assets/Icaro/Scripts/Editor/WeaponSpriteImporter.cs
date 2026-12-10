@@ -5,14 +5,17 @@ namespace Icaro.EditorTools
 {
     // Configura a importação das artes das armas em 1ª pessoa (Assets/Icaro/Resources/Armas/<Arma>/*.png): pixel art
     // nítido (filtro Point), sem compressão nem mipmaps, transparência ligada e tamanho máximo grande. Roda sozinho ao
-    // importar ou reimportar a imagem. As artes da vitrine do Arsenal ficam com filtro bilinear e mipmaps.
+    // importar ou reimportar a imagem. As artes da vitrine do Arsenal ficam com filtro bilinear e mipmaps. As mãos das
+    // habilidades (Assets/Icaro/Resources/Maos/*.png, AbilityHand) entram do mesmo jeito que as armas.
     public class WeaponSpriteImporter : AssetPostprocessor
     {
         public const string Folder = "Assets/Icaro/Resources/Armas/";
+        public const string HandsFolder = "Assets/Icaro/Resources/Maos/";
 
         void OnPreprocessTexture()
         {
-            if (!assetPath.Replace('\\', '/').StartsWith(Folder))
+            string path = assetPath.Replace('\\', '/');
+            if (!path.StartsWith(Folder) && !path.StartsWith(HandsFolder))
                 return;
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Default;

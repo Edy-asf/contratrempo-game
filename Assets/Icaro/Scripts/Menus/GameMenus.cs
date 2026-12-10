@@ -19,8 +19,10 @@ namespace Icaro
     //   começa.
     // - Pausa (Esc): a cena desfocada atrás (MenuBackdropFx), Continuar, Configurações, Reiniciar run, Menu principal,
     //   Sair e, à direita, o resumo da run e a grade dos itens (passar o mouse mostra a descrição).
-    // - Morte: tom vermelho, "ÍCARO-9 foi destruído" e as estatísticas da run (RunStats) aparecendo uma a uma e
-    //   contando; depois Recomeçar, Menu principal, Sair.
+    // - Morte (refeita em 2026-12-09): primeiro a queda e a pane do ÍCARO-9 (DeathSequence); com o monitor desligado,
+    //   o relatório de falha em terminal (fundo preto, linhas digitadas com pontos até o valor, a causa da morte e as
+    //   estatísticas da run contando) e os comandos "> REINICIAR DO CHECKPOINT" etc. (W/S, Enter, mouse). R reinicia na
+    //   hora, também durante a queda.
     // - Configurações (SettingsMenu) e Créditos.
     // Com uma tela aberta, o jogo fica pausado (Time.timeScale = 0) e o cursor livre; a pausa também pausa o áudio.
     // Teclado em todas as telas (MenuKit: W/S, Enter, Esc). Rodapé com as teclas e a versão.
@@ -61,7 +63,8 @@ namespace Icaro
             Arsenal,
         }
 
-        const float k_DeathScreenDelay = 1.6f;
+        // Sem a sequência de morte (ou se ela travar), a tela de falha abre depois disto
+        const float k_DeathScreenDelay = 8f;
         const float k_PageFade = 0.16f;
         const float k_StartFade = 0.5f;
 
@@ -109,23 +112,6 @@ namespace Icaro
         readonly List<(RectTransform Rect, ItemDefinition Item, int Count)> m_ItemCells =
             new List<(RectTransform, ItemDefinition, int)>();
         TextMeshProUGUI m_ItemTooltip;
-
-        // Morte: estatísticas aparecendo e contando
-        readonly List<StatLine> m_Stats = new List<StatLine>();
-
-        class StatLine
-        {
-            public TextMeshProUGUI Label;
-            public TextMeshProUGUI Value;
-            public float Target;
-            public System.Func<float, string> Format;
-            public float Delay;
-            public bool Shown;
-        }
-
-        const float k_StatFirst = 0.55f;
-        const float k_StatGap = 0.14f;
-        const float k_StatCount = 0.45f;
 
         public bool IsOpen => m_Page != Page.None;
 
@@ -195,7 +181,7 @@ namespace Icaro
                 SkipTitleOnce = false;
                 IntroSequence.Play(false);
             }
-            else if (debugStart || TestRoom.Instance)
+            else if (debugStart || TestRoom.Instance || TrailerRecorder.Active)
             {
                 // Atalhos de teste do Editor e a sala de testes: direto no jogo
             }
@@ -209,7 +195,15 @@ namespace Icaro
         {
             UpdateFps();
 
-            if (m_Dead && m_Page == Page.None && Time.unscaledTime >= m_DeathTime)
+            if (m_Dead && !m_Loading && (m_Page == Page.None || m_Page == Page.Death) && Keyboard.current != null &&
+                Keyboard.current.rKey.wasPressedThisFrame)
+            {
+                QuickRestart();
+                return;
+            }
+
+            if (m_Dead && m_Page == Page.None &&
+                (DeathSequence.ScreenReady || !DeathSequence.Playing || Time.unscaledTime >= m_DeathTime))
                 ShowDeath();
 
             if (m_Page == Page.None)
@@ -280,7 +274,10 @@ namespace Icaro
             if (m_Page == Page.Pause)
                 UpdateItemTooltip();
             if (m_Page == Page.Death)
-                UpdateStats();
+            {
+                UpdateDeathTerminal();
+                return;
+            }
             m_Kit.Tick();
             if (m_Page == Page.Saves)
                 UpdateSlotFocus();
@@ -426,13 +423,17 @@ namespace Icaro
             m_TitlePanel = null;
             m_ItemCells.Clear();
             m_ItemTooltip = null;
-            m_Stats.Clear();
+            m_DeathLines.Clear();
+            m_DeathOptions.Clear();
             m_SlotStrips.Clear();
             m_SlotPanel = null;
             m_SlotShown = -2;
         }
 
         void ShowTitle() => ShowPage(Page.Title);
+
+        // A tela de título pedida de fora (o final do trailer, TrailerRecorder)
+        public void ShowTitleScreen() => ShowTitle();
 
         void ShowPause()
         {
@@ -444,7 +445,8 @@ namespace Icaro
 
         void ShowDeath()
         {
-            AudioListener.pause = false;
+            // Silêncio do mundo atrás do terminal (os sons da interface tocam mesmo assim)
+            AudioListener.pause = true;
             m_ReturnPage = Page.Death;
             ShowPage(Page.Death);
         }
@@ -495,6 +497,7 @@ namespace Icaro
         {
             m_Dead = true;
             m_DeathTime = Time.unscaledTime + k_DeathScreenDelay;
+            DeathSequence.Play();
         }
 
         // ---------- fundo ----------
@@ -954,85 +957,204 @@ namespace Icaro
 
         // ---------- morte ----------
 
-        void BuildDeath()
+        // Relatório de falha: linhas de terminal com rótulo, pontos e o valor (que conta), digitadas uma a uma
+        class DeathLine
         {
-            ItemUI.Fill("Vermelho", m_PageRoot, 0f, new Color(0.1f, 0.01f, 0.02f, 0.62f));
-            MenuKit.Veil(m_PageRoot, 0.3f);
-            MenuKit.Heading(m_PageRoot, "ÍCARO-9 FOI DESTRUÍDO", new Vector2(96f, -84f)).color = k_DeathRed;
-            TextMeshProUGUI sub = MenuKit.Label("Subtitulo", m_PageRoot, new Vector2(0f, 1f), new Vector2(102f, -222f),
-                new Vector2(1200f, 40f), 26f, TextAlignmentOptions.TopLeft, MenuKit.Muted, ItemFonts.Visor);
-            sub.rectTransform.pivot = new Vector2(0f, 1f);
-            bool checkpoint = SaveSystem.CurrentHasSave;
-            sub.text = checkpoint
-                ? "Volte ao último checkpoint com a run como estava nele"
-                : "Os itens e as Cronitas desta run se perderam";
-
-            RectTransform panel = MenuKit.Area(m_PageRoot, "Estatisticas", new Vector2(900f, -300f), new Vector2(930f, 600f));
-            Header(panel, "RELATÓRIO DA RUN", new Vector2(40f, -30f));
-            RunStats stats = RunStats.Instance;
-            var lines = new List<(string, float, System.Func<float, string>)>();
-            if (stats)
-            {
-                lines.Add(("Tempo de run", stats.PlayTime, RunStats.FormatTime));
-                lines.Add(("Salas limpas", stats.RoomsCleared, v => $"{v:0}"));
-                lines.Add(("Chefes derrotados", stats.BossesDefeated, v => $"{v:0}"));
-                lines.Add(("Abates", stats.Kills, v => $"{v:0}"));
-                lines.Add(("Maior multiplicador", stats.MaxMultiplier, v => $"{v:0.0}x"));
-                lines.Add(("Dano causado", stats.DamageDealt, v => $"{v:0}"));
-                lines.Add(("Dano recebido", stats.DamageTaken, v => $"{v:0}"));
-                lines.Add(("Cronitas ganhas", stats.CronitasEarned, v => $"{v:0}"));
-                lines.Add(("Itens", stats.ItemsCollected, v => $"{v:0}"));
-            }
-
-            for (int i = 0; i < lines.Count; i++)
-            {
-                (string label, float value, System.Func<float, string> format) = lines[i];
-                (TextMeshProUGUI caption, TextMeshProUGUI number) =
-                    StatRow(panel, new Vector2(40f, -86f - i * 54f), label, format(0f), 850f);
-                caption.alpha = 0f;
-                number.alpha = 0f;
-                m_Stats.Add(new StatLine
-                {
-                    Label = caption, Value = number, Target = value, Format = format, Delay = k_StatFirst + i * k_StatGap,
-                });
-            }
-
-            float buttons = k_StatFirst + lines.Count * k_StatGap + 0.2f;
-            if (checkpoint)
-                Buttons(m_PageRoot, -330f, buttons,
-                    ("Voltar ao checkpoint", LoadCheckpoint),
-                    ("Recomeçar do início", () => Reload(true)),
-                    ("Menu principal", () => Reload(false)),
-                    ("Sair do jogo", Quit));
-            else
-                Buttons(m_PageRoot, -330f, buttons,
-                    ("Recomeçar", () => Reload(true)),
-                    ("Menu principal", () => Reload(false)),
-                    ("Sair do jogo", Quit));
-            Footer(("ENTER", "SELECIONAR"), ("W/S", "NAVEGAR"));
+            public TextMeshProUGUI Text;
+            public TextMeshProUGUI Value;
+            public string Label;
+            public float Target;
+            public System.Func<float, string> Format;   // nulo: só o rótulo (o valor já vem em Fixed)
+            public string Fixed;
+            public Color ValueColor;
+            public float Delay;
+            public int Typed;
         }
 
-        // Cada linha aparece na sua vez, com um tique, e o número conta de 0 até o valor
-        void UpdateStats()
+        readonly List<DeathLine> m_DeathLines = new List<DeathLine>();
+        readonly List<(TextMeshProUGUI Text, string Label, System.Action Action)> m_DeathOptions =
+            new List<(TextMeshProUGUI, string, System.Action)>();
+        int m_DeathSelected;
+        float m_DeathOptionsAt;
+
+        const float k_DeathCps = 55f;
+        const float k_DeathValueColumn = 760f;
+
+        void BuildDeath()
         {
-            foreach (StatLine line in m_Stats)
+            ItemUI.Fill("Preto", m_PageRoot, 0f, Color.black);
+            var topLeft = new Vector2(0f, 1f);
+            TextMeshProUGUI title = MenuKit.Label("Titulo", m_PageRoot, topLeft, new Vector2(110f, -80f),
+                new Vector2(1700f, 70f), 52f, TextAlignmentOptions.TopLeft, k_DeathRed, ItemFonts.VisorWide);
+            title.rectTransform.pivot = topLeft;
+            title.characterSpacing = 6f;
+            title.text = "ÍCARO-9 // RELATÓRIO DE FALHA";
+
+            bool checkpoint = SaveSystem.CurrentHasSave;
+            string cause = string.IsNullOrEmpty(DeathSequence.KillerName) ? "DESCONHECIDA" : DeathSequence.KillerName.ToUpperInvariant();
+            float delay = 0.25f;
+            AddDeathLine("CAUSA", 0f, null, cause, k_DeathRed, ref delay);
+            AddDeathLine("ÚLTIMO CHECKPOINT", 0f, null, checkpoint ? "DISPONÍVEL" : "NENHUM: ITENS E CRONITAS PERDIDOS",
+                checkpoint ? MenuKit.Accent : new Color(1f, 0.7f, 0.3f), ref delay);
+            delay += 0.15f;
+            RunStats stats = RunStats.Instance;
+            if (stats)
+            {
+                AddDeathLine("TEMPO DE RUN", stats.PlayTime, RunStats.FormatTime, null, MenuKit.Text, ref delay);
+                AddDeathLine("SALAS LIMPAS", stats.RoomsCleared, v => $"{v:0}", null, MenuKit.Text, ref delay);
+                AddDeathLine("CHEFES DERROTADOS", stats.BossesDefeated, v => $"{v:0}", null, MenuKit.Text, ref delay);
+                AddDeathLine("ABATES", stats.Kills, v => $"{v:0}", null, MenuKit.Text, ref delay);
+                AddDeathLine("MAIOR MULTIPLICADOR", stats.MaxMultiplier, v => $"{v:0.0}X", null, MenuKit.Text, ref delay);
+                AddDeathLine("DANO CAUSADO", stats.DamageDealt, v => $"{v:0}", null, MenuKit.Text, ref delay);
+                AddDeathLine("DANO RECEBIDO", stats.DamageTaken, v => $"{v:0}", null, MenuKit.Text, ref delay);
+                AddDeathLine("CRONITAS GANHAS", stats.CronitasEarned, v => $"{v:0}", null, MenuKit.Text, ref delay);
+                AddDeathLine("ITENS", stats.ItemsCollected, v => $"{v:0}", null, MenuKit.Text, ref delay);
+            }
+
+            // Comandos
+            m_DeathOptionsAt = delay + 0.2f;
+            var options = new List<(string, System.Action)>();
+            if (checkpoint)
+                options.Add(("REINICIAR DO CHECKPOINT", LoadCheckpoint));
+            options.Add((checkpoint ? "RECOMEÇAR DO INÍCIO" : "RECOMEÇAR", () => Reload(true)));
+            options.Add(("MENU PRINCIPAL", () => Reload(false)));
+            options.Add(("SAIR DO JOGO", Quit));
+            float y = -190f - m_DeathLines.Count * 46f - 40f;
+            for (int i = 0; i < options.Count; i++)
+            {
+                TextMeshProUGUI text = MenuKit.Label("Comando", m_PageRoot, topLeft, new Vector2(110f, y - i * 54f),
+                    new Vector2(900f, 48f), 34f, TextAlignmentOptions.MidlineLeft, MenuKit.Text, ItemFonts.Bold);
+                text.rectTransform.pivot = topLeft;
+                text.text = "";
+                m_DeathOptions.Add((text, options[i].Item1, options[i].Item2));
+            }
+            m_DeathSelected = 0;
+            Footer(("R", "REINICIAR"), ("ENTER", "EXECUTAR"), ("W/S", "NAVEGAR"));
+        }
+
+        void AddDeathLine(string label, float target, System.Func<float, string> format, string fixedValue, Color color,
+            ref float delay)
+        {
+            var topLeft = new Vector2(0f, 1f);
+            TextMeshProUGUI text = MenuKit.Label("Linha", m_PageRoot, topLeft, new Vector2(110f, -190f - m_DeathLines.Count * 46f),
+                new Vector2(1600f, 42f), 30f, TextAlignmentOptions.TopLeft, MenuKit.Muted, ItemFonts.Bold);
+            text.rectTransform.pivot = topLeft;
+            text.text = "";
+            TextMeshProUGUI value = MenuKit.Label("Valor", m_PageRoot, topLeft,
+                new Vector2(110f + k_DeathValueColumn, -190f - m_DeathLines.Count * 46f), new Vector2(900f, 42f), 30f,
+                TextAlignmentOptions.TopLeft, color, ItemFonts.Bold);
+            value.rectTransform.pivot = topLeft;
+            value.text = "";
+            var line = new DeathLine
+            {
+                Text = text, Value = value, Label = label, Target = target, Format = format, Fixed = fixedValue, ValueColor = color,
+                Delay = delay,
+            };
+            m_DeathLines.Add(line);
+            delay += label.Length / k_DeathCps + 0.12f;
+        }
+
+        // Linhas digitadas com tique, valores contando, depois os comandos; W/S, Enter e o mouse
+        void UpdateDeathTerminal()
+        {
+            foreach (DeathLine line in m_DeathLines)
             {
                 float t = m_PageAge - line.Delay;
                 if (t < 0f)
                     continue;
-                if (!line.Shown)
+                string head = line.Label;
+                int count = Mathf.Min(head.Length, Mathf.FloorToInt(t * k_DeathCps));
+                if (count > line.Typed)
                 {
-                    line.Shown = true;
-                    UiSounds.Play(UiSounds.Hover, 0.5f, 1.3f);
+                    if (head[count - 1] != ' ')
+                        UiSounds.Play(UiSounds.Hover, 0.25f, head[count - 1] == '.' ? 1.6f : 1.25f);
+                    if (count == head.Length)
+                        UiSounds.Play(UiSounds.Click, 0.35f, 1.4f);
+                    line.Typed = count;
                 }
 
-                float appear = Mathf.Ceil(Mathf.Clamp01(t / 0.12f) * 4f) / 4f;
-                line.Label.alpha = appear;
-                line.Value.alpha = appear;
-                float count = Mathf.Clamp01(t / k_StatCount);
-                count = 1f - (1f - count) * (1f - count);
-                line.Value.text = line.Format(line.Target * count);
+                string value = "";
+                if (count >= head.Length)
+                {
+                    float c = Mathf.Clamp01((t - head.Length / k_DeathCps) / 0.4f);
+                    c = 1f - (1f - c) * (1f - c);
+                    value = line.Format != null ? line.Format(line.Target * c) : line.Fixed;
+                }
+                line.Text.text = head.Substring(0, count) + (count < head.Length ? "_" : "");
+                line.Value.text = value;
+                line.Value.color = line.ValueColor;
             }
+
+            bool ready = m_PageAge >= m_DeathOptionsAt;
+            Keyboard keyboard = Keyboard.current;
+            Mouse mouse = Mouse.current;
+            int count2 = m_DeathOptions.Count;
+            if (ready && count2 > 0 && !m_Loading)
+            {
+                if (keyboard != null && (keyboard.wKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame))
+                {
+                    m_DeathSelected = (m_DeathSelected + count2 - 1) % count2;
+                    UiSounds.Play(UiSounds.Hover, 0.5f);
+                }
+                if (keyboard != null && (keyboard.sKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame))
+                {
+                    m_DeathSelected = (m_DeathSelected + 1) % count2;
+                    UiSounds.Play(UiSounds.Hover, 0.5f);
+                }
+
+                bool clicked = false;
+                if (mouse != null)
+                {
+                    Vector2 point = mouse.position.ReadValue();
+                    for (int i = 0; i < count2; i++)
+                    {
+                        if (!RectTransformUtility.RectangleContainsScreenPoint(m_DeathOptions[i].Text.rectTransform, point))
+                            continue;
+                        if (m_DeathSelected != i && mouse.delta.ReadValue().sqrMagnitude > 0.01f)
+                        {
+                            m_DeathSelected = i;
+                            UiSounds.Play(UiSounds.Hover, 0.5f);
+                        }
+                        clicked |= mouse.leftButton.wasPressedThisFrame && m_DeathSelected == i;
+                    }
+                }
+
+                if (clicked || keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
+                {
+                    UiSounds.Play(UiSounds.Confirm, 0.6f);
+                    m_DeathOptions[m_DeathSelected].Action?.Invoke();
+                    return;
+                }
+            }
+
+            for (int i = 0; i < count2; i++)
+            {
+                float t = m_PageAge - m_DeathOptionsAt - i * 0.07f;
+                (TextMeshProUGUI text, string label, _) = m_DeathOptions[i];
+                if (t < 0f)
+                {
+                    text.text = "";
+                    continue;
+                }
+                bool selected = i == m_DeathSelected;
+                bool cursor = selected && Mathf.Repeat(Time.unscaledTime * 2.5f, 1f) < 0.5f;
+                text.text = (selected ? "> " : "  ") + label + (cursor ? "_" : "");
+                text.color = selected ? MenuKit.Accent : MenuKit.Muted;
+            }
+        }
+
+        // R: volta ao checkpoint na hora (sem checkpoint, recomeça a run)
+        void QuickRestart()
+        {
+            UiSounds.Play(UiSounds.Confirm, 0.6f);
+            if (SaveSystem.CurrentHasSave)
+            {
+                if (m_Page == Page.None)
+                    ShowDeath();
+                LoadCheckpoint();
+            }
+            else
+                Reload(true);
         }
 
         // ---------- créditos ----------

@@ -35,7 +35,9 @@ namespace Icaro
             bool held = m_Input && m_Input.GetFireInputHeld();
             WeaponSpriteHUD.FireHeld = held;
             WeaponSpriteHUD hud = WeaponSpriteHUD.Instance;
-            if (!held || !hud || !hud.Showing || WeaponSpriteHUD.PoseAway <= k_Ready)
+            // A mão das habilidades no meio de um gesto (a arma abaixada) também segura o tiro
+            bool handBusy = AbilityHand.Instance && AbilityHand.Instance.Blocking;
+            if (!held || !hud || (!hud.Showing && !handBusy) || (WeaponSpriteHUD.PoseAway <= k_Ready && !handBusy))
                 return;
 
             WeaponController weapon = m_Weapons ? m_Weapons.GetActiveWeapon() : null;

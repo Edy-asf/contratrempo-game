@@ -644,11 +644,16 @@ namespace Icaro
 
             if (health)
             {
+                // Fora de uma sala, as habilidades e a mira assistida só enxergam os alvos extras (sem isso a
+                // Singularidade, o Disco, o Pisão etc. não pegavam os inimigos vivos da sala de testes)
+                AimAssist.ExtraTargets.Add(health);
+
                 // Abate como numa sala: baixa o multiplicador e solta Cronitas
                 UnityEngine.Events.UnityAction onDie = null;
                 onDie = () =>
                 {
                     health.OnDie -= onDie;
+                    AimAssist.ExtraTargets.Remove(health);
                     float baseHealth = health.MaxHealth / Mathf.Max(0.01f, stats.HealthMultiplier);
                     Vector3 center = enemy ? enemy.transform.position + Vector3.up : position;
                     TimeManager.RewardKill(definition, baseHealth, center);

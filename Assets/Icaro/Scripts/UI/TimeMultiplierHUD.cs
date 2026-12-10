@@ -7,10 +7,13 @@ namespace Icaro
 {
     // Mostra o multiplicador de tempo (ex.: "1,7x") com cor que esquenta conforme ele sobe.
     // Se nenhum texto for atribuído, cria sozinho o texto no canto superior direito do visor (HelmetVisor), discreto,
-    // na fonte sci-fi fina, com a legenda "KAIRÓS" e um relógio pequeno à esquerda do número.
-    // O tempo voltando aparece aqui: num abate, o número desce contando, pisca em ciano e o ponteiro do relógio gira
-    // para trás. Durante a luta o ponteiro anda (mais rápido com o multiplicador); fora dela fica parado, o relógio fica
-    // frio e a legenda diz "PARADO". Passar de um inteiro subindo pisca em magenta com um sino grave; descendo, em
+    // na fonte sci-fi fina, com a legenda "KAIRÓS" e o símbolo de Kairós à esquerda do número (KairosSigil, desde
+    // 2026-12-09 no lugar do relógio simples: o eclipse com a coroa de horas e os ponteiros).
+    // O tempo voltando aparece aqui: num abate, as lascas voam do inimigo até o símbolo (KairosShards); quando chegam,
+    // o símbolo racha e se fecha com um pulso, a coroa e os ponteiros giram para trás, o número pisca na cor do abate
+    // (ciano, âmbar com o bônus) e desce contando. Na sequência de abates aparece o halo em segmentos. Durante a luta
+    // os ponteiros e a coroa andam (mais rápido com o multiplicador); fora dela ficam parados, o símbolo fica frio e a
+    // legenda diz "PARADO". Passar de um inteiro subindo pisca em magenta com um sino grave; descendo, em
     // ciano com um sino agudo.
     public class TimeMultiplierHUD : MonoBehaviour
     {
@@ -36,9 +39,19 @@ namespace Icaro
 
         TextMeshProUGUI m_Caption;
         RectTransform m_Dial;
-        Image m_DialImage;
-        Image m_HandImage;
+        Image m_DialImage;          // o rosto do símbolo (coroa + aros; rachado por um instante quando as lascas chegam)
+        Image m_HandImage;          // ponteiro dos minutos
+        Image m_HourImage;
+        Image m_HaloImage;
         RectTransform m_Hand;
+        RectTransform m_Hour;
+        float m_FaceAngle;
+        float m_FaceBack;
+        float m_CrackUntil;
+        float m_Punch;
+        float m_HoldUntil;
+        Color m_FlashColor;
+        static TimeMultiplierHUD s_Instance;
 
         float m_Shown = 1f;            // valor mostrado (desce contando até o de verdade)
         float m_LastMultiplier = 1f;
@@ -53,13 +66,47 @@ namespace Icaro
         Color m_LastColor;
         float m_LastScale = -1f;
 
-        void OnEnable() => TimeManager.OnReduced += OnReduced;
-        void OnDisable() => TimeManager.OnReduced -= OnReduced;
+        void OnEnable()
+        {
+            s_Instance = this;
+            m_FlashColor = RewindColor;
+            TimeManager.OnReduced += OnReduced;
+            KairosShards.Arrived += OnShardsArrived;
+        }
 
-        void OnReduced(float amount, Vector3 position)
+        void OnDisable()
+        {
+            if (s_Instance == this)
+                s_Instance = null;
+            TimeManager.OnReduced -= OnReduced;
+            KairosShards.Arrived -= OnShardsArrived;
+        }
+
+        // O número só começa a descer quando as lascas chegam
+        void OnReduced(float amount, Vector3 position) => m_HoldUntil = Time.unscaledTime + KairosShards.Travel;
+
+        void OnShardsArrived(float amount, Color color)
         {
             m_RewindFlash = 1f;
+            m_FlashColor = color;
             m_HandBack += amount * TurnsPerStep * 360f;
+            m_FaceBack += Mathf.Clamp(amount * 120f, 25f, 120f);
+            m_CrackUntil = Time.unscaledTime + 0.16f;
+            m_Punch = 1f;
+            m_HoldUntil = 0f;
+        }
+
+        // Onde o símbolo do visor está na tela (para as lascas voarem até ele)
+        public static bool TrySigilScreenPoint(out Vector2 screen)
+        {
+            screen = default;
+            if (!s_Instance || !s_Instance.m_Dial || !s_Instance.m_Dial.gameObject.activeInHierarchy)
+                return false;
+            Camera camera = HelmetVisor.Instance && HelmetVisor.Instance.Canvas && s_Instance.m_Dial.IsChildOf(HelmetVisor.Instance.Canvas.transform)
+                ? HelmetVisor.Instance.Camera
+                : null;
+            screen = RectTransformUtility.WorldToScreenPoint(camera, s_Instance.m_Dial.position);
+            return true;
         }
 
         void Update()
@@ -79,13 +126,18 @@ namespace Icaro
             if (!running && multiplier < m_LastMultiplier - 0.0005f)
             {
                 m_RewindFlash = 1f;
+                m_FlashColor = RewindColor;
                 m_HandBack += (m_LastMultiplier - multiplier) * TurnsPerStep * 180f;
             }
 
             m_LastMultiplier = multiplier;
 
             // O número desce contando (rápido quando a queda é grande); subindo, acompanha direto
-            if (multiplier < m_Shown && running)
+            if (multiplier < m_Shown && running && Time.unscaledTime < m_HoldUntil)
+            {
+                // esperando as lascas chegarem
+            }
+            else if (multiplier < m_Shown && running)
                 m_Shown = Mathf.MoveTowards(m_Shown, multiplier, Mathf.Max(1.2f, (m_Shown - multiplier) * 7f) * dt);
             else
                 m_Shown = multiplier;
@@ -123,7 +175,7 @@ namespace Icaro
 
             float t = Mathf.InverseLerp(1f, TimeManager.CurrentMaxMultiplier, m_Shown);
             Color color = MultiplierColors.Evaluate(t);
-            color = Color.Lerp(color, RewindColor, m_RewindFlash);
+            color = Color.Lerp(color, m_FlashColor, m_RewindFlash);
             color = Color.Lerp(color, m_MilestoneTint, m_MilestoneFlash * 0.85f);
             if (color != m_LastColor)
             {
@@ -158,12 +210,42 @@ namespace Icaro
             }
 
             m_Hand.localRotation = Quaternion.Euler(0f, 0f, m_HandAngle);
+            m_Hour.localRotation = Quaternion.Euler(0f, 0f, 60f + m_HandAngle / 12f);
+
+            // A coroa anda devagar com o tempo da luta e gira para trás quando as lascas chegam
+            if (m_FaceBack > 0f)
+            {
+                float back = Mathf.Min(m_FaceBack, Mathf.Max(200f, m_FaceBack * 6f) * dt);
+                m_FaceBack -= back;
+                m_FaceAngle += back;
+            }
+            else
+                m_FaceAngle -= 1.5f * multiplier * dt * Mathf.Max(0f, KairosClock.Scale);
+            m_Dial.localRotation = Quaternion.identity;
+            m_DialImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, m_FaceAngle);
+            m_DialImage.sprite = Time.unscaledTime < m_CrackUntil ? KairosSigil.Cracked : KairosSigil.Face;
+
+            m_Punch = Mathf.MoveTowards(m_Punch, 0f, dt * 4f);
+            m_Dial.localScale = Vector3.one * (1f + 0.3f * m_Punch * m_Punch);
 
             bool frozen = !running && KairosClock.Frozen;
-            Color dial = frozen ? k_FrozenDial : Color.white;
-            dial = Color.Lerp(dial, Color.white, m_RewindFlash);
+            Color dial = frozen ? k_FrozenDial : new Color(0.75f, 0.95f, 1f);
+            dial = Color.Lerp(dial, Color.Lerp(m_FlashColor, Color.white, 0.25f), m_RewindFlash);
             if (m_DialImage.color != dial)
-                m_DialImage.color = m_HandImage.color = dial;
+                m_DialImage.color = m_HandImage.color = m_HourImage.color = dial;
+
+            // Halo da sequência de abates: aparece com a sequência e some 2,5 s depois do último abate
+            float since = Time.unscaledTime - KairosShards.LastKillTime;
+            float halo = KairosShards.Streak > 0 && since < 2.5f ? Mathf.Clamp01((2.5f - since) / 0.5f) : 0f;
+            m_HaloImage.enabled = halo > 0f;
+            if (halo > 0f)
+            {
+                Color h = KairosShards.LastColor;
+                h.a = halo * (0.45f + 0.18f * KairosShards.Streak);
+                m_HaloImage.color = h;
+                m_HaloImage.rectTransform.localScale = Vector3.one * (1.05f + 0.1f * KairosShards.Streak);
+                m_HaloImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -Time.unscaledTime * 60f);
+            }
 
             if (frozen != m_ShownFrozen && m_Caption)
             {
@@ -178,7 +260,7 @@ namespace Icaro
             if (!m_Dial)
                 return;
             float width = Label.preferredWidth;
-            m_Dial.anchoredPosition = new Vector2(-42f - width - 26f, -70f);
+            m_Dial.anchoredPosition = new Vector2(-42f - width - 32f, -72f);
         }
 
         // No canto superior direito do visor; nulo enquanto o visor ainda não existe
@@ -211,15 +293,27 @@ namespace Icaro
 
         void CreateDial(RectTransform group)
         {
-            m_DialImage = Icon("Relogio", group, TimeRewindBurst.Dial());
-            m_Dial = m_DialImage.rectTransform;
+            var holder = new GameObject("SimboloKairos", typeof(RectTransform));
+            holder.transform.SetParent(group, false);
+            m_Dial = (RectTransform)holder.transform;
             m_Dial.anchorMin = m_Dial.anchorMax = new Vector2(1f, 1f);
-            m_Dial.sizeDelta = new Vector2(36f, 36f);
-            m_HandImage = Icon("Ponteiro", m_Dial, TimeRewindBurst.Hand());
+            m_Dial.sizeDelta = new Vector2(48f, 48f);
+            m_HaloImage = Fill(Icon("Halo", m_Dial, KairosSigil.Halo));
+            m_HaloImage.enabled = false;
+            m_DialImage = Fill(Icon("Rosto", m_Dial, KairosSigil.Face));
+            m_HourImage = Fill(Icon("Horas", m_Dial, KairosSigil.Hour));
+            m_Hour = m_HourImage.rectTransform;
+            m_HandImage = Fill(Icon("Minutos", m_Dial, KairosSigil.Minute));
             m_Hand = m_HandImage.rectTransform;
-            m_Hand.anchorMin = Vector2.zero;
-            m_Hand.anchorMax = Vector2.one;
-            m_Hand.sizeDelta = Vector2.zero;
+        }
+
+        static Image Fill(Image image)
+        {
+            RectTransform rect = image.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.sizeDelta = Vector2.zero;
+            return image;
         }
 
         static Image Icon(string name, Transform parent, Sprite sprite)

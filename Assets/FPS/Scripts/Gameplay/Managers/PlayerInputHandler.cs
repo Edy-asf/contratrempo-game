@@ -72,8 +72,14 @@ namespace Unity.FPS.Gameplay
             m_FireInputWasHeld = GetFireInputHeld();
         }
 
+        // Ícaro: jogador roteirizado do trailer (TrailerPlay, com um controle virtual); aceita a entrada sem o cursor
+        // travado (na gravação em batch não há janela com foco)
+        public static bool ScriptedInput;
+
         public bool CanProcessInput()
         {
+            if (ScriptedInput)
+                return true;
             return Cursor.lockState == CursorLockMode.Locked && !m_GameFlowManager.GameIsEnding;
         }
 
@@ -163,8 +169,14 @@ namespace Unity.FPS.Gameplay
             return !GetFireInputHeld() && m_FireInputWasHeld;
         }
 
+        // Ícaro: gatilho roteirizado do trailer (TrailerPlay); conta como o botão de tiro apertado, sem precisar do
+        // cursor travado
+        public static bool ScriptedFire;
+
         public bool GetFireInputHeld()
         {
+            if (ScriptedFire)
+                return true;
             if (CanProcessInput())
             {
                 return m_FireAction.IsPressed();

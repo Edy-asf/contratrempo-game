@@ -12,7 +12,7 @@ namespace Icaro.EditorTools
     // A plataforma é uma laje de pedra que flutua sobre um cristal lilás preso em garras, com dois anéis de runas girando
     // em volta dele; não tem cabo. Na sala, no lugar da casa do guincho, um altar com um cristal apagado: o jogador o
     // desperta (LiftObjective), um feixe lilás corre do altar até a coroa e a plataforma sobe do pé da torre durante a
-    // música da sala; limpa a sala, ele desce nela (CargoLift) e, perto do chão, o cristal falha e ela cai o resto.
+    // música da sala; limpa a sala, ele desce nela (CargoLift) até o chão, sem quebrar (desde 2026-12-08; sobe e desce de novo).
     // A torre (com a ponte, o mecanismo e a plataforma) e o altar são peças soltas (ajustes manuais). Sem sorteios do
     // mapa: o resto do Bosque nasce igual.
     public static partial class BosqueBuilder

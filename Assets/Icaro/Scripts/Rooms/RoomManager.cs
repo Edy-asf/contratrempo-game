@@ -20,7 +20,7 @@ namespace Icaro
     // pontos altos válidos. Na sala do chefe, o chefe entra primeiro pelo ponto BossPoint, com uma cota pequena de
     // reforços. Vida e dano dos inimigos crescem pelo índice da sala (ArenaNumber).
     [RequireComponent(typeof(Collider))]
-    public class RoomManager : MonoBehaviour
+    public class RoomManager : MonoBehaviour, IRewindArena
     {
         public enum RoomState
         {
@@ -99,6 +99,7 @@ namespace Icaro
 
         // Vida do chefe vivo (para o HUD); null sem chefe ou depois que ele morre
         public Health Boss { get; private set; }
+        public GameObject BossObject => Boss ? Boss.gameObject : null;
 
         // Domo de energia da sala (limite da arena para as IAs; montado no Start)
         public ArenaDome Dome => m_Dome;
@@ -624,7 +625,7 @@ namespace Icaro
             NavMeshAgent agent = definition && definition.Prefab ? definition.Prefab.GetComponent<NavMeshAgent>() : null;
             if (!agent)
                 return;
-            float size = definition.Prefab.transform.localScale.x * scale;
+            float size = definition.Prefab.transform.localScale.x * definition.BodyScale * scale;
             radius = Mathf.Max(0.3f, agent.radius * size);
             height = Mathf.Max(radius * 2f, agent.height * size);
         }
@@ -1148,7 +1149,7 @@ namespace Icaro
             NavMeshAgent agent = definition && definition.Prefab ? definition.Prefab.GetComponent<NavMeshAgent>() : null;
             if (agent)
             {
-                float size = definition.Prefab.transform.localScale.x * scale;
+                float size = definition.Prefab.transform.localScale.x * definition.BodyScale * scale;
                 radius = Mathf.Max(0.3f, agent.radius * size);
                 height = Mathf.Max(radius * 2f, agent.height * size);
             }

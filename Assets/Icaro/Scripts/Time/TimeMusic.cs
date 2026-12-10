@@ -125,6 +125,13 @@ namespace Icaro
             // Câmera lenta e tempo voltando (habilidades): a fita desacelera junto com o mundo
             pitch *= Mathf.Lerp(0.55f, 1f, CombatTiming.WorldSpeed);
             m_Freeze = Mathf.Lerp(Settings.FrozenVolume, 1f, freeze);
+            // Morte do ÍCARO-9: a fita para de vez (DeathSequence)
+            float stop = DeathSequence.TapeStop;
+            if (stop > 0f)
+            {
+                pitch *= Mathf.Lerp(1f, 0.05f, stop);
+                m_Freeze *= 1f - stop;
+            }
 
             Apply(m_Current, pitch);
             Apply(m_Next, pitch);

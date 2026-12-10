@@ -243,9 +243,16 @@ namespace Icaro
         // Abate de um inimigo da sala (RoomManager)
         public static void RewardKill(EnemyDefinition definition, float baseHealth, Vector3 position)
         {
-            if (Instance)
-                Instance.RewardTime(Instance.KillReduction(definition, baseHealth) * Instance.KillBonus, position);
+            if (!Instance)
+                return;
+            float bonus = Instance.KillBonus;
+            LastRewardBonus = bonus;
+            Instance.RewardTime(Instance.KillReduction(definition, baseHealth) * bonus, position);
+            LastRewardBonus = 1f;
         }
+
+        // Fator de bônus do abate sendo avisado agora pelo OnReduced (1 nas fatias de chefe); lido pelo feedback
+        public static float LastRewardBonus { get; private set; } = 1f;
 
         // Tira 'amount' do multiplicador com o aviso para o feedback (abates e fatias de chefe); só durante a luta
         public void RewardTime(float amount, Vector3 position)

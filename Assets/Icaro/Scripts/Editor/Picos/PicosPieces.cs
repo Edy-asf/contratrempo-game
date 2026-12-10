@@ -257,7 +257,7 @@ namespace Icaro.EditorTools
                 PieceMasked(asset + "_Piso", piece.Paving, mesh, s_Materials.Pavings, s_Materials.PavingSnow);
                 PieceMasked(asset + "_Rua", piece.Cobble, mesh, s_Materials.Cobble, s_Materials.CobbleSnow);
                 PieceRuin(asset + "_Calcada", piece.PathStones, mesh, false, false, s_Materials.Stones);
-                GridSceneKit.CreateObject(asset + "_Rocha", "Rocha", piece.Mountain, s_Materials.Mountain, mesh, true);
+                GridSceneKit.CreateObject(asset + "_Rocha", "Rocha", RockColors(piece.Mountain), s_Materials.Mountain, mesh, true);
                 GridSceneKit.CreateObject(asset + "_Neve", "Neve", piece.Snow, s_Materials.Snow, mesh, true);
                 GridSceneKit.CreateObject(asset + "_NeveFofa", "Neve_Fofa", piece.SoftSnow, s_Materials.Snow, mesh, false);
                 GridSceneKit.CreateObject(asset + "_Gelo", "Gelo", piece.Ice, s_Materials.Ice, mesh, false);

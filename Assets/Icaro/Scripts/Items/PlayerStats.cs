@@ -153,6 +153,9 @@ namespace Icaro
             // Habilidades ativas (voltar no tempo, câmera lenta)
             if (m_Controller && !GetComponent<PlayerAbilities>())
                 gameObject.AddComponent<PlayerAbilities>();
+            // Soco e parry (tecla V)
+            if (m_Controller && !GetComponent<PlayerMelee>())
+                gameObject.AddComponent<PlayerMelee>();
             // Tradutor aeônida (conversas com os NPCs)
             if (!GetComponent<PlayerTranslator>())
                 gameObject.AddComponent<PlayerTranslator>();
@@ -337,6 +340,15 @@ namespace Icaro
                 m_Health.Heal(gained);
             else if (m_Health.CurrentHealth > m_Health.MaxHealth)
                 m_Health.CurrentHealth = m_Health.MaxHealth;
+        }
+
+        // Multiplica a velocidade base de novo (o jogador roteirizado do trailer corre mais rápido); os itens continuam
+        // somando por cima
+        public void ScaleBaseSpeed(float multiplier)
+        {
+            BaseGroundSpeed *= multiplier;
+            m_BaseAirSpeed *= multiplier;
+            ApplyMoveSpeed();
         }
 
         // Velocidade base do Ícaro (CombatBalance.PlayerSpeedMultiplier, pelo PlayerBalance): multiplica a do

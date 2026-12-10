@@ -29,17 +29,22 @@ MonoBehaviour:
   MovementMultiplierCap: 0
   MaxHitFraction: 0
   TimeReduction: 0
+  BodyScale: 1.5
   CronitaValue: 1
-  FlySpeed: 8
-  Acceleration: 14
+  FlySpeed: 5
+  Acceleration: 6
   HeightMin: 3
   HeightMax: 6
-  OrbitMin: 27
-  OrbitMax: 33
-  ZigzagIntervalMin: 0.6
-  ZigzagIntervalMax: 1.4
-  ZigzagAngle: 55
-  NoiseStrength: 1.5
+  OrbitMin: 18
+  OrbitMax: 24
+  OrbitSpeed: 3.5
+  TurnIntervalMin: 5
+  TurnIntervalMax: 9
+  ReverseChance: 0.4
+  DriftSpeed: 1.5
+  HoverFactor: 0.1
+  HoverAfterShot: 0.5
+  NoiseStrength: 0.4
   AvoidDistance: 3
   SeparationRadius: 2.5
   AttackRange: 40

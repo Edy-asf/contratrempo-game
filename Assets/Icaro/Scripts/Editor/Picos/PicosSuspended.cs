@@ -115,8 +115,10 @@ namespace Icaro.EditorTools
                     float r = k_IsleRim + 0.05f + (k_StepCount - 1 - i) * k_StepRun + k_StepRun * 0.5f;
                     PlaceTech("PR_Degrau_Flutuante", c + outward * r + Vector3.up * ((i + 1) * k_StepRise), YawOf(outward), root, 1f, false);
                 }
-                Vector3 low = c + outward * (k_IsleRim + 0.05f + k_StepCount * k_StepRun);
-                Vector3 high = c + outward * (k_IsleRim + 0.05f) + Vector3.up * (k_StepCount * k_StepRise);
+                // Rente às quinas: o degrau i tem o topo em (i + 1) * rise e a quina na beira de fora, então a linha começa
+                // um passo além do pé (até 2026-12-08 ela ficava um espelho abaixo das quinas e os degraus furavam a rampa)
+                Vector3 low = c + outward * (k_IsleRim + 0.05f + (k_StepCount + 1) * k_StepRun);
+                Vector3 high = c + outward * (k_IsleRim + 0.05f + k_StepRun) + Vector3.up * (k_StepCount * k_StepRise);
                 SolidRamp(s_PathColliders, low, high, k_StepWidth);
                 SolidRamp(s_PathColliders, high, c + outward * (k_IslePlaza - 0.5f) + Vector3.up * k_IsleLift, k_StepWidth);
             }

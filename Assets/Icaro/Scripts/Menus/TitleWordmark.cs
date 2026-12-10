@@ -39,6 +39,9 @@ namespace Icaro
 
         RectTransform m_Root;
         RawImage m_Title, m_Prompt;
+
+        // Sem o "pressione qualquer tecla" (o final do trailer)
+        public static bool HidePrompt;
         Texture2D m_TitleTexture, m_PromptTexture;
         int m_Width, m_Height;
         float m_Scale;
@@ -108,7 +111,8 @@ namespace Icaro
         {
             float dt = Time.unscaledDeltaTime;
             m_Age += dt;
-            if (Screen.width != m_Width || Screen.height != m_Height || !Mathf.Approximately(CanvasScale(), m_Scale))
+            if (TrailerRecorder.ScreenWidth != m_Width || TrailerRecorder.ScreenHeight != m_Height ||
+                !Mathf.Approximately(CanvasScale(), m_Scale))
                 Rebuild();
 
             if (!m_MenuOpen)
@@ -264,15 +268,15 @@ namespace Icaro
         {
             float enter = Mathf.Clamp01((m_Age - k_PromptDelay) / k_PromptFadeIn);
             float breath = 0.475f + 0.125f * Mathf.Sin((m_Age - k_PromptDelay) * 1.6f);
-            m_Prompt.color = new Color(1f, 1f, 1f, enter * breath);
+            m_Prompt.color = new Color(1f, 1f, 1f, HidePrompt ? 0f : enter * breath);
         }
 
         TitleWordmarkArt.Image m_TitleArt;
 
         void Rebuild()
         {
-            m_Width = Mathf.Max(1, Screen.width);
-            m_Height = Mathf.Max(1, Screen.height);
+            m_Width = Mathf.Max(1, TrailerRecorder.ScreenWidth);
+            m_Height = Mathf.Max(1, TrailerRecorder.ScreenHeight);
             m_Scale = CanvasScale();
             // O título é desenhado na posição de baixo e só desliza (em pixels inteiros) ao subir
             m_TitleArt = TitleWordmarkArt.PaintTitle(m_Width, m_Height);

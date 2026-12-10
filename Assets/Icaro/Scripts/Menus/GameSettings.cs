@@ -102,6 +102,7 @@ namespace Icaro
         public static Key ShopKey = Key.G;
         public static Key Ability1Key = Key.Z;
         public static Key Ability2Key = Key.X;
+        public static Key MeleeKey = Key.V; // soco e parry (PlayerMelee)
 
         // Ações do Microgame que podem ter a tecla trocada (nome mostrado, caminho da ação)
         public static readonly (string Label, string Action)[] RebindableActions =
@@ -175,6 +176,7 @@ namespace Icaro
             ShopKey = (Key)PlayerPrefs.GetInt(k_Prefix + "TeclaLoja", (int)ShopKey);
             Ability1Key = (Key)PlayerPrefs.GetInt(k_Prefix + "TeclaHabilidade1", (int)Ability1Key);
             Ability2Key = (Key)PlayerPrefs.GetInt(k_Prefix + "TeclaHabilidade2", (int)Ability2Key);
+            MeleeKey = (Key)PlayerPrefs.GetInt(k_Prefix + "TeclaSoco", (int)MeleeKey);
 
             string bindings = PlayerPrefs.GetString(k_Bindings, "");
             if (!string.IsNullOrEmpty(bindings) && InputSystem.actions)
@@ -223,6 +225,7 @@ namespace Icaro
             PlayerPrefs.SetInt(k_Prefix + "TeclaLoja", (int)ShopKey);
             PlayerPrefs.SetInt(k_Prefix + "TeclaHabilidade1", (int)Ability1Key);
             PlayerPrefs.SetInt(k_Prefix + "TeclaHabilidade2", (int)Ability2Key);
+            PlayerPrefs.SetInt(k_Prefix + "TeclaSoco", (int)MeleeKey);
             if (InputSystem.actions)
                 PlayerPrefs.SetString(k_Bindings, InputSystem.actions.SaveBindingOverridesAsJson());
             PlayerPrefs.Save();
@@ -267,6 +270,7 @@ namespace Icaro
             ShopKey = Key.G;
             Ability1Key = Key.Z;
             Ability2Key = Key.X;
+            MeleeKey = Key.V;
             Commit();
         }
 

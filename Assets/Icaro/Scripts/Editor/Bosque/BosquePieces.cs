@@ -44,6 +44,9 @@ namespace Icaro.EditorTools
 
         // Monta 'build' como uma peça solta com pivô em 'pivot'. Nomes repetidos ganham um número (a chave da peça é o
         // modelo + a posição, então dois iguais em lugares diferentes não se confundem)
+        // Ladrilhos da peça em montagem (sem colisão); nulo fora de uma peça
+        static RuinMesh s_Tiles;
+
         static Transform Piece(string name, Vector3 pivot, System.Action build)
         {
             s_PieceNames.TryGetValue(name, out int n);
@@ -55,11 +58,12 @@ namespace Icaro.EditorTools
             root.position = pivot;
             GameObjectUtility.SetStaticEditorFlags(root.gameObject, StaticEditorFlags.BatchingStatic);
 
-            RuinMesh rocks = s_Rocks, ruins = s_Ruins;
+            RuinMesh rocks = s_Rocks, ruins = s_Ruins, tiles = s_Tiles;
             GridSceneKit.Cards vines = ArquipelagoRuinKit.Vines;
             int before = s_World.childCount;
             s_Rocks = new RuinMesh(41, 1);
             s_Ruins = new RuinMesh(42);
+            s_Tiles = new RuinMesh(43);
             ArquipelagoRuinKit.Vines = new GridSceneKit.Cards();
             s_PieceDepth++;
             try
@@ -81,6 +85,9 @@ namespace Icaro.EditorTools
                 ArquipelagoBuilder.CreateRuin(prefix + "_Rochas", s_Rocks, new[] { s_Forest.Rock }, mesh, true, -100f);
                 ArquipelagoBuilder.CreateRuin(prefix + "_Ruinas", s_Ruins, s_Stone.StoneTones, mesh, true, -100f,
                     mossMask: RuinMoss, maskSmall: true);
+                // Lajes do chão (Pave): sem colisão, o chão de baixo segura o jogador
+                ArquipelagoBuilder.CreateRuin(prefix + "_Ladrilhos", s_Tiles, s_Stone.StoneTones, mesh, false, -100f,
+                    mossMask: RuinMoss, maskSmall: true);
                 ArquipelagoRuinKit.Vines.Build(prefix + "_Trepadeiras", mesh);
                 RemoveEmpty(mesh);
             }
@@ -89,6 +96,7 @@ namespace Icaro.EditorTools
                 s_PieceDepth--;
                 s_Rocks = rocks;
                 s_Ruins = ruins;
+                s_Tiles = tiles;
                 ArquipelagoRuinKit.Vines = vines;
             }
 

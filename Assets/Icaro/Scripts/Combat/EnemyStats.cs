@@ -77,6 +77,10 @@ namespace Icaro
 
         void Awake()
         {
+            // Tamanho da ficha (BodyScale): só uma vez por instância, então o pool não acumula a escala
+            if (Definition && !Mathf.Approximately(Definition.BodyScale, 1f))
+                transform.localScale *= Definition.BodyScale;
+
             // Todo inimigo publica o dano que recebe no evento central
             if (GetComponent<Health>() && !GetComponent<DamageReporter>())
                 gameObject.AddComponent<DamageReporter>();

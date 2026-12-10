@@ -77,7 +77,7 @@ namespace Icaro
         {
             if (!m_Material)
                 return;
-            int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
+            int w = Mathf.Max(1, TrailerRecorder.ScreenWidth), h = Mathf.Max(1, TrailerRecorder.ScreenHeight);
             TitleWordmarkArt.Layout layout = TitleWordmarkArt.Measure(w, h, TitleWordmark.Lift);
             m_Material.SetVector(k_Screen, new Vector4(w, h, 0f, 0f));
             m_Material.SetVector(k_Eclipse, new Vector4(layout.EclipseX, h - layout.EclipseY, layout.RingRadius, 0f));

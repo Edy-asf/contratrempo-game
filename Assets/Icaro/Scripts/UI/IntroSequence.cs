@@ -911,7 +911,7 @@ namespace Icaro
             if (boot && !m_DiagDone)
             {
                 int step = Mathf.Min(Mathf.FloorToInt(progress * (k_BootBlocks.Length + 1)), k_BootBlocks.Length);
-                float block = step < k_BootBlocks.Length ? k_BootBlocks[step] * Screen.height / 1080f : 1f;
+                float block = step < k_BootBlocks.Length ? k_BootBlocks[step] * TrailerRecorder.ScreenHeight / 1080f : 1f;
                 float levels = step < 5 ? 3f : step < 10 ? 6f : step < 14 ? 14f : 0f;
                 float tint = 0.6f * (1f - step / (float)k_BootBlocks.Length);
                 UpdateDiagnostic(Mathf.Max(1f, Mathf.Round(block)), levels, tint, bright);
@@ -931,7 +931,8 @@ namespace Icaro
                 return;
             }
 
-            if (!m_DiagTexture || m_DiagTexture.width != Screen.width || m_DiagTexture.height != Screen.height)
+            if (!m_DiagTexture || m_DiagTexture.width != TrailerRecorder.ScreenWidth ||
+                m_DiagTexture.height != TrailerRecorder.ScreenHeight)
             {
                 if (m_DiagTexture)
                 {
@@ -940,7 +941,7 @@ namespace Icaro
                     Destroy(m_DiagTexture);
                 }
 
-                m_DiagTexture = new RenderTexture(Mathf.Max(16, Screen.width), Mathf.Max(16, Screen.height), 24)
+                m_DiagTexture = new RenderTexture(Mathf.Max(16, TrailerRecorder.ScreenWidth), Mathf.Max(16, TrailerRecorder.ScreenHeight), 24)
                 {
                     name = "Abertura_Diagnostico", filterMode = FilterMode.Point,
                 };

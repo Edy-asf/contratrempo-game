@@ -292,7 +292,10 @@ namespace Icaro
             if (m_Master < 1f)
                 m_Master = Mathf.MoveTowards(m_Master, 0f, Time.unscaledDeltaTime / 2f);
 
-            float volume = m_Volume = m_Settings.Volume * GameSettings.MusicVolume * (1f - MenuMusic.Duck) * m_Master;
+            // Morte do ÍCARO-9: a fita para de vez (DeathSequence)
+            m_Pitch *= Mathf.Lerp(1f, 0.05f, DeathSequence.TapeStop);
+            float volume = m_Volume = m_Settings.Volume * GameSettings.MusicVolume * (1f - MenuMusic.Duck) * m_Master *
+                                      (1f - DeathSequence.TapeStop);
             double dsp = AudioSettings.dspTime;
             foreach (Voice voice in m_Voices)
             {

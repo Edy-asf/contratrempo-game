@@ -10,6 +10,7 @@ namespace Icaro
         Plasma = 1, // Explorador Tomado (Vagante): plasma ciano de miolo branco
         Spore = 2,  // morteiro de esporos do Vagante: bola âmbar com pintas de musgo
         Clod = 3,   // torrão do Pé-de-Musgo: terra escura com musgo em cima e pedrinhas
+        Toxic = 4,  // Flor-canhão (Espinhento): gota de veneno verde-neon fraco, miolo claro
     }
 
     // Quadros dos efeitos dos inimigos em pixel art, desenhados em código (sem UnityEngine: o EnemyFxSprites converte
@@ -28,11 +29,14 @@ namespace Icaro
         static readonly Px[] k_Red = PixelRamps.Red;
         static readonly Px[] k_Smoke = { Px.Hex(0x16141c), Px.Hex(0x26232e), Px.Hex(0x3a3644), Px.Hex(0x55505e), Px.Hex(0x77727e) };
         static readonly Px k_White = PixelRamps.White;
+        static readonly Px[] k_Toxic = { Px.Hex(0x12281a), Px.Hex(0x245a2c), Px.Hex(0x4f9e42), Px.Hex(0x96e46a), Px.Hex(0xd6ffb4) };
         static readonly Px[] k_Soil = { Px.Hex(0x140d09), Px.Hex(0x2a1b11), Px.Hex(0x45301d), Px.Hex(0x634528), Px.Hex(0x856036) };
 
         static Px[] Main(EnemyFxStyle style) =>
-            style == EnemyFxStyle.Plasma ? k_Cyan : style == EnemyFxStyle.Clod ? k_Soil : k_Amber;
-        static Px[] Rim(EnemyFxStyle style) => style == EnemyFxStyle.Plasma ? k_Cyan : style == EnemyFxStyle.Moth ? k_Lilac : k_Moss;
+            style == EnemyFxStyle.Plasma ? k_Cyan : style == EnemyFxStyle.Clod ? k_Soil : style == EnemyFxStyle.Toxic ? k_Toxic
+            : k_Amber;
+        static Px[] Rim(EnemyFxStyle style) => style == EnemyFxStyle.Plasma ? k_Cyan : style == EnemyFxStyle.Moth ? k_Lilac
+            : style == EnemyFxStyle.Toxic ? k_Toxic : k_Moss;
 
         // ---------- projétil ----------
 

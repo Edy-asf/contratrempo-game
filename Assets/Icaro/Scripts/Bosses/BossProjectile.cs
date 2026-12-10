@@ -7,7 +7,7 @@ namespace Icaro
     // SphereCast sem alocação. Atravessa inimigos; no jogador causa dano; no cenário some. Com ImpactRadius, explode
     // ao bater (meteoros, bombas de esporo) e acerta o jogador dentro do raio. A velocidade segue o multiplicador de
     // tempo até o teto do BossKit. Reaproveitado pelo PrefabPool.
-    public class BossProjectile : MonoBehaviour
+    public class BossProjectile : MonoBehaviour, IParryable
     {
         static readonly int k_BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly RaycastHit[] s_Hits = new RaycastHit[8];
@@ -100,6 +100,14 @@ namespace Icaro
             if (step.sqrMagnitude > 0f)
                 transform.forward = step;
         }
+
+        // ---------- parry (soco do jogador, PlayerMelee) ----------
+
+        void OnEnable() => ParryRegistry.Add(this);
+        void OnDisable() => ParryRegistry.Remove(this);
+        public Vector3 ParryPosition => transform.position;
+        public bool CanBeParried => isActiveAndEnabled;
+        public void OnParried() => PrefabPool.Release(gameObject);
 
         bool CheckHit(Vector3 start, Vector3 direction, float length)
         {

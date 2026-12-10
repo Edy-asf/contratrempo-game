@@ -188,10 +188,12 @@ namespace Icaro.EditorTools
                     }
                 }
 
-                // Rampa invisível rente às quinas dos degraus
+                // Rampa invisível rente às quinas dos degraus: a quina do degrau k fica na beira de baixo dele, em
+                // startHeight - (k + 1) * rise, então a linha vai do patamar de cima (startHeight) ao de baixo (- drop).
+                // (Até 2026-12-08 ela descia um espelho a mais e os degraus furavam a rampa: a subida dava trancos.)
                 float fromX = east ? k_StairX0 : k_StairX1, toX = east ? k_StairX1 : k_StairX0;
-                var top = new Vector3(fromX, startHeight - rise, (south + walkNorth) * 0.5f);
-                var bottom = new Vector3(toX, startHeight - drop - rise, top.z);
+                var top = new Vector3(fromX, startHeight, (south + walkNorth) * 0.5f);
+                var bottom = new Vector3(toX, startHeight - drop, top.z);
                 Vector3 along = top - bottom;
                 Vector3 normal = Vector3.Cross(along, Vector3.Cross(Vector3.up, along).normalized).normalized;
                 var ramp = new GameObject("Rampa_Escadaria");

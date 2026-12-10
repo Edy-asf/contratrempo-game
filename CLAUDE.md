@@ -11,7 +11,7 @@ FPS em primeira pessoa (nome na tela de título: CONTRATEMPO). ÍCARO-9, um aut�
 ## Como trabalhar neste projeto
 - Responder em português. Antes de começar qualquer tarefa, reler este arquivo (pedido do usuário).
 - Antes de criar um sistema novo, verificar o que já existe em `Assets/FPS/Scripts/` e em `Assets/Icaro/Scripts/` e estender em vez de duplicar.
-- Evitar editar os scripts originais do Microgame; preferir componentes novos que se somam a eles. Exceção já feita: `WeaponController.ProjectileFactory` (fábrica opcional de projéteis, usada pelo `ProjectileSpawner` para o pool).
+- Evitar editar os scripts originais do Microgame; preferir componentes novos que se somam a eles. Exceções já feitas: `WeaponController.ProjectileFactory` (fábrica opcional de projéteis, usada pelo `ProjectileSpawner` para o pool) e `PlayerInputHandler.ScriptedFire`/`ScriptedInput` (gatilho e entrada roteirizados do trailer, `TrailerPlay`).
 - Scripts novos em `Assets/Icaro/Scripts/`, prefabs em `Assets/Icaro/Prefabs/`, cenas em `Assets/Icaro/Scenes/`. Um script por arquivo, nome da classe igual ao do arquivo (PascalCase).
 - O Microgame usa Assembly Definitions (fps.Game, fps.Gameplay, fps.AI, fps.UI), que não enxergam scripts soltos em Assembly-CSharp. Se um script do Microgame precisar de um script novo, criar uma assembly própria (ex.: `Icaro.asmdef`) e ajustar as referências.
 - Nunca editar nem apagar arquivos `.meta` à mão.
@@ -48,7 +48,7 @@ Detalhes, nomes de campos e o histórico em `Design/Referencia/Sistemas.md`.
 - Vida e dano escalam pelo índice global da sala (`HealthByRoom`, `DamageByRoom` no `CombatBalance`). Justiça: sem limite de dano por golpe (desde 2026-11-25 o dano dos inimigos escala normalmente), 0,3 s de invulnerabilidade, jogador com 125 de vida e regeneração de 1/s, sem cura no chão.
 
 ## Resumo dos sistemas (detalhes em `Design/Referencia/Sistemas.md`)
-- Jogador: 2,0 m, velocidade x0,7, pulo de ~2,4 m, deslize encadeável (`PlayerSlide`), dash F (`PlayerDash`), mira assistida (`AimAssist`, `HomingProjectile`), recuo da mira (`AimRecoil`), modo livre F11 para prints (`PlayerFreeMode`).
+- Jogador: 2,0 m, velocidade x0,7, pulo de ~2,4 m, deslize encadeável (`PlayerSlide`), dash F (`PlayerDash`), soco com parry V (`PlayerMelee`: rebate os tiros inimigos para a mira), mira assistida (`AimAssist`, `HomingProjectile`), recuo da mira (`AimRecoil`), modo livre F11 para prints (`PlayerFreeMode`).
 - Habilidades Z/X (`PlayerAbilities`, escolha livre de 2): Retorno de Kairós (volta 4 s), Fôlego de Kairós (câmera lenta), Singularidade (granada que puxa e explode), Disco de Caça (ricocheteia em 4 e volta), Sobrecarga (mira na tela toda, dano x2, munição infinita), Canhão de Plasma (carga, explosão grande), Pisão Sísmico (onda de choque; no ar, investida), Égide (imortal 4 s) e Eco Holográfico (holograma que atrai os inimigos).
 - NPCs e diálogos (`Scripts/Dialogue`): sprites em código (Peregrino, Méton, Condutor), língua morta até o tradutor, guarda baixa perto de NPC, conversas em `DialogueDefinition`.
 - Menus (`Scripts/Menus`): título CONTRATEMPO em letras finas, menu principal, telas em `ThinText`, configurações (5 abas, mira configurável), pausa, morte, Bestiário e Arsenal (`Scripts/Codex`), save em 3 espaços com checkpoints automáticos (`Scripts/Save`).
@@ -85,4 +85,4 @@ Detalhes, nomes de campos e o histórico em `Design/Referencia/Sistemas.md`.
 | `Arquipelago.md` | Arquipélago inteiro |
 | `Picos.md` | Picos inteiro, desempenho da vista aberta, sprites, escadarias e estragos do ataque |
 
-Outros documentos de design: `Design/Bosque_Caminhos.md`, `Design/Arquipelago_Repaginacao.md`, `Design/Picos_Acima_das_Nuvens.md`, `Design/Historia_e_Sistemas.md`, `Design/Musica.md`, `Design/Pendencias.md`.
+Outros documentos de design: `Design/Bosque_Caminhos.md`, `Design/Arquipelago_Repaginacao.md`, `Design/Picos_Acima_das_Nuvens.md`, `Design/Historia_e_Sistemas.md`, `Design/Musica.md`, `Design/Pendencias.md`, `Design/Trailer.md` (trailer de 90 s: roteiro e gravação quadro a quadro, `Scripts/Trailer`).

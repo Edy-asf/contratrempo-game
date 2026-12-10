@@ -12,8 +12,10 @@ namespace Icaro
     //   uma distorção de lente rápida;
     // - descongelar (o primeiro inimigo surge): o "taque" e a fita voltando, uma onda âmbar e a lente no sentido
     //   contrário;
-    // - o tempo voltando (abate ou fatia de chefe): o relógio ciano no lugar (TimeRewindBurst), um tique ao contrário e
-    //   uma pulsação ciana na tela, mais forte quanto mais o multiplicador caiu.
+    // - o tempo voltando (abate ou fatia de chefe): o símbolo de Kairós no lugar e as lascas voando até o visor
+    //   (KairosShards, TimeRewindBurst), um tique ao contrário (mais agudo na sequência de abates) e uma pulsação na
+    //   tela na cor do abate, mais forte quanto mais o multiplicador caiu; o último abate da sala ganha o símbolo grande
+    //   no meio da tela.
     // Tudo em tempo sem escala e multiplicado pelos "efeitos de tempo na tela" das configurações.
     public class TimeTransitionFx : MonoBehaviour
     {
@@ -46,12 +48,14 @@ namespace Icaro
         float m_PulseDecay = 3f;
         float m_LensAmount;
         float m_LastRewindSound = -1f;
+        float m_LastKill = -10f;
 
         void OnEnable()
         {
             TimeManager.OnWorldChanged += OnWorldChanged;
             TimeManager.OnReduced += OnReduced;
             TimeManager.OnDrain += OnDrain;
+            TimeManager.OnCombatChanged += OnCombatChanged;
         }
 
         void OnDisable()
@@ -59,6 +63,7 @@ namespace Icaro
             TimeManager.OnWorldChanged -= OnWorldChanged;
             TimeManager.OnReduced -= OnReduced;
             TimeManager.OnDrain -= OnDrain;
+            TimeManager.OnCombatChanged -= OnCombatChanged;
         }
 
         void Start()
@@ -141,17 +146,27 @@ namespace Icaro
         void OnReduced(float amount, Vector3 position)
         {
             float k = Mathf.Clamp01(amount / 0.4f);
-            TimeRewindBurst.Spawn(position, amount);
+            KairosShards.Kill(position, amount, TimeManager.LastRewardBonus);
+            m_LastKill = Time.unscaledTime;
             if (Time.unscaledTime - m_LastRewindSound >= RewindSoundGap)
             {
                 m_LastRewindSound = Time.unscaledTime;
-                UiSounds.Play(TimeSounds.Rewind, Mathf.Lerp(0.45f, 0.9f, k), Mathf.Lerp(1.25f, 0.8f, k));
+                // Na sequência de abates o tique sobe de tom
+                UiSounds.Play(TimeSounds.Rewind, Mathf.Lerp(0.45f, 0.9f, k),
+                    Mathf.Lerp(1.25f, 0.8f, k) * (1f + KairosShards.Streak * 0.09f));
             }
 
             // Só os abates que tiram bastante mexem na tela inteira
             float strength = Mathf.Lerp(0.12f, 0.55f, k);
             if (strength > m_Pulse)
-                Pulse(RewindColor, strength, 3.5f, -0.12f * k);
+                Pulse(KairosShards.LastColor, strength, 3.5f, -0.12f * k);
+        }
+
+        // O último abate da sala (a luta acaba logo depois dele): o símbolo grande no meio da tela
+        void OnCombatChanged(bool fighting)
+        {
+            if (!fighting && Time.unscaledTime - m_LastKill < 0.35f)
+                KairosShards.CenterFlash(KairosShards.LastColor);
         }
 
         void Pulse(Color color, float strength, float decay, float lens)

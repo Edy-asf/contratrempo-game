@@ -94,6 +94,8 @@ namespace Icaro
             m_Defenses = GetComponent<PlayerDefenses>();
             if (!GetComponent<RewindHint>())
                 gameObject.AddComponent<RewindHint>();
+            if (!GetComponent<AbilityHand>())
+                gameObject.AddComponent<AbilityHand>();
         }
 
         void Start()
@@ -278,6 +280,8 @@ namespace Icaro
                 reason = "O tempo já está alterado";
             else if (ChargingSlot >= 0)
                 reason = "Carregando o plasma";
+            else if (AbilityHand.Instance && AbilityHand.Instance.Blocking)
+                reason = "Mão ocupada";
             else if (type == AbilityType.Stomp && m_Stomp != null)
                 reason = "Já está descendo";
             else if (!TimeManager.CurrentlyRunning)
@@ -292,6 +296,9 @@ namespace Icaro
                 return false;
             }
 
+            // A habilidade toma a mão: um soco em curso some na hora
+            PlayerMelee.Interrupt();
+
             switch (type)
             {
                 case AbilityType.TimeRewind:
@@ -303,12 +310,19 @@ namespace Icaro
                     break;
                 case AbilityType.Singularity:
                 {
+                    // A mão entra, a esfera carrega na palma e a Singularidade sai dela (AbilityHand); sem a mão, na hora
+                    AbilityHand hand = AbilityHand.Instance;
+                    if (hand && hand.Cast(AbilityHandSettings.Current.SingularityCharge,
+                            point => EnergyGrenade.Throw(point, AbilityCombat.AimDirection(point))))
+                        break;
                     Vector3 from = AbilityCombat.LaunchPoint();
                     EnergyGrenade.Throw(from, AbilityCombat.AimDirection(from));
                     break;
                 }
                 case AbilityType.Glaive:
-                    HunterDisc.Launch(AbilityCombat.LaunchPoint());
+                    // A mão arremessa o disco (AbilityHand); sem os desenhos, sai na hora como antes
+                    if (!AbilityHand.Instance || !AbilityHand.Instance.Throw(HunterDisc.Launch))
+                        HunterDisc.Launch(AbilityCombat.LaunchPoint());
                     break;
                 case AbilityType.Overdrive:
                     s_OverdriveEnd = Time.time + Settings.OverdriveDuration;
@@ -321,7 +335,10 @@ namespace Icaro
                     // Só começa a carregar: a recarga conta a partir do disparo (UpdateCharge)
                     ChargingSlot = slot;
                     m_ChargeStart = Time.time;
-                    m_ChargeVisual = PlasmaChargeVisual.Begin();
+                    // A carga fica na palma da mão das habilidades; sem ela, na frente da arma como antes
+                    m_ChargeVisual = AbilityHand.Instance ? AbilityHand.Instance.BeginHold() : null;
+                    if (!m_ChargeVisual)
+                        m_ChargeVisual = PlasmaChargeVisual.Begin();
                     OnUsed?.Invoke(slot);
                     return true;
                 case AbilityType.Stomp:
@@ -363,24 +380,38 @@ namespace Icaro
                 return;
             }
 
+            AbilityHand hand = AbilityHand.Instance;
             if (keyboard[KeyFor(slot)].isPressed)
             {
                 if (m_ChargeVisual)
                     m_ChargeVisual.SetCharge(ChargeFraction);
+                if (hand)
+                    hand.SetHoldCharge(ChargeFraction);
                 return;
             }
 
-            EndChargeVisual();
+            EndChargeVisual(false);
 
             float charge = Mathf.Lerp(Settings.PlasmaMinCharge, 1f, ChargeFraction);
             ChargingSlot = -1;
-            Vector3 from = AbilityCombat.LaunchPoint();
-            PlasmaShot.Fire(from, AbilityCombat.AimDirection(from), charge);
+            if (hand && hand.Busy)
+            {
+                // O tiro sai da palma, com o coice da mão
+                hand.ReleaseHold(point => PlasmaShot.Fire(point, AbilityCombat.AimDirection(point), charge));
+            }
+            else
+            {
+                Vector3 from = AbilityCombat.LaunchPoint();
+                PlasmaShot.Fire(from, AbilityCombat.AimDirection(from), charge);
+            }
             m_ReadyAt[AbilityType.PlasmaCannon] = Time.time + Settings.CooldownOf(AbilityType.PlasmaCannon);
         }
 
-        void EndChargeVisual()
+        // cancelHand: a mão das habilidades sai sem soltar nada (morte, volta no tempo, troca da habilidade)
+        void EndChargeVisual(bool cancelHand = true)
         {
+            if (cancelHand && AbilityHand.Instance)
+                AbilityHand.Instance.Cancel();
             if (m_ChargeVisual)
                 m_ChargeVisual.End();
             m_ChargeVisual = null;

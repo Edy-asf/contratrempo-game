@@ -276,9 +276,9 @@ namespace Icaro.EditorTools
 
             // Montanhas: as do caminho com colisão, as de longe sem
             FinishLoose();
-            GridSceneKit.CreateObject(k_Prefix + "_Montanhas_Perto", "Montanhas_Perto", s_MountainNear, s_Materials.Mountain,
+            GridSceneKit.CreateObject(k_Prefix + "_Montanhas_Perto", "Montanhas_Perto", RockColors(s_MountainNear), s_Materials.Mountain,
                 s_World, true);
-            GridSceneKit.CreateObject(k_Prefix + "_Montanhas", "Montanhas", s_MountainFar, s_Materials.Mountain, s_World, false);
+            GridSceneKit.CreateObject(k_Prefix + "_Montanhas", "Montanhas", RockColors(s_MountainFar), s_Materials.Mountain, s_World, false);
             GridSceneKit.CreateObject(k_Prefix + "_Neve", "Neve", s_Snow, s_Materials.Snow, s_World, true);
             GridSceneKit.CreateObject(k_Prefix + "_Neve_Fofa", "Neve_Fofa", s_SoftSnow, s_Materials.Snow, s_World, false);
             CreatePaving();
@@ -3676,6 +3676,16 @@ namespace Icaro.EditorTools
 
             Tri(mesh, a, b, c, ua, ub, uc, facing);
             Tri(mesh, a, c, d, ua, uc, ud, facing);
+        }
+
+        // Rocha das montanhas (Icaro/SnowRock) sempre com a cor do vértice: o shader lê nela o relevo e a capa de neve, e
+        // uma malha sem cor (as ilhas voadoras do SkyIsland, depois que as montanhas viraram objetos soltos) saía com lixo
+        // no canal de cor e ficava com triângulos pretos e brancos brilhando (pedido do usuário em 2026-12-08). Branco =
+        // sem efeito.
+        static MeshData RockColors(MeshData mesh)
+        {
+            mesh.PadColors();
+            return mesh;
         }
 
         static void Tri(MeshData mesh, Vector3 a, Vector3 b, Vector3 c, Vector2 ua, Vector2 ub, Vector2 uc, Vector3 facing)

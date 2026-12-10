@@ -77,6 +77,9 @@ namespace Icaro
 
         void Update()
         {
+            // Atordoado pelo soco (EnemyStun): a IA fica parada onde estava
+            if (EnemyStun.IsStunned(gameObject))
+                return;
             if (!BossTarget.Exists)
                 return;
             m_StateTime += CombatTiming.DeltaTime;

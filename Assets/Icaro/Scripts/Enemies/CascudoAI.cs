@@ -146,6 +146,9 @@ namespace Icaro
 
         void Update()
         {
+            // Atordoado pelo soco (EnemyStun): a IA fica parada onde estava
+            if (EnemyStun.IsStunned(gameObject))
+                return;
             GameObject player = HoloDecoy.Redirect(gameObject, m_ActorsManager ? m_ActorsManager.Player : null);
             if (!player)
                 return;

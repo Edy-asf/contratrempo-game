@@ -48,6 +48,7 @@ namespace Icaro
         {
             EnemyFxStyle.Plasma => FxPalette.Cyan,
             EnemyFxStyle.Clod => FxPalette.Moss,
+            EnemyFxStyle.Toxic => FxPalette.Toxic,
             _ => FxPalette.Amber,
         };
 
@@ -55,6 +56,7 @@ namespace Icaro
         {
             EnemyFxStyle.Plasma => 0.3f,
             EnemyFxStyle.Moth => 0.24f,
+            EnemyFxStyle.Toxic => 0.28f,
             EnemyFxStyle.Spore => 0.5f,
             _ => 0.6f,
         };
@@ -74,6 +76,8 @@ namespace Icaro
                 {
                     EnemyFxStyle.Plasma => (new Color(0.4f, 2.2f, 2.6f, 1f), new Color(0.1f, 0.7f, 1f, 1f), new Color(2.2f, 2.8f, 3f, 1f)),
                     EnemyFxStyle.Moth => (new Color(1.6f, 0.8f, 2.4f, 1f), new Color(1.6f, 0.9f, 0.2f, 1f), new Color(3f, 2.4f, 1.2f, 1f)),
+                    // Verde-neon fraco: borda lima acesa sem estourar, corpo verde escuro, miolo verde-claro
+                    EnemyFxStyle.Toxic => (new Color(0.75f, 1.9f, 0.45f, 1f), new Color(0.12f, 0.45f, 0.08f, 1f), new Color(1.5f, 2.4f, 1.1f, 1f)),
                     _ => (new Color(1.8f, 1.3f, 0.3f, 1f), new Color(0.5f, 0.6f, 0.15f, 1f), new Color(2.6f, 2f, 0.8f, 1f)),
                 };
                 m_Shell.sharedMaterial = FxMaterials.Fresnel("Tiro_" + style + "_Casca", rim, core, 1.6f, 4,

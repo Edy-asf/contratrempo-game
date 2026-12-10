@@ -48,7 +48,12 @@ namespace Icaro.EditorTools
                     float lift = s_Random.NextDouble() < 0.08 ? R(0.05f, 0.12f) : R(0f, 0.03f);
                     float y = (onGround ? SurfaceAt(c.x, c.z) + 0.05f : top) + lift;
                     float tilt = lift > 0.04f ? 6f : 1.2f;
-                    BlockMesh.ChamferBox(s_Ruins.Pick(), new Vector3(c.x, y - 0.2f, c.z),
+                    // O tom é sorteado da cantaria (o sorteio não muda) e a laje vai para os ladrilhos da peça, sem
+                    // colisão (pedido do usuário em 2026-12-08: as quinas das lajes prendiam o passo nas salas 6 e 7)
+                    MeshData tone = s_Ruins.Pick();
+                    if (s_Tiles != null)
+                        tone = s_Tiles.Tones[System.Array.IndexOf(s_Ruins.Tones, tone)];
+                    BlockMesh.ChamferBox(tone, new Vector3(c.x, y - 0.2f, c.z),
                         new Vector3(x1c - x0 - 0.07f, 0.4f, depth - 0.07f),
                         Quaternion.Euler(R(-tilt, tilt), R(-1.5f, 1.5f), R(-tilt, tilt)), 0.05f);
                 }

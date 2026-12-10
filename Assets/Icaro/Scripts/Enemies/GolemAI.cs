@@ -9,6 +9,8 @@ namespace Icaro
     // Golem: lento, grande e resistente (inspirado nos golens de pedra do Risk of Rain 2).
     // Laser: mira com uma linha fina vermelha que acompanha o jogador, trava a mira um instante e dispara um feixe
     // grosso na direção travada, com uma pequena explosão no ponto de impacto (quem se mexe depois da trava desvia).
+    // Com LaserBurst > 1 (o Golem Ancião, 2026-12-08), o laser vira uma rajada: depois de cada disparo a linha volta a
+    // seguir o jogador, trava e dispara de novo, um tiro a cada LaserBurstInterval; a recarga só começa no último.
     // Pancada: se o jogador chega perto, levanta o tronco (anel de aviso no chão) e bate no chão com dano em área.
     // Valores da ficha (GolemDefinition); os campos abaixo valem só sem ficha. Avisos encurtam com o multiplicador
     // até 60%; recargas seguem o multiplicador inteiro.
@@ -39,6 +41,8 @@ namespace Icaro
         public float LockDuration = 0.4f;
         public float LaserDamage = 45f;
         public float LaserCooldown = 5f;
+        public int LaserBurst = 1;
+        public float LaserBurstInterval = 2f;
         public float BeamRadius = 0.45f;
         public float ExplosionRadius = 3f;
         public float ExplosionDamage = 15f;
@@ -154,6 +158,9 @@ namespace Icaro
         float m_StateTime;
         float m_StateDuration;
         float m_NextLaserTime;
+        // Tiros que ainda faltam na rajada atual depois do que está mirando; m_InBurst = rajada em andamento
+        int m_BurstLeft;
+        bool m_InBurst;
         float m_NextSlamTime;
         float m_NextRepathTime;
         float m_ExplosionScale = 1f;
@@ -180,6 +187,8 @@ namespace Icaro
                     LaserRange = golem.LaserRange;
                     AimDuration = golem.AimDuration;
                     LockDuration = golem.LockDuration;
+                    LaserBurst = golem.LaserBurst;
+                    LaserBurstInterval = golem.LaserBurstInterval;
                     BeamRadius = golem.BeamRadius;
                     ExplosionRadius = golem.ExplosionRadius;
                     ExplosionDamage = stats.ScaleDamage(golem.ExplosionDamage);
@@ -312,9 +321,33 @@ namespace Icaro
 
         void StartAim()
         {
-            EnterState(State.Aim, CombatTiming.Warning(AimDuration));
-            ThreatSignals.Report(transform,
-                CombatTiming.Warning(AimDuration) + CombatTiming.Warning(LockDuration) + 0.4f);
+            // Primeiro tiro: começa a rajada (ou o tiro único) com a mira inteira
+            m_InBurst = true;
+            m_BurstLeft = Mathf.Max(1, LaserBurst) - 1;
+            Aim(CombatTiming.Warning(AimDuration));
+        }
+
+        // Próximo tiro da rajada: mira pelo resto do intervalo entre disparos (o feixe e a trava já contam nele)
+        void NextBurstAim()
+        {
+            float interval = CombatTiming.Warning(LaserBurstInterval);
+            Aim(Mathf.Max(0.3f, interval - k_BeamShowTime - CombatTiming.Warning(LockDuration)));
+        }
+
+        // A rajada foi interrompida (pancada): recarga normal a partir de agora
+        void CancelBurst()
+        {
+            if (!m_InBurst)
+                return;
+            m_InBurst = false;
+            m_BurstLeft = 0;
+            m_NextLaserTime = CombatTiming.Now + CombatTiming.Scaled(LaserCooldown);
+        }
+
+        void Aim(float duration)
+        {
+            EnterState(State.Aim, duration);
+            ThreatSignals.Report(transform, duration + CombatTiming.Warning(LockDuration) + 0.4f);
             if (AimSound)
                 AudioUtility.CreateSFX(AimSound, Muzzle.position, AudioUtility.AudioGroups.WeaponChargeBuildup, 1f, 8f);
         }
@@ -355,6 +388,7 @@ namespace Icaro
             if (ShouldSlam(player, FlatDistance(player.transform.position)))
             {
                 HideAimLine();
+                CancelBurst();
                 EnterSlam();
                 return;
             }
@@ -409,7 +443,15 @@ namespace Icaro
             if (FireSound)
                 AudioUtility.CreateSFX(FireSound, m_BeamEnd, AudioUtility.AudioGroups.Impact, 1f, 10f);
 
-            m_NextLaserTime = CombatTiming.Now + CombatTiming.Scaled(LaserCooldown);
+            // Na rajada, só o último tiro começa a recarga
+            if (m_BurstLeft > 0)
+                m_BurstLeft--;
+            else
+            {
+                m_InBurst = false;
+                m_NextLaserTime = CombatTiming.Now + CombatTiming.Scaled(LaserCooldown);
+            }
+
             EnterState(State.Fire, k_BeamShowTime);
         }
 
@@ -424,6 +466,12 @@ namespace Icaro
 
             if (m_StateTime >= m_StateDuration)
             {
+                if (m_InBurst)
+                {
+                    NextBurstAim();
+                    return;
+                }
+
                 HideAimLine();
                 EnterState(State.Move, 0f);
             }

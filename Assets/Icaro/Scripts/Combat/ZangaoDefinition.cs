@@ -8,11 +8,11 @@ namespace Icaro
     public class ZangaoDefinition : EnemyDefinition
     {
         [Header("Voo (a 1,0x)")]
-        [Tooltip("Velocidade de voo, em m/s")]
-        public float FlySpeed = 8f;
+        [Tooltip("Velocidade máxima de voo, em m/s (para chegar à órbita ou voltar a ela)")]
+        public float FlySpeed = 5f;
 
-        [Tooltip("Quão rápido muda de direção (m/s²)")]
-        public float Acceleration = 14f;
+        [Tooltip("Quão rápido muda de direção (m/s²); baixo deixa o voo pesado e fácil de acompanhar")]
+        public float Acceleration = 6f;
 
         [Tooltip("Altura acima do chão (mínima e máxima)")]
         public float HeightMin = 3f;
@@ -20,18 +20,31 @@ namespace Icaro
 
         [Tooltip("Distância horizontal até o jogador em que circula (mínima e máxima). Longe, ele se aproxima até essa " +
                  "faixa; nunca vem encostar como os inimigos corpo a corpo")]
-        public float OrbitMin = 27f;
-        public float OrbitMax = 33f;
+        public float OrbitMin = 18f;
+        public float OrbitMax = 24f;
 
-        [Tooltip("Segundos entre mudanças de direção do zigue-zague (mínimo e máximo)")]
-        public float ZigzagIntervalMin = 0.6f;
-        public float ZigzagIntervalMax = 1.4f;
+        [Tooltip("Velocidade com que contorna o jogador, em m/s (sempre no mesmo sentido até a próxima virada)")]
+        public float OrbitSpeed = 3.5f;
 
-        [Tooltip("Quanto o ângulo em volta do jogador muda a cada zigue-zague, em graus (para um lado ou o outro)")]
-        public float ZigzagAngle = 55f;
+        [Tooltip("Segundos entre viradas (mínimo e máximo): a cada uma pode inverter o sentido da volta e escolhe " +
+                 "outra distância e altura, para onde desliza devagar")]
+        public float TurnIntervalMin = 5f;
+        public float TurnIntervalMax = 9f;
 
-        [Tooltip("Ruído suave somado ao movimento, em m/s")]
-        public float NoiseStrength = 1.5f;
+        [Tooltip("Chance de inverter o sentido da volta a cada virada")]
+        [Range(0f, 1f)] public float ReverseChance = 0.4f;
+
+        [Tooltip("Velocidade com que a distância e a altura mudam até as novas, em m/s")]
+        public float DriftSpeed = 1.5f;
+
+        [Tooltip("Fração da velocidade que sobra enquanto carrega o tiro (quase parada no ar: a janela para acertá-la)")]
+        [Range(0f, 1f)] public float HoverFactor = 0.1f;
+
+        [Tooltip("Segundos que continua pairando depois do tiro, a 1,0x")]
+        public float HoverAfterShot = 0.5f;
+
+        [Tooltip("Balanço suave somado ao voo, em m/s")]
+        public float NoiseStrength = 0.4f;
 
         [Tooltip("Distância à frente em que procura parede ou obstáculo para desviar")]
         public float AvoidDistance = 3f;

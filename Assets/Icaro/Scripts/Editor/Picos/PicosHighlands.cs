@@ -1169,10 +1169,14 @@ namespace Icaro.EditorTools
                         new Vector2(width * 0.7f, 3f), height, rotation, 0.1f);
                 }
 
+            // Rente às quinas: a do degrau k fica na beira de baixo dele, um piso antes da linha 'bottom'-'top' (até
+            // 2026-12-08 a rampa ia de 'bottom' a 'top', um espelho abaixo das quinas, e os degraus furavam a rampa)
+            Vector3 rampLow = bottom - dir * stepRun, rampHigh = top - dir * stepRun;
+            Quaternion rampSlope = Quaternion.LookRotation(rampHigh - rampLow);
             var ramp = new GameObject("Rampa_Escada");
             ramp.transform.SetParent(s_World, false);
-            ramp.transform.SetPositionAndRotation((top + bottom) * 0.5f + slope * Vector3.up * -0.12f, slope);
-            ramp.AddComponent<BoxCollider>().size = new Vector3(width, 0.2f, along.magnitude);
+            ramp.transform.SetPositionAndRotation((rampLow + rampHigh) * 0.5f + rampSlope * Vector3.up * -0.1f, rampSlope);
+            ramp.AddComponent<BoxCollider>().size = new Vector3(width, 0.2f, (rampHigh - rampLow).magnitude);
         }
 
         // Terraço do Portal: a chegada, um terraço de pedra lavrada (torre esculpida dos Picos: lajes, cornija com mísulas,

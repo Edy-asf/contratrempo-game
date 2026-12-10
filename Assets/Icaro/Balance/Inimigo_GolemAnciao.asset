@@ -20,9 +20,9 @@ MonoBehaviour:
   GroupMin: 1
   GroupMax: 1
   Pooled: 0
-  MaxHealth: 2600
+  MaxHealth: 5200
   Damage: 55
-  AttackCooldown: 4.2
+  AttackCooldown: 9
   ProjectileSpeed: 0
   FaceTurnSpeed: 360
   FaceAngle: 12
@@ -34,6 +34,8 @@ MonoBehaviour:
   LaserRange: 45
   AimDuration: 2
   LockDuration: 0.4
+  LaserBurst: 5
+  LaserBurstInterval: 2
   BeamRadius: 0.45
   ExplosionRadius: 3
   ExplosionDamage: 20

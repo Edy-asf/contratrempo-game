@@ -199,11 +199,11 @@ namespace Icaro
             slot.Edge.color = edge;
         }
 
-        // ---------- ícones (16 x 16, brancos; a cor vem do Image) ----------
+        // ---------- ícones (16 x 16, brancos; a cor vem do Image; o do Retorno de Kairós tem 32 x 32, KairosSigil) ----------
 
         public static Sprite IconFor(AbilityType type) => type switch
         {
-            AbilityType.TimeRewind => s_Rewind ? s_Rewind : s_Rewind = ToSprite(PaintRewind(), "Habilidade_Voltar"),
+            AbilityType.TimeRewind => s_Rewind ? s_Rewind : s_Rewind = ToSprite(KairosSigil.PaintRewindIcon(), "Habilidade_Voltar"),
             AbilityType.TimeSlow => s_Slow ? s_Slow : s_Slow = ToSprite(PaintSlow(), "Habilidade_Lenta"),
             AbilityType.None => null,
             _ => Cached(type),
@@ -239,36 +239,6 @@ namespace Icaro
 
         static readonly Px s_White = new Px(255, 255, 255);
         static readonly Px s_Soft = new Px(255, 255, 255, 120);
-
-        // Relógio com o ponteiro voltando e a seta girando para trás em volta dele
-        static PixelCanvas PaintRewind()
-        {
-            var c = new PixelCanvas(16, 16);
-            // Aro do relógio (aberto no alto à direita, onde a seta entra)
-            for (int a = 0; a < 360; a += 4)
-            {
-                if (a > 300 || a < 10)
-                    continue;
-                float r = a * Mathf.Deg2Rad;
-                c.Set(Mathf.RoundToInt(8f + Mathf.Cos(r) * 6.5f), Mathf.RoundToInt(8f - Mathf.Sin(r) * 6.5f), s_White);
-            }
-
-            // Ponta da seta (girando no sentido anti-horário, para trás)
-            c.Set(14, 4, s_White);
-            c.Set(13, 3, s_White);
-            c.Set(12, 2, s_White);
-            c.Set(13, 5, s_White);
-            c.Set(14, 6, s_White);
-            c.Set(12, 4, s_White);
-
-            // Ponteiros
-            c.Line(8, 8, 8, 4, s_White);
-            c.Line(8, 8, 5, 10, s_White);
-            c.Set(8, 8, s_White);
-            c.Set(3, 8, s_Soft);
-            c.Set(8, 13, s_Soft);
-            return c;
-        }
 
         static void Dot(PixelCanvas c, float cx, float cy, float r, Px color)
         {
