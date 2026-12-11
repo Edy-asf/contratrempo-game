@@ -631,3 +631,13 @@ compressor do master.
 | colchao | | −2 |
 
 Esperando o usuário dizer o que subir e o que baixar.
+
+## Música em etapas (2026-12-10)
+
+Pedido do usuário: as músicas passam a tocar em etapas, como a do chefe e como no ULTRAKILL. Decisões dele: a etapa
+sobe pelo progresso da sala (só avança), fora da luta toca a versão calma (a mesma música, abafada), uma música por
+bioma em capítulos por sala, e por enquanto recortando as faixas atuais. O motor é a `StagedMusic`
+(`Design/Referencia/Sistemas.md`). Para as faixas novas, compor já pensando nos trechos: uma calma que dê para tocar
+em laço sem a bateria, três etapas que cresçam, entradas curtas entre elas e um fim que leve de volta à calma.
+Os cortes do Bosque saíram de uma análise por compasso (graves, médios, agudos, ataques e novidade de timbre) e da
+estrutura dos scripts (`ror_v5.py`, `ror_v7.py`, `ror_vidro_longa4.py`).

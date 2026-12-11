@@ -73,7 +73,7 @@ namespace Icaro.EditorTools
             {
                 d.DisplayName = "Flor-canhão";
                 d.MinArena = 3; d.MaxAlive = 4; d.CronitaValue = 3;
-                d.MaxHealth = 210f; d.Damage = 11f; d.AttackCooldown = 2.2f;
+                d.MaxHealth = 210f; d.Damage = 30f; d.AttackCooldown = 2.2f;
             });
 
             // Estrutural (não é balanceamento): o Espinhento só nasce em pontos altos
@@ -83,7 +83,7 @@ namespace Icaro.EditorTools
             {
                 d.DisplayName = "Galhada";
                 d.MinArena = 5; d.MaxAlive = 3; d.CronitaValue = 5;
-                d.MaxHealth = 250f; d.Damage = 35f; d.AttackCooldown = 4f;
+                d.MaxHealth = 250f; d.Damage = 50f; d.AttackCooldown = 4f;
                 d.MaxHitFraction = 1f; // sem limite de dano por acerto: escala normalmente
             });
             CreateIfMissing<GolemDefinition>(GolemPath, d =>
@@ -98,7 +98,7 @@ namespace Icaro.EditorTools
             {
                 d.DisplayName = "Orbe";
                 d.MinArena = 1; d.MaxAlive = 4; d.CronitaValue = 3;
-                d.MaxHealth = 420f; d.Damage = 22f; d.AttackCooldown = 1.6f;
+                d.MaxHealth = 420f; d.Damage = 44f; d.AttackCooldown = 1.6f;
                 // Base = 1/3 do jogador: com teto de movimento 6, chega no máximo ao dobro da velocidade do jogador
                 d.MovementMultiplierCap = 6f;
             });
@@ -107,7 +107,7 @@ namespace Icaro.EditorTools
             {
                 d.DisplayName = "Explorador Tomado";
                 d.MinArena = 4; d.MaxAlive = 3; d.CronitaValue = 4;
-                d.MaxHealth = 180f; d.Damage = 6f; d.AttackCooldown = 2.5f; d.ProjectileSpeed = 24f;
+                d.MaxHealth = 180f; d.Damage = 25f; d.AttackCooldown = 2.5f; d.ProjectileSpeed = 24f;
             });
 
             // Zangão: voador pequeno em grupos de 3 a 5, cerca de 1/4 da vida de um inimigo comum (morre com 1 ou 2
@@ -117,7 +117,7 @@ namespace Icaro.EditorTools
                 d.DisplayName = "Mariposa-lanterna";
                 d.MinArena = 2; d.MaxAlive = 8; d.GroupMin = 2; d.GroupMax = 4; d.Pooled = true;
                 d.CronitaValue = 1;
-                d.MaxHealth = 52f; d.Damage = 4f; d.AttackCooldown = 2.5f; d.ProjectileSpeed = 45f;
+                d.MaxHealth = 52f; d.Damage = 25f; d.AttackCooldown = 2.5f; d.ProjectileSpeed = 45f;
             });
 
             // Carrapato de Cristal (só na Pedreira de Cristal, pelo QuarryObjective; fora das tabelas): pequeno, rápido,
@@ -126,7 +126,7 @@ namespace Icaro.EditorTools
             {
                 d.DisplayName = "Carrapato de Cristal";
                 d.MinArena = 1; d.MaxAlive = 9; d.GroupMin = 3; d.GroupMax = 5; d.CronitaValue = 1;
-                d.MaxHealth = 60f; d.Damage = 8f; d.AttackCooldown = 1.2f;
+                d.MaxHealth = 60f; d.Damage = 16f; d.AttackCooldown = 1.2f;
                 d.MovementMultiplierCap = 2.5f;
             });
 

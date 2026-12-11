@@ -53,6 +53,21 @@ namespace Icaro
 
         public Track[] Tracks = { new Track() };
 
+        [Tooltip("Música em etapas por bioma (StagedMusic): com uma ficha para o bioma, ela toca no lugar das faixas acima " +
+                 "(calma fora da luta, etapas pelo progresso da sala, fim ao limpar a arena)")]
+        public StagedMusicTrack[] Staged = Array.Empty<StagedMusicTrack>();
+
+        // Música em etapas do bioma; nulo sem uma
+        public StagedMusicTrack StagedFor(string biome)
+        {
+            if (Staged == null || string.IsNullOrEmpty(biome))
+                return null;
+            foreach (StagedMusicTrack track in Staged)
+                if (track != null && track.IsSet && track.Biome == biome)
+                    return track;
+            return null;
+        }
+
         [Range(0f, 1f)] public float Volume = 0.45f;
 
         [Tooltip("Sem uso desde 2026-11-27 (pedido do usuário: a música fica em 1,0x com qualquer multiplicador)")]

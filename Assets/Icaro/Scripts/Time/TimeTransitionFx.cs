@@ -123,7 +123,7 @@ namespace Icaro
         // O multiplicador descendo até 1,0x no fim da sala: tiques acelerando e a tela pulsando em ciano
         void OnDrain(float amount, float duration)
         {
-            UiSounds.Play(TimeSounds.Drain, 0.75f, TimeSounds.DrainLength / Mathf.Max(0.2f, duration));
+            UiSounds.Play(TimeSounds.Drain, 0.5f, TimeSounds.DrainLength / Mathf.Max(0.2f, duration));
             Pulse(RewindColor, Mathf.Lerp(0.25f, 0.5f, Mathf.Clamp01(amount / 4f)), 0.6f, -0.1f);
         }
 
@@ -137,7 +137,7 @@ namespace Icaro
             }
             else
             {
-                UiSounds.Play(TimeSounds.Freeze, 0.75f);
+                UiSounds.Play(TimeSounds.Freeze, 0.5f);
                 StartWave(FreezeColor, 1.3f);
                 Pulse(FreezeColor, 0.6f, 1.2f, -0.3f);
             }

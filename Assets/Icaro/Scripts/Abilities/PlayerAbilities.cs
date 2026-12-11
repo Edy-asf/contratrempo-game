@@ -369,7 +369,8 @@ namespace Icaro
 
         // ---------- Canhão de Plasma ----------
 
-        // Soltar a tecla dispara com a carga atual; a volta no tempo ou o fim da luta cancelam sem gastar a recarga
+        // Um toque carrega sozinho até o fim e dispara (pedido do usuário em 2026-12-10; antes segurava a tecla e soltar
+        // disparava com a carga atual); a volta no tempo ou o fim da luta cancelam sem gastar a recarga
         void UpdateCharge(Keyboard keyboard)
         {
             int slot = ChargingSlot;
@@ -381,7 +382,7 @@ namespace Icaro
             }
 
             AbilityHand hand = AbilityHand.Instance;
-            if (keyboard[KeyFor(slot)].isPressed)
+            if (ChargeFraction < 1f)
             {
                 if (m_ChargeVisual)
                     m_ChargeVisual.SetCharge(ChargeFraction);
@@ -551,6 +552,22 @@ namespace Icaro
 
         // ---------- câmera lenta ----------
 
+        float m_SlowHold;
+
+        // Câmera lenta sem gastar a habilidade (o veio de cristal decorativo da Pedreira quebrado); já lenta, o tempo
+        // lento recomeça
+        public void TriggerSlow()
+        {
+            if (TimeRewind.Rewinding)
+                return;
+            if (SlowActive && m_Slow != null)
+            {
+                m_SlowHold = 0f;
+                return;
+            }
+            m_Slow = StartCoroutine(RunSlow());
+        }
+
         IEnumerator RunSlow()
         {
             AbilitySettings s = Settings;
@@ -565,9 +582,9 @@ namespace Icaro
             }
 
             CombatTiming.WorldSpeed = s.SlowSpeed;
-            for (float t = 0f; t < s.SlowDuration; t += Time.deltaTime)
+            for (m_SlowHold = 0f; m_SlowHold < s.SlowDuration; m_SlowHold += Time.deltaTime)
             {
-                AbilityFx.SlowProgress = t / s.SlowDuration;
+                AbilityFx.SlowProgress = m_SlowHold / s.SlowDuration;
                 yield return null;
             }
 

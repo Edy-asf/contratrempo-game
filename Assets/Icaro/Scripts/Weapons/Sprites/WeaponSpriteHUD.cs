@@ -126,6 +126,14 @@ namespace Icaro
         float m_GuardBlend;
         float m_MotionRoll;
         float m_MotionScale = 1f;
+        // Correndo com duas armas: quanto da pose (0 a 1), o balanço comum que cada lado troca pelo seu e o tamanho dele
+        float m_SprintAmount;
+        Vector2 m_SharedBob;
+        float m_SharedBobRoll;
+        float m_BobSize;
+        // Giro feito na tela, depois da lente (só durante a montagem da malha de um lado)
+        float m_ScreenRoll;
+        Vector2 m_ScreenPivot;
         float m_LastYaw;
         float m_LastPitch;
         float m_FlashTime = -10f;
@@ -576,6 +584,14 @@ namespace Icaro
                 side.Material.SetColor("_BaseColor", tint);
                 Vector2 position = anchor + motion + ImportedMotion(frames, icaro, side) * height +
                                    new Vector2(m_Pose.x, m_Pose.y) * height;
+                float sideRoll = 0f, screenRoll = 0f;
+                if (akimbo)
+                {
+                    Vector4 run = AkimboSprint(side == m_Left);
+                    position += new Vector2(run.x, run.y) * height;
+                    sideRoll = run.z;
+                    screenRoll = run.w;
+                }
                 // O balanço nunca puxa o canto para dentro da tela além de onde a ficha o pôs
                 position.x = Mathf.Max(position.x, Mathf.Min(anchor.x, corner.x));
                 position.y = Mathf.Min(position.y, Mathf.Max(anchor.y, corner.y));
@@ -585,7 +601,7 @@ namespace Icaro
                 var pivot = new Vector3((definition.RecoilPivot.x - 1f) * width, (1f - definition.RecoilPivot.y) * height, 0f);
                 Matrix4x4 layout = Matrix4x4.TRS(new Vector3(position.x, position.y, 1f),
                                        Quaternion.Euler(0f, definition.SpriteTilt, 0f), Vector3.one) *
-                                   Matrix4x4.Translate(pivot) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, m_Pose.z - recoil.x + m_MotionRoll)) *
+                                   Matrix4x4.Translate(pivot) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, m_Pose.z - recoil.x + m_MotionRoll + sideRoll)) *
                                    Matrix4x4.Translate(-pivot) * Matrix4x4.Scale(new Vector3(width, height, 1f));
                 side.Layout = layout;
                 if (side == m_Right)
@@ -593,6 +609,15 @@ namespace Icaro
                 side.Quad.localPosition = Vector3.zero;
                 side.Quad.localRotation = Quaternion.identity;
                 side.Quad.localScale = Vector3.one;
+                // O giro de correr com duas armas é feito depois da lente, em volta da mão já na tela: a arma gira
+                // inteira, com o mesmo esticado da pose parada (girada antes da lente ela achatava)
+                m_ScreenRoll = screenRoll;
+                if (Mathf.Abs(screenRoll) > 0.01f)
+                {
+                    var hand = new Vector2(definition.RecoilPivot.x - 1f, 1f - definition.RecoilPivot.y);
+                    Vector3 h = layout.MultiplyPoint3x4(hand);
+                    m_ScreenPivot = Lens(new Vector2(h.x, h.y) / (Mathf.Max(0.01f, h.z) * m_TanRef));
+                }
                 for (int j = 0; j <= k_GridY; j++)
                 {
                     for (int i = 0; i <= k_GridX; i++)
@@ -601,6 +626,7 @@ namespace Icaro
                         side.Vertices[j * (k_GridX + 1) + i] = ToCamera(layout, local, side.Left);
                     }
                 }
+                m_ScreenRoll = 0f;
 
                 side.Mesh.vertices = side.Vertices;
                 side.Mesh.RecalculateBounds();
@@ -618,6 +644,8 @@ namespace Icaro
         {
             Vector3 p = layout.MultiplyPoint3x4(local);
             Vector2 q = Lens(new Vector2(p.x, p.y) / (Mathf.Max(0.01f, p.z) * m_TanRef));
+            if (m_ScreenRoll != 0f)
+                q = m_ScreenPivot + (Vector2)(Quaternion.Euler(0f, 0f, m_ScreenRoll) * (q - m_ScreenPivot));
             float x = q.x * m_TanCurrent * m_Distance;
             return new Vector3(left ? -x : x, q.y * m_TanCurrent * m_Distance, m_Distance);
         }
@@ -1021,6 +1049,10 @@ namespace Icaro
             float bobY = -Mathf.Abs(Mathf.Cos(m_BobPhase)) * bob * 0.75f;
             // andando volta ao balanço de antes (pedido do usuário em 2026-11-14); o giro só correndo
             float bobRoll = Mathf.Sin(m_BobPhase) * M.BobRoll * speed * sprint;
+            m_SprintAmount = sprint * (1f - slide) * (1f - m_GuardBlend);
+            m_SharedBob = new Vector2(bobX, bobY) / WeaponSpritePainter.Height;
+            m_SharedBobRoll = bobRoll;
+            m_BobSize = bob;
 
             if (m_Controller && dt > 0f)
             {
@@ -1048,6 +1080,30 @@ namespace Icaro
             float raise = Mathf.Clamp01((Time.time - m_RaiseStart) / Mathf.Max(0.01f, M.RaiseTime));
             motion.y -= (1f - raise) * (1f - raise);
             return motion;
+        }
+
+        // Correndo com duas armas (pedido do usuário em 2026-12-10, ao estilo dos akimbos dos Call of Duty recentes):
+        // os canos apontam para cima e cada arma vai para fora e volta (o movimento principal) num arco de pêndulo: o
+        // sobe e desce e o giro saem da mesma posição de lado (sobe nas pontas, desce no meio, o cano tomba para dentro
+        // na ponta de fora), então os três andam sempre juntos (antes o oito de sobe e desce não casava com o vai e
+        // vem); a esquerda vai em tempo oposto (AkimboPhaseOffset). Devolve o que
+        // somar à posição do lado (x, y em fração da altura), o giro no plano da arma (z, desfaz o giro e o balanço
+        // comuns de correr) e o giro na tela (w, graus); o lado esquerdo é espelhado depois.
+        Vector4 AkimboSprint(bool left)
+        {
+            float k = m_SprintAmount;
+            if (k <= 0.001f)
+                return Vector4.zero;
+            float phase = m_BobPhase + (left ? M.AkimboPhaseOffset * Mathf.Deg2Rad : 0f);
+            float unit = m_BobSize / WeaponSpritePainter.Height;
+            // s: posição no arco, de -1 (ponta de dentro) a 1 (ponta de fora). Só para fora do lugar (x positivo): para
+            // dentro abriria vão na borda da tela
+            float s = Mathf.Cos(phase);
+            var own = new Vector2((1f + s) * M.AkimboSwingSide, (2f * s * s - 1f) * M.AkimboSwing) * unit;
+            Vector2 offset = (own - m_SharedBob) * k + new Vector2(0f, (M.SprintDrop - M.AkimboSprintDrop) * k);
+            float plane = -(M.SprintRoll + m_SharedBobRoll) * k;
+            float screen = (M.AkimboSprintRoll + s * M.AkimboSwingRoll) * k;
+            return new Vector4(offset.x, offset.y, plane, screen);
         }
 
         // Pulo e pouso (pedido do usuário em 2026-11-14): ao pular a arma leva um impulso para cima, no ar fica um

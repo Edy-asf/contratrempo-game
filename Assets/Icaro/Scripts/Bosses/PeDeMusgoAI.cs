@@ -465,20 +465,31 @@ namespace Icaro
             }
         }
 
-        // Ponto fora do domo, do lado oposto ao jogador, no chão (por raio de cima)
+        // Ponto fora do domo, do lado oposto ao jogador, na beira da clareira: chão na altura da arena, logo depois do
+        // domo (2026-12-09: antes ia 30 m além dele e caía fora da sala, no alto do paredão ou em outro nível); sem chão
+        // assim por perto, a borda de dentro da arena
         Vector3 EscapePoint()
         {
             ArenaDome dome = RoomManager.Active ? RoomManager.Active.Dome : null;
             Vector3 center = dome ? dome.Center : transform.position;
-            float radius = (dome ? dome.Radius : 20f) + 30f;
-            Vector3 dir = transform.position - BossTarget.Feet;
-            dir.y = 0f;
-            if (dir.sqrMagnitude < 0.01f)
-                dir = -transform.forward;
-            Vector3 point = center + dir.normalized * radius;
-            point.y = Physics.Raycast(point + Vector3.up * 80f, Vector3.down, out RaycastHit ground, 200f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? ground.point.y : center.y;
-            return point;
+            float level = dome ? center.y : transform.position.y;
+            Vector3 away = transform.position - BossTarget.Feet;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.01f)
+                away = -transform.forward;
+            away.Normalize();
+            foreach (float extra in new[] { 10f, 6f, 14f })
+            {
+                float radius = (dome ? dome.Radius : 20f) + extra;
+                for (int attempt = 0; attempt < 10; attempt++)
+                {
+                    Vector3 dir = Quaternion.Euler(0f, attempt == 0 ? 0f : Random.Range(-80f, 80f), 0f) * away;
+                    if (RoomManager.ArenaGround(center + dir * radius, level, 6f, out Vector3 ground))
+                        return ground;
+                }
+            }
+
+            return HuntSpot();
         }
 
         // Pouso: dano na área (quem está no ar acima escapa), terra voando, tremor e o baque

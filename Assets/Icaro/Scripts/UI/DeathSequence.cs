@@ -47,6 +47,9 @@ namespace Icaro
         const float k_SkipAfter = 0.5f;
         const float k_CharsPerSecond = 42f;
         const float k_SlowWorld = 0.3f;
+        // Os sons da destruição ficam nos primeiros segundos; depois, só a digitação baixa do terminal (pedido do
+        // usuário em 2026-12-09: a estática aguda seguia o tempo todo na tela de morte)
+        const float k_SoundEnd = 2f;
 
         static readonly Color k_Red = new Color(1f, 0.32f, 0.25f);
         static readonly Color k_Amber = new Color(1f, 0.7f, 0.3f);
@@ -149,8 +152,8 @@ namespace Icaro
             m_Keys = CutsceneSounds.CreateSource(gameObject, false);
             m_Keys.ignoreListenerPause = true;
 
-            m_Source.PlayOneShot(DeathSounds.Hit, 0.9f);
-            m_Source.PlayOneShot(CutsceneSounds.Clip(CutsceneSounds.GlassCrack), 0.6f);
+            m_Source.PlayOneShot(DeathSounds.Hit, 0.6f);
+            m_Source.PlayOneShot(CutsceneSounds.Clip(CutsceneSounds.GlassCrack), 0.35f);
             CameraShake.AddTrauma(0.5f);
             WeaponSpriteHUD.Lower(this);
             CombatTiming.WorldSpeed = 0f;
@@ -272,8 +275,8 @@ namespace Icaro
                 if (!m_Impacted)
                 {
                     m_Impacted = true;
-                    m_Source.PlayOneShot(DeathSounds.Thump, 1f);
-                    m_Source.PlayOneShot(DeathSounds.Static, 0.6f);
+                    m_Source.PlayOneShot(DeathSounds.Thump, 0.7f);
+                    m_Source.PlayOneShot(DeathSounds.Static, 0.25f);
                     CameraShake.AddTrauma(0.7f);
                     Burst(0.22f, 0.09f, 12f, 14f);
                     AddCracks(5);
@@ -292,7 +295,8 @@ namespace Icaro
                     {
                         m_TwitchUntil = Time.unscaledTime + 0.08f;
                         m_TwitchRoll = Random.Range(-3f, 3f);
-                        m_Source.PlayOneShot(DeathSounds.Static, 0.18f);
+                        if (m_Time < k_SoundEnd)
+                            m_Source.PlayOneShot(DeathSounds.Static, 0.1f);
                     }
                     if (Time.unscaledTime < m_TwitchUntil)
                         roll += m_TwitchRoll;
@@ -324,7 +328,6 @@ namespace Icaro
             if (m_Time > k_SkipAfter && m_Time < k_CollapseStart && SkipPressed())
             {
                 m_Time = k_CollapseStart;
-                m_Source.PlayOneShot(DeathSounds.Static, 0.5f);
             }
 
             UpdateHud();
@@ -372,7 +375,8 @@ namespace Icaro
                 if (m_Time >= off)
                 {
                     rect.gameObject.SetActive(false);
-                    m_Source.PlayOneShot(CutsceneSounds.Clip(CutsceneSounds.Glitch), 0.25f);
+                    if (m_Time < k_SoundEnd)
+                        m_Source.PlayOneShot(CutsceneSounds.Clip(CutsceneSounds.Glitch), 0.15f);
                     continue;
                 }
                 bool jump = Random.value < 0.15f + chaos * 0.4f;
@@ -527,8 +531,8 @@ namespace Icaro
                 m_NextBurst = Time.unscaledTime + Mathf.Lerp(0.55f, 0.12f, chaos) * Random.Range(0.6f, 1.4f);
                 Burst(Random.Range(0.04f, 0.14f), Random.Range(0.01f, 0.06f + chaos * 0.06f), Random.Range(2f, 10f),
                     Random.value < 0.3f + chaos * 0.4f ? Random.Range(4f, 18f) : 1f);
-                if (Random.value < 0.5f)
-                    m_Source.PlayOneShot(DeathSounds.Static, 0.12f + chaos * 0.2f);
+                if (Random.value < 0.5f && m_Time < k_SoundEnd)
+                    m_Source.PlayOneShot(DeathSounds.Static, 0.06f + chaos * 0.08f);
             }
 
             bool burst = Time.unscaledTime < m_BurstUntil;
@@ -542,16 +546,16 @@ namespace Icaro
                 m_CollapseSound = true;
                 m_Source.PlayOneShot(DeathSounds.Collapse, 0.8f);
             }
-            if (m_Time > k_TermStart + 0.8f && !m_PowerDown)
+            // o desligamento logo depois do golpe, acabando junto com a queda
+            if (m_Time > 0.35f && !m_PowerDown)
             {
                 m_PowerDown = true;
-                m_Source.PlayOneShot(DeathSounds.PowerDown, 0.7f);
+                m_Source.PlayOneShot(DeathSounds.PowerDown, 0.45f);
             }
             if (m_Time > 2.2f && !m_Crack2)
             {
                 m_Crack2 = true;
                 AddCracks(3);
-                m_Source.PlayOneShot(CutsceneSounds.Clip(CutsceneSounds.GlassCrack), 0.35f);
             }
 
             if (m_Glitch)
@@ -663,9 +667,9 @@ namespace Icaro
                     m_Typed[i] = count;
                     char c = text[count - 1];
                     if (c != ' ')
-                        PlayKey(c == '.' ? CutsceneSounds.KeyDot : CutsceneSounds.Key, 0.45f, Random.Range(0.85f, 1.05f));
+                        PlayKey(c == '.' ? CutsceneSounds.KeyDot : CutsceneSounds.Key, 0.22f, Random.Range(0.85f, 1.05f));
                     if (count == text.Length && mode != 3)
-                        PlayKey(CutsceneSounds.Warn, 0.4f, color == 0 ? 0.8f : 1f);
+                        PlayKey(CutsceneSounds.Warn, 0.2f, color == 0 ? 0.8f : 1f);
                 }
 
                 string shown = text.Substring(0, count);
@@ -693,7 +697,7 @@ namespace Icaro
                         int left = Mathf.Clamp(cells - Mathf.FloorToInt(after / 0.09f), 0, cells);
                         shown = text + "[" + new string('|', left) + new string('.', cells - left) + "] " + left * 10 + "%";
                         if (left < m_LastCells)
-                            PlayKey(CutsceneSounds.Key, 0.4f, 0.6f + left * 0.04f);
+                            PlayKey(CutsceneSounds.Key, 0.2f, 0.6f + left * 0.04f);
                         m_LastCells = left;
                         break;
                 }

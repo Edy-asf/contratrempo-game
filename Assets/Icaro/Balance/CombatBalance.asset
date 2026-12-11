@@ -39,6 +39,8 @@ MonoBehaviour:
       Weight: 2
     - Enemy: {fileID: 11400000, guid: 65699d3b964f5a94cb3975785997a953, type: 2}
       Weight: 1.5
+    - Enemy: {fileID: 11400000, guid: c7efc0e6713971c49819b95661289da7, type: 2}
+      Weight: 1
   - Name: Bosque 4-6
     FromRoom: 4
     ToRoom: 6
@@ -53,8 +55,28 @@ MonoBehaviour:
       Weight: 1
     - Enemy: {fileID: 11400000, guid: 65699d3b964f5a94cb3975785997a953, type: 2}
       Weight: 2
-  - Name: Charco 7-9
+    - Enemy: {fileID: 11400000, guid: c7efc0e6713971c49819b95661289da7, type: 2}
+      Weight: 1.5
+  - Name: Bosque 7-8
     FromRoom: 7
+    ToRoom: 8
+    Weights:
+    - Enemy: {fileID: 11400000, guid: c1b29d44e33037540b0c2f030ea72032, type: 2}
+      Weight: 2.5
+    - Enemy: {fileID: 11400000, guid: 561de3ddd0f1df346afcf61a50a44c5b, type: 2}
+      Weight: 2
+    - Enemy: {fileID: 11400000, guid: e28d69650a2e5bf419995c734aff8d7b, type: 2}
+      Weight: 2
+    - Enemy: {fileID: 11400000, guid: e88d0cf768a74c043a00e2606b1d1a51, type: 2}
+      Weight: 1.6
+    - Enemy: {fileID: 11400000, guid: cc6bd50e1c9fec3418c277bd7cfb9dec, type: 2}
+      Weight: 1
+    - Enemy: {fileID: 11400000, guid: 65699d3b964f5a94cb3975785997a953, type: 2}
+      Weight: 2.5
+    - Enemy: {fileID: 11400000, guid: c7efc0e6713971c49819b95661289da7, type: 2}
+      Weight: 1.5
+  - Name: Charco 9
+    FromRoom: 9
     ToRoom: 9
     Weights:
     - Enemy: {fileID: 11400000, guid: c1b29d44e33037540b0c2f030ea72032, type: 2}
@@ -308,7 +330,7 @@ MonoBehaviour:
   DashCharges: 1
   DashInvulnerable: 1
   PlayerJumpForce: 9.8
-  SlideSpeedBoost: 1.1
+  SlideSpeedBoost: 1.3
   SlideDuration: 1.4
   SlideSlopeGravity: 1
   SlideSteer: 70

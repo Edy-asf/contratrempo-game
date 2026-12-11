@@ -18,18 +18,24 @@ MonoBehaviour:
   LoweredAngle: 90
   LiftSettle: 0.515
   RaiseTime: 0.501
-  BobAmount: 3.03
-  BobRoll: 2.1
+  BobAmount: 3.1
+  BobRoll: 3.16
   SwayPerDegree: 3
   SwayMax: {x: 28, y: 18}
   Overscan: 0.15
-  SwayRoll: 0.15
+  SwayRoll: 0.206
   SwaySmoothing: 10
   SprintScale: 1.151
   SprintDrop: 0.1
   SprintRoll: 7
   SprintBobMultiplier: 3.59
   SprintBlendSpeed: 8
+  AkimboSprintRoll: -38
+  AkimboSprintDrop: 0
+  AkimboSwing: 0.7
+  AkimboSwingSide: 0.88
+  AkimboSwingRoll: 2.88
+  AkimboPhaseOffset: 180
   GuardScale: 1.06
   GuardDrop: 0.12
   GuardRoll: 14

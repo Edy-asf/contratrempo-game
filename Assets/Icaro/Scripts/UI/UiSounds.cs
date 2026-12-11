@@ -4,8 +4,10 @@ using UnityEngine;
 namespace Icaro
 {
     // Sons da interface gerados em código (como o tiro silenciado do WeaponSounds), criados
-    // na primeira vez que são pedidos. Tocam num AudioSource 2D próprio que ignora a pausa do áudio (os menus pausam o
-    // AudioListener) e sai pelo grupo HUDObjective do mixer do Microgame, então o volume geral vale para eles.
+    // na primeira vez que são pedidos. Tocam em AudioSources 2D próprios que ignoram a pausa do áudio (os menus pausam o
+    // AudioListener) e saem pelo grupo HUDObjective do mixer do Microgame, então o volume geral vale para eles.
+    // Cada som pega uma fonte livre do grupo (k_Voices): numa fonte só, o tom de um som novo mudava o de todos os que
+    // ainda tocavam (no fim da sala os tiques agudos das Cronitas aceleravam o "tempo parando" e estouravam).
     // - Hover: tique curto e agudo ao passar o mouse.
     // - Click: clique seco com um corpo grave (confirmar um botão, marcar uma carta).
     // - Unclick: o mesmo, mais grave (desmarcar).
@@ -20,7 +22,9 @@ namespace Icaro
     {
         const int k_Rate = 44100;
 
-        static AudioSource s_Source;
+        const int k_Voices = 10;
+        static AudioSource[] s_Sources;
+        static GameObject s_Root;
         static AudioClip s_Hover, s_Click, s_Unclick, s_Deny, s_Deal, s_Flip, s_Reveal, s_RevealRare, s_Confirm, s_Whoosh, s_Boot;
 
         public static AudioClip Hover => s_Hover ? s_Hover : s_Hover = Make("UI_Hover", 0.035f, HoverWave);
@@ -40,20 +44,47 @@ namespace Icaro
         {
             if (!clip)
                 return;
-            if (!s_Source)
+            if (!s_Root)
             {
-                var go = new GameObject("SonsDaInterface");
-                Object.DontDestroyOnLoad(go);
-                s_Source = go.AddComponent<AudioSource>();
-                s_Source.playOnAwake = false;
-                s_Source.spatialBlend = 0f;
-                s_Source.ignoreListenerPause = true;
-                if (Object.FindAnyObjectByType<AudioManager>())
-                    s_Source.outputAudioMixerGroup = AudioUtility.GetAudioGroup(AudioUtility.AudioGroups.HUDObjective);
+                s_Root = new GameObject("SonsDaInterface");
+                Object.DontDestroyOnLoad(s_Root);
+                s_Sources = new AudioSource[k_Voices];
+                bool mixer = Object.FindAnyObjectByType<AudioManager>();
+                for (int i = 0; i < k_Voices; i++)
+                {
+                    AudioSource source = s_Root.AddComponent<AudioSource>();
+                    source.playOnAwake = false;
+                    source.spatialBlend = 0f;
+                    source.ignoreListenerPause = true;
+                    if (mixer)
+                        source.outputAudioMixerGroup = AudioUtility.GetAudioGroup(AudioUtility.AudioGroups.HUDObjective);
+                    s_Sources[i] = source;
+                }
             }
 
-            s_Source.pitch = pitch;
-            s_Source.PlayOneShot(clip, volume);
+            // Uma fonte parada; sem nenhuma livre, a que está mais perto de acabar (não corta os sons longos)
+            AudioSource pick = null;
+            float least = float.MaxValue;
+            foreach (AudioSource source in s_Sources)
+            {
+                if (!source.isPlaying || !source.clip)
+                {
+                    pick = source;
+                    break;
+                }
+                float left = (source.clip.length - source.time) / Mathf.Max(0.01f, Mathf.Abs(source.pitch));
+                if (left < least)
+                {
+                    least = left;
+                    pick = source;
+                }
+            }
+
+            pick.Stop();
+            pick.clip = clip;
+            pick.volume = Mathf.Clamp01(volume);
+            pick.pitch = pitch;
+            pick.Play();
         }
 
         // ---------- ondas ----------

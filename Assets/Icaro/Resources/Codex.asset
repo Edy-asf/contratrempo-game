@@ -28,6 +28,11 @@ MonoBehaviour:
     Biome: Bosque
     Description: "Mariposa de asas claras e abd\xF4men \xE2mbar aceso, sempre em bando. Circula de longe em zigue-zague e dispara do ferr\xE3o. Fr\xE1gil: um ou dois tiros bastam."
     Sprite: {fileID: 11400000, guid: f779786599caa5749884b26bc90e83b1, type: 2}
+  - Definition: {fileID: 11400000, guid: c7efc0e6713971c49819b95661289da7, type: 2}
+    Boss: 0
+    Biome: Bosque
+    Description: "Bicho pequeno de casca escura com lascas de cristal lil\xE1s nas costas, que vive nas pedreiras. Vem em bando e corre para os veios quebrados para reacend\xEA-los; sem veio, morde num bote curto. Mate os que est\xE3o grudados num veio antes que ele volte a brilhar."
+    Sprite: {fileID: 11400000, guid: 825cde88ae6f018409f6e04da44ac268, type: 2}
   - Definition: {fileID: 11400000, guid: e28d69650a2e5bf419995c734aff8d7b, type: 2}
     Boss: 0
     Biome: Bosque
@@ -43,11 +48,6 @@ MonoBehaviour:
     Biome: "Arquip\xE9lago"
     Description: "Colosso de pedras angulosas que anda apoiado nos punhos. Mira um laser pelo n\xFAcleo ciano do peito, trava a mira e dispara; de perto, esmurra o ch\xE3o. Mude de lugar depois que a mira travar."
     Sprite: {fileID: 11400000, guid: 47efb9cf6a695574583f8c857de30603, type: 2}
-  - Definition: {fileID: 11400000, guid: c7efc0e6713971c49819b95661289da7, type: 2}
-    Boss: 0
-    Biome: Bosque
-    Description: "Bicho pequeno de casca escura com lascas de cristal lil\xE1s nas costas, que vive nas pedreiras. Vem em bando e corre para os veios quebrados para reacend\xEA-los; sem veio, morde num bote curto. Mate os que est\xE3o grudados num veio antes que ele volte a brilhar."
-    Sprite: {fileID: 11400000, guid: 825cde88ae6f018409f6e04da44ac268, type: 2}
   - Definition: {fileID: 11400000, guid: 025c26a76deec4140927d748ee0a3937, type: 2}
     Boss: 0
     Biome: Bosque

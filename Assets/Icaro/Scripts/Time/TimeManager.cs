@@ -245,9 +245,17 @@ namespace Icaro
         {
             if (!Instance)
                 return;
+            RewardWithBonus(Instance.KillReduction(definition, baseHealth), position);
+        }
+
+        // Tira 'amount' com o fator de abate do multiplicador atual (abates e as fatias do mini-chefe)
+        public static void RewardWithBonus(float amount, Vector3 position)
+        {
+            if (!Instance)
+                return;
             float bonus = Instance.KillBonus;
             LastRewardBonus = bonus;
-            Instance.RewardTime(Instance.KillReduction(definition, baseHealth) * bonus, position);
+            Instance.RewardTime(amount * bonus, position);
             LastRewardBonus = 1f;
         }
 

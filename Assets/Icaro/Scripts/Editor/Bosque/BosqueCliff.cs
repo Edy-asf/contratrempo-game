@@ -243,6 +243,8 @@ namespace Icaro.EditorTools
             float wx = k_StairX0 - k_StairLanding, ex = k_StairX1 + k_StairLanding - 0.25f;
             float Lz(int lane, bool northSide) =>
                 k_StairSouth + lane * k_StairLane + (northSide ? k_StairLane - 0.25f : 0.25f);
+            // Na escadaria e na beira, sobre a queda: barreira invisível acima do corrimão (só o jogador)
+            s_RailBarrier = true;
             List<Vector3> edge = EdgeRailLine();
             edge.Add(new Vector3(k_StairX0, h0, Lz(0, true)));
             edge.Add(new Vector3(k_StairX1, h1, Lz(0, true)));
@@ -257,6 +259,7 @@ namespace Icaro.EditorTools
             Railing(colliders.transform,
                 new Vector3(ex, h3, k_StairSouth + 2f * k_StairLane + 0.3f), new Vector3(ex, h3, Lz(3, true)),
                 new Vector3(k_StairX1, h3, Lz(3, true)), new Vector3(k_StairX0, hb, Lz(3, true)));
+            s_RailBarrier = false;
 
             // Do pé, três degraus até o chão do vale, para o norte e para o oeste
             float footZ = k_StairSouth + 4f * k_StairLane, footX = k_StairX0 - k_StairLanding;
@@ -481,6 +484,29 @@ namespace Icaro.EditorTools
         // 0,3 m a cada ~2 m, corrimão chanfrado e soleira, mais alta na escada para cobrir os degraus) por uma linha
         // de pontos do chão, com pilares de capa moldurada nas pontas e nas quinas (o pilar cobre a junta: corrimão e
         // soleira param na face dele, nada sobreposto) e colisão em cada trecho
+        // Caixa de colisão de cada trecho, no espaço do objeto (que fica 1,4 m acima da linha): de -0,3 a 1,5 m
+        public const float RailingColliderHeight = 1.8f;
+        public static readonly Vector3 RailingColliderCenter = new Vector3(0f, -0.8f, 0f);
+
+        // Barreira invisível acima do corrimão onde há queda (escadaria e beira do penhasco, pedido do usuário em
+        // 2026-12-10): de 1,5 a 3,4 m, segura o jogador (e os inimigos) mas os tiros passam (camada Ignore Raycast, que
+        // as buscas dos tiros e da mira não veem, e IgnoreHitDetection para os projéteis do Microgame)
+        public const string RailingBarrierName = "Barreira";
+        public static readonly Vector3 RailingBarrierCenter = new Vector3(0f, 1.05f, 0f);
+        public const float RailingBarrierHeight = 1.9f;
+        static bool s_RailBarrier;
+
+        public static void AddRailingBarrier(Transform railing, float length)
+        {
+            var go = new GameObject(RailingBarrierName);
+            go.transform.SetParent(railing, false);
+            go.layer = 2;   // Ignore Raycast
+            go.AddComponent<IgnoreHitDetection>();
+            var box = go.AddComponent<BoxCollider>();
+            box.center = RailingBarrierCenter;
+            box.size = new Vector3(0.3f, RailingBarrierHeight, length);
+        }
+
         static void Railing(Transform colliders, params Vector3[] line)
         {
             const float pier = 0.28f;   // meia largura do pilar
@@ -535,7 +561,13 @@ namespace Icaro.EditorTools
                 var box = new GameObject("Guarda_Corpo");
                 box.transform.SetParent(colliders, false);
                 box.transform.SetPositionAndRotation((a + b) * 0.5f + Vector3.up * 1.4f, Quaternion.LookRotation(d));
-                box.AddComponent<BoxCollider>().size = new Vector3(0.5f, 3.4f, d.magnitude);
+                // Da soleira até um pouco acima do corrimão (antes ia até 3,1 m, quase o dobro; pedido do usuário em
+                // 2026-12-10). O objeto fica no mesmo lugar (os ajustes manuais guardam a posição dele); só a caixa desce
+                var collider = box.AddComponent<BoxCollider>();
+                collider.center = RailingColliderCenter;
+                collider.size = new Vector3(0.5f, RailingColliderHeight, d.magnitude);
+                if (s_RailBarrier)
+                    AddRailingBarrier(box.transform, d.magnitude);
             }
         }
 

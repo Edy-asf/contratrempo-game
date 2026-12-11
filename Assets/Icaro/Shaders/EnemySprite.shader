@@ -7,6 +7,8 @@
 // Globais (EnemyHighlightSettings.Push): _IcaroEnemyHighlight (x força 0 a 1, y largura do contorno em pixels a 1080p,
 // z fração da névoa) e _IcaroEnemyOutlineColor. Sem eles (fora do Play), sem contorno e com a névoa normal.
 // _OutlineOff 1 (bloco de propriedades) desliga o contorno de um sprite (os cadáveres).
+// Acerto (2026-12-10, EnemySpriteView/EnemyHitSettings): _HitOutline (pixels a 1080p) acende o contorno de um sprite
+// na cor _HitColor (a = quanto ela toma o lugar da cor do destaque), mesmo com o destaque desligado.
 Shader "Icaro/EnemySprite"
 {
     Properties
@@ -18,6 +20,8 @@ Shader "Icaro/EnemySprite"
         [HDR] _EmissionColor("Cor do brilho", Color) = (0.25, 0.25, 0.25, 1)
         _PixelsPerMeter("Pixels por metro da folha", Float) = 16
         _OutlineOff("Sem contorno", Float) = 0
+        [HDR] _HitColor("Cor do contorno do acerto", Color) = (0, 0, 0, 0)
+        _HitOutline("Contorno do acerto (px)", Float) = 0
     }
 
     SubShader
@@ -45,6 +49,8 @@ Shader "Icaro/EnemySprite"
             half4 _EmissionColor;
             float _PixelsPerMeter;
             float _OutlineOff;
+            half4 _HitColor;
+            float _HitOutline;
         CBUFFER_END
 
         float4 _IcaroEnemyHighlight;
@@ -66,7 +72,9 @@ Shader "Icaro/EnemySprite"
             float2 quadUV = input.uv;
             radius = 0;
 
-            bool on = _IcaroEnemyHighlight.x > 0.001 && _OutlineOff < 0.5 && _IcaroEnemyHighlight.y > 0;
+            float widthPx = _IcaroEnemyHighlight.x > 0.001 ? _IcaroEnemyHighlight.y : 0;
+            widthPx = max(widthPx, _HitOutline);
+            bool on = _OutlineOff < 0.5 && widthPx > 0;
             if (on)
             {
                 float3 originWS = TransformObjectToWorld(float3(0, 0, 0));
@@ -74,7 +82,7 @@ Shader "Icaro/EnemySprite"
                 float dist = distance(originWS, _WorldSpaceCameraPos);
                 // Tamanho de um pixel da tela nessa distância (perspectiva), com a largura pedida a 1080p
                 float pixelWS = dist * 2.0 / (abs(UNITY_MATRIX_P._m11) * _ScreenParams.y);
-                float widthWS = _IcaroEnemyHighlight.y * (_ScreenParams.y / 1080.0) * pixelWS;
+                float widthWS = widthPx * (_ScreenParams.y / 1080.0) * pixelWS;
 
                 float2 cellPx = _BaseMap_ST.xy * _BaseMap_TexelSize.zw;
                 float2 quadOS = cellPx / max(_PixelsPerMeter, 0.001);
@@ -184,7 +192,9 @@ Shader "Icaro/EnemySprite"
                 {
                     // Fora da silhueta: contorno, se houver silhueta perto
                     clip(input.radius.x > 0 ? Near(input.uv, input.radius) - _Cutoff : -1);
-                    return half4(EnemyFog(_IcaroEnemyOutlineColor.rgb, fogCoord), 1);
+                    half3 baseOutline = _IcaroEnemyHighlight.x > 0.001 ? _IcaroEnemyOutlineColor.rgb : _HitColor.rgb;
+                    half3 outline = lerp(baseOutline, _HitColor.rgb, saturate(_HitColor.a));
+                    return half4(EnemyFog(outline, fogCoord), 1);
                 }
 
                 half4 albedo = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, input.uv, 0) * _BaseColor;

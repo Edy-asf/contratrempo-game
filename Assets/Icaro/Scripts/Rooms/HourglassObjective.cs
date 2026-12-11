@@ -71,6 +71,7 @@ namespace Icaro
         public override string Text => "Aguente até a ampulheta encher";
         public override int Count => m_Combat && !m_Complete && m_Left >= 0f ? Mathf.CeilToInt(m_Left) : -1;
         public override CombatBalance.SpawnWeight[] ExtraEnemies => Extra;
+        public override float MusicProgress => m_Combat ? m_Charge : 0f;
 
         public bool IsRunning => m_Combat && !m_Complete;
 
@@ -247,7 +248,7 @@ namespace Icaro
             m_SandTopRenderer.sharedMaterial.SetColor("_Emission", glow);
         }
 
-        // Pulso de carga: onda no pódio, faíscas no vidro e o sino do cristal, mais agudo a cada quarto
+        // Pulso de carga: onda no pódio e faíscas no vidro (o sino saiu em 2026-12-10, pedido do usuário)
         void Pulse(float strength)
         {
             Vector3 at = Center ? Center.position : transform.position;
@@ -255,7 +256,6 @@ namespace Icaro
             FxLibrary.GroundShock(floor + Vector3.up * 0.05f, 3.5f + 2f * strength, FxPalette.Lilac);
             FxLibrary.Sparks(at, Vector3.up, FxPalette.Lilac, 30, 1f + strength);
             FxLights.Flash(at, k_Lilac, 8f + 6f * strength, 16f, 0.5f);
-            EnemySounds.Play(LiftSounds.Chime, at, 0.8f, 0.8f + 0.25f * m_Milestone, 0f, 30f);
             m_Flash = Mathf.Max(m_Flash, 1.2f + strength);
             CameraShake.AddTrauma(0.08f + 0.1f * strength);
         }

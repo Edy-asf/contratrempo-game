@@ -91,6 +91,11 @@ namespace Icaro
         public int Quota { get; private set; }
         public int AliveLimit { get; private set; }
 
+        // Vagas agora: o limite da sala, ou o teto do objetivo nesta fase (RoomObjective.AliveCap), o menor
+        int CurrentAliveLimit => m_Objective && !m_ReinforcementsCut && m_Objective.AliveCap > 0
+            ? Mathf.Min(AliveLimit, m_Objective.AliveCap)
+            : AliveLimit;
+
         // Chão andável da arena em m² (NavMesh dentro do domo), medido ao começar a luta
         public float FloorArea { get; private set; }
 
@@ -240,6 +245,7 @@ namespace Icaro
                 yield return null;
 
             yield return RunQuota();
+            FightOver = true;
 
             // Último abate: o multiplicador para de crescer e fica no valor durante a câmera lenta
             if (time)
@@ -338,20 +344,42 @@ namespace Icaro
 
             // A volta no tempo (TimeRewind) pode devolver inimigos à cota depois que todos surgiram: o laço continua
             // surgindo enquanto restar alguém
+            float cutAt = -1f;
             while (RemainingEnemies > 0 || (m_Objective && !m_ReinforcementsCut))
             {
                 // Objetivo cumprido: os vivos morrem e os que iam surgir saem da cota
                 if (m_Objective && !m_ReinforcementsCut && m_Objective.Complete)
+                {
                     CutReinforcements();
+                    cutAt = Time.unscaledTime;
+                }
+
+                // Depois do corte a sala acaba de qualquer jeito (2026-12-10: a Pedreira ficava presa depois do tempo,
+                // com algum inimigo ou surgimento que não saía da conta): quem ainda conta morre de novo a cada frame e,
+                // passado k_CutTimeout, a conta é zerada à força
+                if (m_ReinforcementsCut && cutAt >= 0f)
+                {
+                    if (Time.unscaledTime - cutAt < k_CutTimeout)
+                        KillRemaining();
+                    else
+                    {
+                        ForceClear();
+                        break;
+                    }
+                }
 
                 if (m_InfiniteReinforcements && !m_ReinforcementsCut && (Boss || m_BossPending || m_Objective))
-                    m_ToSpawn = Mathf.Max(m_ToSpawn, AliveLimit - (RegularAlive() + m_Pending));
+                    m_ToSpawn = Mathf.Max(m_ToSpawn, CurrentAliveLimit - (RegularAlive() + m_Pending));
 
-                if (m_ToSpawn > 0 && RegularAlive() + m_Pending < AliveLimit)
+                bool paused = m_Objective && !m_ReinforcementsCut && m_Objective.SpawnsPaused;
+                if (!paused && m_ToSpawn > 0 && RegularAlive() + m_Pending < CurrentAliveLimit)
                 {
                     CombatBalance.SpawnWeight[] extra = m_Objective ? m_Objective.ExtraEnemies : null;
+                    EnemyDefinition[] only = m_Objective ? m_Objective.OnlyEnemies : null;
                     EnemyDefinition next = m_Reinforcements != null
                         ? SpawnDirector.PickFrom(Balance, ArenaNumber, m_Reinforcements, ActiveByType(), FreeHighPoints())
+                        : only != null && only.Length > 0
+                            ? SpawnDirector.PickFrom(Balance, ArenaNumber, only, ActiveByType(), FreeHighPoints())
                         : extra != null && extra.Length > 0
                             ? SpawnDirector.PickWithExtra(Balance, ArenaNumber, extra, ActiveByType(), FreeHighPoints())
                             : SpawnDirector.Pick(Balance, ArenaNumber, ActiveByType(), FreeHighPoints());
@@ -394,7 +422,7 @@ namespace Icaro
             int size = definition.GroupMax > 1
                 ? Random.Range(definition.GroupMin, Mathf.Max(definition.GroupMin, definition.GroupMax) + 1)
                 : 1;
-            size = Mathf.Min(size, m_ToSpawn, AliveLimit - (RegularAlive() + m_Pending));
+            size = Mathf.Min(size, m_ToSpawn, CurrentAliveLimit - (RegularAlive() + m_Pending));
 
             int cap = Balance.TypeAliveCap(definition);
             if (cap > 0)
@@ -782,6 +810,13 @@ namespace Icaro
             BossName = string.IsNullOrEmpty(definition.DisplayName) ? definition.name : definition.DisplayName;
             VisorBanner.Show(BossName, RoomName, BannerTone.Danger);
             Boss = enemy.GetComponent<Health>();
+            // A cada fatia da vida tirada (5%), o tempo volta como num abate: a fatia da vida da ficha
+            if (Boss && TimeManager.Instance && Balance.MiniBossTimeSlice > 0f)
+            {
+                float slice = Balance.MiniBossTimeSlice;
+                float whole = TimeManager.Instance.KillReduction(definition, definition.MaxHealth);
+                BossTimeSlices.Attach(Boss, slice, whole * slice, killBonus: true);
+            }
             if (Boss)
             {
                 Health own = Boss;
@@ -801,61 +836,123 @@ namespace Icaro
         Vector3 HiddenEntrance(float distance)
         {
             Vector3 center = m_Dome.Center;
-            float radius = m_Dome.Radius + distance;
             Camera camera = Camera.main;
             Vector3 look = camera ? camera.transform.forward : Vector3.forward;
             look.y = 0f;
             float lookAngle = look.sqrMagnitude > 0.01f ? Mathf.Atan2(look.z, look.x) * Mathf.Rad2Deg : 0f;
-            Vector3 best = center + Vector3.back * radius;
+            Vector3 best = center + Vector3.back * (m_Dome.Radius + distance);
             float bestScore = float.MinValue;
-            for (int i = 0; i < 24; i++)
+            // Só chão na altura da arena (2026-12-09: com o paredão de 100 m e o rio em volta da Clareira de Anéis, o
+            // "chão mais baixo" levava o chefe para fora da sala); sem chão na distância da ficha, tenta mais perto
+            foreach (float extra in new[] { distance, distance * 0.6f, distance * 0.3f })
             {
-                float angle = lookAngle + 180f + Random.Range(-100f, 100f);
-                var dir = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad));
-                Vector3 p = center + dir * radius;
-                if (!LowestGround(p, center.y, out Vector3 ground))
-                    continue;
-                float score = PlayerDistance(ground);
-                if (camera)
+                float radius = m_Dome.Radius + extra;
+                for (int i = 0; i < 24; i++)
                 {
-                    Vector3 v = camera.WorldToViewportPoint(ground + Vector3.up * 5f);
-                    if (v.z > 0f && v.x > -0.1f && v.x < 1.1f && v.y > -0.1f && v.y < 1.1f)
-                        score -= 1000f;   // na tela
+                    float angle = lookAngle + 180f + Random.Range(-100f, 100f);
+                    var dir = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad));
+                    if (!ArenaGround(center + dir * radius, center.y, k_ArenaGroundRange, out Vector3 ground))
+                        continue;
+                    float score = PlayerDistance(ground);
+                    if (camera)
+                    {
+                        Vector3 v = camera.WorldToViewportPoint(ground + Vector3.up * 5f);
+                        if (v.z > 0f && v.x > -0.1f && v.x < 1.1f && v.y > -0.1f && v.y < 1.1f)
+                            score -= 1000f;   // na tela
+                    }
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = ground;
+                    }
                 }
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = ground;
-                }
+
+                if (bestScore > float.MinValue)
+                    break;
             }
 
             return best;
         }
 
-        static bool LowestGround(Vector3 at, float near, out Vector3 ground)
+        // Diferença máxima de altura entre o chão de fora usado pelos chefes e o chão da arena (m)
+        const float k_ArenaGroundRange = 8f;
+
+        // Chão em 'at' mais perto da altura 'level' (no máximo 'range' acima ou abaixo): para os saltos dos chefes para
+        // fora do domo (a entrada e as fugas) caírem na beira da arena, e não no alto do paredão ou no fundo de um vale
+        public static bool ArenaGround(Vector3 at, float level, float range, out Vector3 ground)
         {
             ground = at;
-            ground.y = near;
-            int count = Physics.RaycastNonAlloc(new Vector3(at.x, near + 60f, at.z), Vector3.down, s_Hits, 120f, ~0,
-                QueryTriggerInteraction.Ignore);
-            float lowest = float.MaxValue;
+            ground.y = level;
+            int count = Physics.RaycastNonAlloc(new Vector3(at.x, level + range + 2f, at.z), Vector3.down, s_Hits,
+                range * 2f + 2f, ~0, QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
                 Collider other = s_Hits[i].collider;
                 if (other is CharacterController || other.GetComponentInParent<Health>() || other.GetComponentInParent<ArenaDome>())
                     continue;
-                if (s_Hits[i].point.y < lowest)
+                if (s_Hits[i].normal.y < 0.6f)
+                    continue;   // parede ou barranco
+                float d = Mathf.Abs(s_Hits[i].point.y - level);
+                if (d < nearest)
                 {
-                    lowest = s_Hits[i].point.y;
+                    nearest = d;
                     ground = s_Hits[i].point;
                 }
             }
 
-            return lowest < float.MaxValue;
+            return nearest < float.MaxValue;
         }
 
         // Chefe derrotado: os reforços vivos morrem juntos (com a recompensa de um abate normal) e os que faltam
         // surgir saem da cota, para a sala acabar junto com o chefe
+        const float k_CutTimeout = 3f;
+
+        // Mata de novo quem ainda está na lista dos vivos depois do corte (voltou no tempo, nasceu atrasado...)
+        void KillRemaining()
+        {
+            m_ToSpawn = 0;
+            for (int i = m_Alive.Count - 1; i >= 0; i--)
+            {
+                GameObject enemy = m_Alive[i];
+                if (!enemy)
+                    continue;
+                var health = enemy.GetComponent<Health>();
+                if (health && health.CurrentHealth > 0f)
+                {
+                    health.Invincible = false;
+                    health.Kill();
+                }
+            }
+        }
+
+        // Último recurso: tira da conta os surgimentos pendentes e os vivos que não saíram (e some com eles)
+        void ForceClear()
+        {
+            if (RemainingEnemies > 0)
+                Debug.LogWarning($"[Ícaro] Sala {ArenaNumber} ({RoomName}): fim do objetivo forçado; ainda contavam " +
+                                 $"{m_ToSpawn} a surgir, {m_Pending} surgindo, {RegularAlive()} vivos" +
+                                 (Boss ? ", o chefe" : "") + (m_BossPending ? ", o chefe surgindo" : "") + ".");
+            foreach (GameObject enemy in new List<GameObject>(m_Alive))
+            {
+                if (!enemy)
+                    continue;
+                if (m_DieHandlers.TryGetValue(enemy, out UnityEngine.Events.UnityAction onDie))
+                {
+                    var health = enemy.GetComponent<Health>();
+                    if (health)
+                        health.OnDie -= onDie;
+                    m_DieHandlers.Remove(enemy);
+                }
+                Debug.LogWarning($"[Ícaro]   não morreu: {enemy.name}", enemy);
+                Destroy(enemy);
+            }
+            m_Alive.Clear();
+            m_ToSpawn = 0;
+            m_Pending = 0;
+            m_PendingByType.Clear();
+        }
+
         void CutReinforcements()
         {
             m_ReinforcementsCut = true;
@@ -1027,9 +1124,16 @@ namespace Icaro
                             if (point && point.Occupant == enemy)
                                 point.ReadyAt = CombatTiming.Now + m_ReinforcementRespawn;
 
-                    // Abate: tira do multiplicador a vida da ficha (com o fator de elite, sem a escala por sala)
-                    float baseHealth = health.MaxHealth / Mathf.Max(0.01f, stats.HealthMultiplier);
-                    TimeManager.RewardKill(definition, baseHealth, enemy.transform.position + Vector3.up);
+                    // Abate: tira do multiplicador a vida da ficha (com o fator de elite, sem a escala por sala); o
+                    // mini-chefe já tirou aos poucos, por fatias da vida (BossTimeSlices com o fator de abate)
+                    var slices = enemy.GetComponent<BossTimeSlices>();
+                    if (slices && slices.KillBonus)
+                        slices.Flush();
+                    else
+                    {
+                        float baseHealth = health.MaxHealth / Mathf.Max(0.01f, stats.HealthMultiplier);
+                        TimeManager.RewardKill(definition, baseHealth, enemy.transform.position + Vector3.up);
+                    }
                     ShopDirector.DropFor(definition, enemy.transform.position + Vector3.up, ArenaNumber,
                         stats.Elite != EliteModifier.None, false);
                 };
@@ -1046,6 +1150,29 @@ namespace Icaro
 
         // A sala está em luta (inimigos surgindo ou vivos)
         public bool Fighting => State == RoomState.Active && QuotaStarted && RemainingEnemies > 0;
+
+        // O último inimigo caiu (da câmera lenta de "Arena limpa" até o fim das cartas): a música toca o fim da sala
+        public bool FightOver { get; private set; }
+
+        // Quanto da sala já foi (0 a 1), para as etapas da música (StagedMusic): o do objetivo, se ele tem um
+        // (RoomObjective.MusicProgress); senão a parte da cota já derrubada
+        public float Progress
+        {
+            get
+            {
+                if (FightOver)
+                    return 1f;
+                if (m_Objective && m_Objective.Activated)
+                {
+                    float objective = m_Objective.MusicProgress;
+                    if (objective >= 0f)
+                        return Mathf.Clamp01(objective);
+                }
+                if (!QuotaStarted || TotalEnemies <= 0)
+                    return 0f;
+                return Mathf.Clamp01(1f - RemainingEnemies / (float)TotalEnemies);
+            }
+        }
 
         // Um inimigo que morreu no trecho voltado volta à vida no lugar, com a vida e o modificador de elite de antes
         public GameObject RewindRevive(EnemyDefinition definition, EliteModifier elite, Vector3 position,

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 716d572e8b2fd114c96ccc5173af9116, type: 3}
+  m_Name: EnemyHitSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Icaro.EnemyHitSettings
+  HeavyFraction: 0.25
+  MinStrength: 0.3
+  CritBoost: 1.4
+  RapidWindow: 0.12
+  RapidScale: 0.45
+  TintColor: {r: 1.1, g: 0.42, b: 0.28, a: 1}
+  CritTintColor: {r: 1.5, g: 0.95, b: 0.2, a: 1}
+  TintAmount: 0.75
+  OutlineColor: {r: 2.2, g: 0.75, b: 0.4, a: 1}
+  CritOutlineColor: {r: 2.6, g: 1.7, b: 0.3, a: 1}
+  OutlinePixels: {x: 1.5, y: 3}
+  Duration: 0.18
+  Steps: 3
+  JoltDistance: 0.14
+  MaxJolt: 0.22
+  Squash: 0.12
+  Stiffness: 320
+  Damping: 22

@@ -168,8 +168,40 @@ namespace Icaro
         [Tooltip("Atraso entre um veio e o próximo na reação em cadeia (s)")]
         public float VeinChainDelay = 0.18f;
 
-        [Tooltip("Elevador de Cristal: em que ponto da subida o Golem Ancião sai do chão (0 a 1)")]
+        [Tooltip("Elevador de Cristal: sem uso desde 2026-12-09 (o Golem Ancião sai depois do paredão de cristal, " +
+                 "com o elevador já no alto)")]
         [Range(0f, 1f)] public float MiniBossAt = 0.5f;
+
+        [Tooltip("Elevador de Cristal: segundos de luta até a plataforma chegar ao alto (2026-12-09; antes seguia a " +
+                 "música da sala)")]
+        public float LiftWaitTime = 90f;
+
+        [Tooltip("Elevador de Cristal: dano do paredão de cristal que rompe na frente da ponte e joga o jogador para " +
+                 "trás (fixo, sem a escala da sala; 10 desde 2026-12-10)")]
+        public float LiftWallDamage = 10f;
+
+        [Tooltip("Elevador de Cristal: velocidade para trás e para cima do arremesso do paredão (m/s); forte o bastante " +
+                 "para tirar o jogador de cima da linha do paredão")]
+        public Vector2 LiftWallKnockback = new Vector2(17f, 9f);
+
+        [Tooltip("Elevador de Cristal: largura do paredão (m)")]
+        public float LiftWallWidth = 20f;
+
+        [Tooltip("Elevador de Cristal: tamanho do paredão (altura e agulhas) em relação ao de 2026-12-09 (7 m de altura)")]
+        public float LiftWallScale = 1.6f;
+
+        [Tooltip("Elevador de Cristal: quanto o jogador passa da linha do paredão (m) antes de ele romper debaixo dele")]
+        public float LiftWallPass = 1f;
+
+        [Tooltip("Elevador de Cristal: máximo de inimigos vivos ao mesmo tempo com o Golem Ancião vivo (sem contar ele)")]
+        [Min(1)] public int GolemAliveLimit = 3;
+
+        [Tooltip("Mini-chefe (Golem Ancião): a cada esta fração da vida tirada, o tempo volta como num abate (a mesma " +
+                 "fração do abate inteiro, com o fator x1,25/x2); 0 = só na morte, como um inimigo comum")]
+        [Range(0f, 0.5f)] public float MiniBossTimeSlice = 0.05f;
+
+        [Tooltip("Elevador de Cristal: segundos caído no chão depois do arremesso, antes de levantar")]
+        public float LiftWallDownTime = 1.1f;
 
         [Tooltip("Tamanho do Golem Ancião em relação ao Golem comum")]
         public float MiniBossScale = 1.6f;
@@ -271,7 +303,7 @@ namespace Icaro
         [Min(0f)] public float PlayerJumpForce = 9.8f;
 
         [Tooltip("Velocidade de entrada do deslize em relação à corrida (no mínimo; entrando mais rápido, fica a de entrada)")]
-        [Min(1f)] public float SlideSpeedBoost = 1.1f;
+        [Min(1f)] public float SlideSpeedBoost = 1.3f;
 
         [Tooltip("Segundos para o deslize sair da velocidade de corrida e cair até a de andar agachado (no plano)")]
         [Min(0.1f)] public float SlideDuration = 1.4f;

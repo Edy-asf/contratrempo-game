@@ -275,6 +275,19 @@ namespace Icaro
             Recalculate();
         }
 
+        // Tira uma pilha do item (menu do modo livre, F11); devolve se havia
+        public bool RemoveItem(ItemDefinition item)
+        {
+            ItemStack stack = item ? m_Items.Find(s => s.Item == item) : null;
+            if (stack == null)
+                return false;
+            stack.Count--;
+            if (stack.Count <= 0)
+                m_Items.Remove(stack);
+            Recalculate();
+            return true;
+        }
+
         // Gasta uma pilha do primeiro item consumível que dá este atributo (ex.: Segunda Ignição)
         public bool ConsumeItem(PlayerStat stat, out ItemDefinition consumed)
         {

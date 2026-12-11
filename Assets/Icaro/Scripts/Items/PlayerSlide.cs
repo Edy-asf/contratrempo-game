@@ -207,7 +207,7 @@ namespace Icaro
             Vector3 flat = Vector3.ProjectOnPlane(velocity, Vector3.up);
             if (flat.sqrMagnitude < 0.01f)
                 return;
-            float speed = Mathf.Max(horizontal, Sprint * (m_Balance ? m_Balance.SlideSpeedBoost : 1.1f));
+            float speed = Mathf.Max(horizontal, Sprint * (m_Balance ? m_Balance.SlideSpeedBoost : 1.3f));
             if (m_CarryFromSlide)
                 speed += m_Balance ? m_Balance.SlideChainBonus : 1.5f;
             speed = Mathf.Min(speed, Cap);
@@ -240,7 +240,7 @@ namespace Icaro
 
         void StartSlide(Vector3 velocity, float horizontal, bool chain, bool boosted = true)
         {
-            float boost = m_Balance ? m_Balance.SlideSpeedBoost : 1.1f;
+            float boost = m_Balance ? m_Balance.SlideSpeedBoost : 1.3f;
             float speed = boosted ? Mathf.Max(horizontal, Sprint * boost) : horizontal;
             if (chain)
                 speed += m_Balance ? m_Balance.SlideChainBonus : 1.5f;

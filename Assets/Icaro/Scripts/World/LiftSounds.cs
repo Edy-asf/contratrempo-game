@@ -3,7 +3,8 @@ using UnityEngine;
 namespace Icaro
 {
     // Sons do elevador de cristal do Bosque, gerados em código (sem arquivos): o zumbido do cristal em laço (tons puros
-    // que batem devagar e um brilho de vidro por cima), o pulso de quando o altar desperta, o sino de cristal, o cristal
+    // que batem devagar e um brilho de vidro por cima), o pulso de quando o altar desperta, o sino de cristal (o elevador
+    // não toca mais desde 2026-12-09, pedido do usuário; fica para a ampulheta e os veios da pedreira), o cristal
     // falhando (gaguejando e chiando), o estalo dele rachando e o baque da plataforma no chão. Sem bits reduzidos (como os
     // baques dos inimigos, que ficavam granulados).
     public static class LiftSounds
@@ -69,7 +70,7 @@ namespace Icaro
             return body * 0.5f + shimmer + s_Low * 0.6f;
         }
 
-        // Pulso do despertar: um grave que sobe de 50 a 170 Hz, um sopro e o sino de cristal entrando
+        // Pulso do despertar: um grave que sobe de 50 a 170 Hz e um sopro (o sino de cristal saiu em 2026-12-09)
         static float PulseAt(float t, System.Random r)
         {
             if (t <= 0f)
@@ -80,8 +81,7 @@ namespace Icaro
             float sweep = Mathf.Sin(s_Phase * Mathf.PI * 2f) * env;
             s_Low += (Noise(r) - s_Low) * 0.06f;
             float air = s_Low * 3f * Mathf.Exp(-t * 2.5f) * Mathf.Clamp01(t / 0.3f);
-            float glass = t > 0.45f ? (Tone(t, 1568f) + Tone(t, 2349f) * 0.5f) * Mathf.Exp(-(t - 0.45f) * 2.2f) * 0.25f : 0f;
-            return sweep * 0.9f + air * 0.4f + glass;
+            return sweep * 0.9f + air * 0.4f;
         }
 
         // Sino de cristal (dois toques): parciais de vidro, desafinados, que somem devagar

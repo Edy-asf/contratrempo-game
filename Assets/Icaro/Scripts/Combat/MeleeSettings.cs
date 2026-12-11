@@ -20,7 +20,7 @@ namespace Icaro
         [Header("Soco")]
         [Tooltip("Dano do soco (base; o multiplicador de dano do jogador entra por cima). Para comparar: um tiro da Agulha " +
                  "tira 30 e o Cascudo tem 420 na sala 1")]
-        public float Damage = 60f;
+        public float Damage = 200f;
         [Tooltip("Alcance do soco a partir dos olhos, em metros (até a borda do inimigo)")]
         [Range(1f, 6f)] public float Range = 3f;
         [Tooltip("Meio ângulo do cone do soco, em graus")]

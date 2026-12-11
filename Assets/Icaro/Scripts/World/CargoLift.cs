@@ -186,7 +186,6 @@ namespace Icaro
                 AltarCrystal.SetActive(true);
             if (m_Phase == Phase.Bottom)
                 m_Phase = Phase.Rising;
-            Play(LiftSounds.Chime, 0.7f);
 
             // O cristal do altar acende com uma onda no chão; o feixe corre até a coroa
             Vector3 altar = m_AltarPoint ? m_AltarPoint.position : transform.position;
@@ -232,7 +231,6 @@ namespace Icaro
             m_Phase = Phase.Top;
             SetLit(true);
             Place(TopHeight);
-            Play(LiftSounds.Chime, 0.9f);
             Burst(CrystalAt, 1.3f, Cage ? Cage.position : (Vector3?)null);
             CameraShake.AddTrauma(0.2f);
             if (m_BeamUp)
@@ -323,7 +321,6 @@ namespace Icaro
             m_Phase = phase;
             m_Speed = 0f;
             Place(phase == Phase.Top ? TopHeight : 0f);
-            Play(LiftSounds.Chime, 0.8f);
             if (Walls)
                 Walls.SetActive(false);
             FxLights.Flash(CrystalAt, k_Lilac, 6f, 9f, 0.4f);
@@ -371,7 +368,6 @@ namespace Icaro
                 m_Timer = 0f;
                 if (Walls)
                     Walls.SetActive(true);
-                Play(LiftSounds.Chime, 0.8f);
             }
         }
 

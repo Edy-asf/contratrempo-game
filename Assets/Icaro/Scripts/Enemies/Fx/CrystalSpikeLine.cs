@@ -119,8 +119,8 @@ namespace Icaro
                 spike.localScale = Vector3.one * size;
         }
 
-        // Três agulhas de base hexagonal (a do meio maior), inclinadas para fora
-        static Mesh SpikeMesh()
+        // Três agulhas de base hexagonal (a do meio maior), inclinadas para fora (também usada pelo CrystalWall)
+        internal static Mesh SpikeMesh()
         {
             if (s_Mesh)
                 return s_Mesh;

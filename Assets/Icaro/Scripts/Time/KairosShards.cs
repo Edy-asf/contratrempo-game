@@ -95,7 +95,7 @@ namespace Icaro
             KairosShards shards = Instance;
             shards.m_CenterAge = 0f;
             shards.m_CenterColor = color;
-            UiSounds.Play(TimeSounds.MilestoneDown, 0.6f, 0.75f);
+            UiSounds.Play(TimeSounds.MilestoneDown, 0.4f, 0.75f);
         }
 
         void Awake()
@@ -261,7 +261,7 @@ namespace Icaro
                     if (m_Clock - m_LastChime > 0.03f)
                     {
                         m_LastChime = m_Clock;
-                        UiSounds.Play(UiSounds.Hover, 0.18f, Random.Range(1.9f, 2.4f) + Streak * 0.15f);
+                        UiSounds.Play(UiSounds.Hover, 0.14f, Mathf.Min(2.6f, Random.Range(1.9f, 2.4f) + Streak * 0.15f));
                     }
 
                     continue;

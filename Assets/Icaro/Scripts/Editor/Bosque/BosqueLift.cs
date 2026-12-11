@@ -26,12 +26,14 @@ namespace Icaro.EditorTools
 
         static CargoLift s_Lift;
         static Transform s_LiftLever;
+        static Transform s_LiftBridge;
         static Material s_LiftAlloy, s_LiftGlow, s_LiftDead;
 
         static void BuildLift()
         {
             s_Lift = null;
             s_LiftLever = null;
+            s_LiftBridge = null;
             Arena room = System.Array.Find(s_Arenas, a => a.Number == 7);
             PathSpec path = s_Paths.Find(p => p.Name == "Sala7_Elevador");
             if (room == null)
@@ -282,6 +284,12 @@ namespace Icaro.EditorTools
                 false, false);
 
             // Colisão do guarda-corpo da ponte e do tabuleiro (os balaústres não têm colisão própria)
+            // Começo da ponte, virado para a torre: onde o paredão de cristal da sala 7 rompe (LiftObjective.Bridge)
+            var bridgeStart = new GameObject("Elevador_Ponte_Inicio").transform;
+            bridgeStart.SetParent(s_World, false);
+            bridgeStart.SetPositionAndRotation(new Vector3(tower.x, deck, startZ), Quaternion.LookRotation(Vector3.forward));
+            s_LiftBridge = bridgeStart;
+
             var rails = new GameObject("Elevador_Guarda_Corpo");
             rails.transform.SetParent(s_World, false);
             foreach (float s in new[] { -1f, 1f })
@@ -631,7 +639,15 @@ namespace Icaro.EditorTools
             var objective = room.gameObject.AddComponent<LiftObjective>();
             objective.Lift = s_Lift;
             objective.Lever = s_LiftLever;
+            objective.Bridge = s_LiftBridge;
             objective.MiniBoss = CombatAssetsBuilder.GolemAnciao;
+            // Com o Golem Ancião vivo, só o Zangão e a Flor-canhão (pedido do usuário em 2026-12-09)
+            var golemEnemies = new System.Collections.Generic.List<EnemyDefinition>();
+            if (CombatAssetsBuilder.Zangao)
+                golemEnemies.Add(CombatAssetsBuilder.Zangao);
+            if (CombatAssetsBuilder.Espinhento)
+                golemEnemies.Add(CombatAssetsBuilder.Espinhento);
+            objective.GolemEnemies = golemEnemies.ToArray();
             if (!objective.MiniBoss)
                 Debug.LogWarning("[Ícaro] Elevador de Cristal: a ficha do Golem Ancião não existe ainda; rode \"Ícaro > Gerar prefabs\".");
             s_Lift.Objective = objective;

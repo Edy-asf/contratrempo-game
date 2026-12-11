@@ -15,8 +15,11 @@ namespace Icaro
     // Ctrl ou C desce, Shift acelera e a rodinha muda a velocidade. H esconde o HUD (1x: tudo menos a arma; 2x: a
     // arma também; 3x: volta). P salva um print sem o HUD do modo livre na pasta Prints/ da raiz do projeto. M marca um
     // ponto (posição, direção do olhar e o chão logo abaixo) no fim de Prints/pontos.txt, para combinar lugares do mapa.
+    // J esconde o HUD inteiro menos a mira (o canvas "Mira" do AimAssistHUD) e a arma, para filmar; J de novo volta.
     // Telas que pausam o jogo (pausa, cartas, loja) aparecem mesmo com o HUD escondido. Desligar o modo devolve o
     // controle normal (o jogador cai de onde estiver, ainda sem dano no frame da volta).
+    // No chão (pedido do usuário em 2026-12-10): o botão do menu F3 (FreeModeMenu) troca o voo por andar normalmente,
+    // com gravidade, pulo, dash e tiro, continuando imortal. O mesmo menu dá qualquer arma, carta ou habilidade.
     [DefaultExecutionOrder(-200)]
     public class PlayerFreeMode : MonoBehaviour
     {
@@ -33,8 +36,19 @@ namespace Icaro
 
         public bool Active { get; private set; }
 
-        // 0 = HUD normal, 1 = sem HUD (arma visível), 2 = sem HUD e sem arma
+        // Imortal andando no chão, com o controle normal (sem voar)
+        public bool Grounded { get; private set; }
+
+        // Voando agora (modo livre ligado e fora do chão)
+        bool Flying => Active && !Grounded;
+
+        // 0 = HUD normal, 1 = sem HUD (arma visível), 2 = sem HUD e sem arma, 3 = só a mira e a arma
         int m_HudMode;
+
+        // Só a mira e a arma na tela (para filmar)
+        public bool CrosshairOnly => Active && m_HudMode == 3;
+
+        public void SetCrosshairOnly(bool on) => SetHudMode(on ? 3 : 0);
 
         PlayerCharacterController m_Controller;
         PlayerInputHandler m_Input;
@@ -61,6 +75,8 @@ namespace Icaro
         void Awake()
         {
             Instance = this;
+            if (!GetComponent<FreeModeMenu>())
+                gameObject.AddComponent<FreeModeMenu>();
             m_Controller = GetComponent<PlayerCharacterController>();
             m_Input = GetComponent<PlayerInputHandler>();
             m_Weapons = GetComponent<PlayerWeaponsManager>();
@@ -89,27 +105,14 @@ namespace Icaro
 
             if (active)
             {
-                // Assume a câmera de onde ela estava (o ângulo vertical do controle do Microgame é privado)
-                float x = m_Controller.PlayerCamera.transform.localEulerAngles.x;
-                m_Pitch = x > 180f ? x - 360f : x;
-                m_Velocity = Vector3.zero;
-                m_Controller.CharacterVelocity = Vector3.zero;
-                m_Controller.enabled = false;
-                if (m_Dash)
-                {
-                    m_DashWasEnabled = m_Dash.enabled;
-                    m_Dash.enabled = false;
-                }
-
-                Show("MODO LIVRE ligado");
+                if (!Grounded)
+                    BeginFlight();
+                Show(Grounded ? "MODO LIVRE ligado (no chão)" : "MODO LIVRE ligado");
             }
             else
             {
-                s_PitchField?.SetValue(m_Controller, m_Pitch);
-                m_Controller.CharacterVelocity = Vector3.zero;
-                m_Controller.enabled = true;
-                if (m_Dash)
-                    m_Dash.enabled = m_DashWasEnabled;
+                if (!Grounded)
+                    EndFlight();
                 if (m_Health)
                 {
                     PlayerDefenses defenses = GetComponent<PlayerDefenses>();
@@ -119,6 +122,50 @@ namespace Icaro
                 SetHudMode(0);
                 Show("MODO LIVRE desligado");
             }
+        }
+
+        // Troca entre voar e andar no chão (liga o modo livre se estiver desligado)
+        public void SetGrounded(bool grounded)
+        {
+            if (!Active)
+            {
+                Grounded = grounded;
+                SetActive(true);
+                return;
+            }
+
+            if (grounded == Grounded)
+                return;
+            Grounded = grounded;
+            if (grounded)
+                EndFlight();
+            else
+                BeginFlight();
+            Show(grounded ? "No chão (imortal)" : "Voando");
+        }
+
+        void BeginFlight()
+        {
+            // Assume a câmera de onde ela estava (o ângulo vertical do controle do Microgame é privado)
+            float x = m_Controller.PlayerCamera.transform.localEulerAngles.x;
+            m_Pitch = x > 180f ? x - 360f : x;
+            m_Velocity = Vector3.zero;
+            m_Controller.CharacterVelocity = Vector3.zero;
+            m_Controller.enabled = false;
+            if (m_Dash)
+            {
+                m_DashWasEnabled = m_Dash.enabled;
+                m_Dash.enabled = false;
+            }
+        }
+
+        void EndFlight()
+        {
+            s_PitchField?.SetValue(m_Controller, m_Pitch);
+            m_Controller.CharacterVelocity = Vector3.zero;
+            m_Controller.enabled = true;
+            if (m_Dash)
+                m_Dash.enabled = m_DashWasEnabled;
         }
 
         void Update()
@@ -133,14 +180,16 @@ namespace Icaro
             if (keyboard != null)
             {
                 if (keyboard.hKey.wasPressedThisFrame)
-                    SetHudMode((m_HudMode + 1) % 3);
+                    SetHudMode(m_HudMode >= 2 ? 0 : m_HudMode + 1);
+                if (keyboard.jKey.wasPressedThisFrame)
+                    SetHudMode(m_HudMode == 3 ? 0 : 3);
                 if (keyboard.pKey.wasPressedThisFrame)
                     StartCoroutine(Capture());
                 if (keyboard.mKey.wasPressedThisFrame)
                     MarkPoint();
             }
 
-            if (Time.timeScale > 0f)
+            if (Flying && Time.timeScale > 0f)
             {
                 Look();
                 Fly(keyboard);
@@ -213,7 +262,7 @@ namespace Icaro
             RestoreHud();
             m_NextScan = 0f;
             if (mode > 0)
-                Show(mode == 1 ? "HUD escondido" : "HUD e arma escondidos");
+                Show(mode == 1 ? "HUD escondido" : mode == 2 ? "HUD e arma escondidos" : "Só a mira (J volta)");
         }
 
         void UpdateHud()
@@ -228,9 +277,13 @@ namespace Icaro
             if (Time.unscaledTime < m_NextScan)
                 return;
             m_NextScan = Time.unscaledTime + 0.25f;
+            AimAssistHUD aim = m_HudMode == 3 ? FindAnyObjectByType<AimAssistHUD>() : null;
+            Canvas crosshair = aim ? aim.Canvas : null;
             foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
                 if (!canvas.isRootCanvas || !canvas.enabled || canvas.GetComponentInParent<GameMenus>())
+                    continue;
+                if (m_HudMode == 3 && canvas == crosshair)
                     continue;
                 canvas.enabled = false;
                 m_HiddenCanvases.Add(canvas);
@@ -315,9 +368,13 @@ namespace Icaro
 
             m_Style ??= new GUIStyle(GUI.skin.label) { fontSize = 15, richText = true };
             var text = new System.Text.StringBuilder();
-            if (Active && m_HudMode == 0)
+            if (Flying && m_HudMode == 0)
                 text.Append("<b>MODO LIVRE</b> (F11 sai) · imortal · WASD anda · Espaço sobe · Ctrl/C desce · " +
-                            $"Shift rápido · rodinha velocidade ({Speed:0.#} m/s) · H esconde o HUD · P salva print · M marca ponto\n");
+                            $"Shift rápido · rodinha velocidade ({Speed:0.#} m/s) · H esconde o HUD · P salva print · " +
+                            "M marca ponto · J só a mira · F3 menu\n");
+            else if (Active && m_HudMode == 0)
+                text.Append("<b>MODO LIVRE no chão</b> (F11 sai) · imortal · H esconde o HUD · J só a mira · " +
+                            "P salva print · M marca ponto · F3 menu\n");
             if (message)
                 text.Append(m_Message);
             if (text.Length == 0)

@@ -70,6 +70,28 @@ namespace Icaro
         [Tooltip("Velocidade da transição entre a pose normal e a de correr")]
         [Range(1f, 30f)] public float SprintBlendSpeed = 8f;
 
+        [Header("Correndo com duas armas (Ion akimbos; pedido do usuário em 2026-12-10)")]
+        [Tooltip("Giro correndo com duas armas (graus; negativo = horário: o cano aponta para cima), no lugar do SprintRoll")]
+        [Range(-80f, 30f)] public float AkimboSprintRoll = -38f;
+
+        [Tooltip("Quanto desce correndo com duas armas, em fração da altura do sprite (no lugar do SprintDrop)")]
+        [Range(0f, 0.5f)] public float AkimboSprintDrop = 0.14f;
+
+        [Tooltip("Sobe e desce de cada arma correndo, preso ao vai e vem num arco de pêndulo (sobe nas pontas, desce " +
+                 "no meio), em vezes o balanço de correr")]
+        [Range(0f, 3f)] public float AkimboSwing = 0.5f;
+
+        [Tooltip("Vai e vem de lado de cada arma correndo (o movimento principal: para fora e de volta), em vezes o " +
+                 "balanço de correr")]
+        [Range(0f, 3f)] public float AkimboSwingSide = 1f;
+
+        [Tooltip("Giro de cada arma no vai e vem (graus), preso ao arco: na ponta de fora o cano tomba para dentro")]
+        [Range(0f, 20f)] public float AkimboSwingRoll = 5f;
+
+        [Tooltip("Atraso da arma esquerda em relação à direita no balanço (graus de fase; 180 = exatamente opostas, " +
+                 "0 = juntas)")]
+        [Range(0f, 180f)] public float AkimboPhaseOffset = 180f;
+
         [Header("Guarda baixa (perto de NPCs: a arma desce um pouco e tomba, sem sair da tela)")]
         [Tooltip("Tamanho com a guarda baixa (cresce a partir do canto de baixo à direita)")]
         [Range(1f, 1.5f)] public float GuardScale = 1.06f;

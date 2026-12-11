@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace Icaro
 {
-    // Música do jogo: a faixa do bioma (MusicSettings, arquivo de áudio em laço, ou uma vez só com Loop desligado).
+    // Música do jogo: num bioma com música em etapas (MusicSettings.Staged, pedido do usuário em 2026-12-10), quem toca
+    // é a StagedMusic (calma fora da luta, etapas pelo progresso da sala, fim ao limpar). Nos outros, a faixa do bioma (MusicSettings, arquivo de áudio em laço, ou uma vez só com Loop desligado).
     // Fica em 1,0x com qualquer multiplicador (pedido do usuário em 2026-11-27; antes o pitch subia com ele),
     // desacelera como uma fita e some com o mundo congelado fora de combate, e acompanha a câmera lenta das habilidades. Ao entrar num bioma com outra faixa, troca com uma transição. Sem faixa, silêncio.
     // Toca pelo mixer do Microgame (o volume do menu vale). O TimeManager adiciona este componente.
@@ -23,13 +24,14 @@ namespace Icaro
 
         TrackSet m_Current;
         TrackSet m_Next;
+        StagedMusic m_Staged;   // música em etapas do bioma (pedido do usuário em 2026-12-10), quando ele tem uma
         string m_Biome;
         int m_Room;            // última sala que começou (a faixa dela continua tocando entre as salas)
         float m_Freeze = 1f;
 
         // Posição musical em batidas da faixa atual (para o pulso visual); falso sem música tocando. Na luta com um
         // chefe que tem música própria (BossMusic), a dela
-        public bool HasBeat => (BossMusic.Current && BossMusic.Current.HasBeat) ||
+        public bool HasBeat => (BossMusic.Current && BossMusic.Current.HasBeat) || (m_Staged && m_Staged.HasBeat) ||
                                (m_Current?.Source && m_Current.Source.isPlaying);
 
         public double BeatPosition
@@ -38,6 +40,8 @@ namespace Icaro
             {
                 if (BossMusic.Current && BossMusic.Current.HasBeat)
                     return BossMusic.Current.BeatPosition;
+                if (m_Staged && m_Staged.HasBeat)
+                    return m_Staged.BeatPosition;
                 AudioSource source = m_Current.Source;
                 return (double)source.timeSamples / source.clip.frequency * m_Current.Track.Bpm / 60.0;
             }
@@ -48,7 +52,8 @@ namespace Icaro
         void Awake() => Instance = this;
 
         // Posição da faixa de uma sala (segundos, duração do arquivo e velocidade da fita), se ela já é a que toca (ou a
-        // que está entrando): a plataforma do elevador de carga do Bosque sobe junto com a música da sala 7
+        // que está entrando): a ampulheta (sala 6) e os veios (sala 5) do Bosque usavam para durar a música; com a
+        // música em etapas (StagedMusic) não há faixa e eles contam o próprio tempo
         public bool RoomTrack(int room, out float time, out float length, out float pitch)
         {
             time = length = 0f;
@@ -75,10 +80,14 @@ namespace Icaro
 
             // Música do caminho entre biomas (desfiladeiro da Via)
             gameObject.AddComponent<PassageMusic>().Settings = Settings;
+            // Música em etapas dos biomas que têm uma
+            m_Staged = gameObject.AddComponent<StagedMusic>();
+            m_Staged.Settings = Settings;
 
             m_Biome = CurrentBiome();
             m_Room = CurrentRoom(0);
-            m_Current = Begin(Settings.TrackFor(m_Biome, m_Room), 1f);
+            m_Current = Begin(Wanted(m_Biome, m_Room), 1f);
+            FollowStaged();
         }
 
         void OnDestroy()
@@ -87,6 +96,21 @@ namespace Icaro
                 Instance = null;
             Dispose(m_Current);
             Dispose(m_Next);
+        }
+
+        // Faixa comum da sala ou do bioma; com música em etapas no bioma, nenhuma (a StagedMusic toca no lugar)
+        MusicSettings.Track Wanted(string biome, int room) =>
+            Settings.StagedFor(biome) != null ? s_NoTrack : Settings.TrackFor(biome, room);
+
+        static readonly MusicSettings.Track s_NoTrack = new MusicSettings.Track();
+
+        void FollowStaged()
+        {
+            StagedMusicTrack staged = Settings.StagedFor(m_Biome);
+            if (staged != null)
+                m_Staged.Begin(staged, m_Room);
+            else if (m_Staged.Track != null)
+                m_Staged.Leave();
         }
 
         static string CurrentBiome() => BiomeZone.Current ? BiomeZone.Current.BiomeName : null;
@@ -149,7 +173,8 @@ namespace Icaro
                 bool newRoom = room != m_Room;
                 m_Biome = biome;
                 m_Room = room;
-                MusicSettings.Track wanted = Settings.TrackFor(biome, room);
+                FollowStaged();
+                MusicSettings.Track wanted = Wanted(biome, room);
                 // Sala nova com outra faixa: corte seco (pedido do usuário em 2026-11-24). A faixa da sala anterior
                 // estava pausada com o mundo congelado; com a transição, ela voltava a tocar ao acordar o mundo e
                 // ouvia-se um pedaço dela antes da nova. A transição fica só para a troca de bioma andando.

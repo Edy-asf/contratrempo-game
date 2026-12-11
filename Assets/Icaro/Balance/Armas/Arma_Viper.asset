@@ -20,7 +20,7 @@ MonoBehaviour:
   WeaponPrefab: {fileID: 8743226420456870194, guid: 494fc861bfd8d7f4d910837f66de7db4, type: 3}
   Projectile: {fileID: 6405882273037715649, guid: ceacd846f2c4fcc4b945037385f9c9a9, type: 3}
   ShootType: 1
-  RoundsPerMinute: 1000
+  RoundsPerMinute: 700
   MagazineSize: 60
   ReloadTime: 1.4
   PelletsPerShot: 1
@@ -43,7 +43,7 @@ MonoBehaviour:
   RecoilTime: 0.09
   RecoilAttack: 0.15
   RecoilPivot: {x: 0.85, y: 0.9}
-  Damage: 22
+  Damage: 31
   ProjectileSpeed: 320
   ProjectileRadius: 0.04
   Range: 100

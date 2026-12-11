@@ -60,7 +60,7 @@ namespace Icaro
             Settings.Intensity = GameSettings.AimAssistIntensity;
 
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard[Settings.DebugKey].wasPressedThisFrame)
+            if (keyboard != null && Settings.DebugKey != Key.None && keyboard[Settings.DebugKey].wasPressedThisFrame)
                 Settings.DebugView = !Settings.DebugView;
 
             WeaponController weapon = m_Weapons ? m_Weapons.GetActiveWeapon() : null;

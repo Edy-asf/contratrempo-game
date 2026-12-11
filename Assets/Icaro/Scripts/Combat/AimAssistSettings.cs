@@ -39,7 +39,7 @@ namespace Icaro
         public bool DebugView;
 
         [Tooltip("Tecla que liga e desliga a depuração em jogo")]
-        public Key DebugKey = Key.F3;
+        public Key DebugKey = Key.None;
 
         public bool IsActive => Enabled && Intensity > 0f;
 

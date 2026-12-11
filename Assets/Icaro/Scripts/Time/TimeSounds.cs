@@ -97,7 +97,7 @@ namespace Icaro
             float tone = (Mathf.Sin(2f * Mathf.PI * phase) * 0.5f + Mathf.Sin(2f * Mathf.PI * phase * 1.5f) * 0.25f +
                           Mathf.Sin(2f * Mathf.PI * phase * 2f) * 0.18f) * env;
             float hiss = Hash(t) * 0.05f * env;
-            float tick = Tick(t - stop, 2100f, 0.5f) + Tick(t - stop, 420f, 0.35f);
+            float tick = Tick(t - stop, 2100f, 0.25f) + Tick(t - stop, 420f, 0.3f);
             return tone * 0.45f + hiss + tick;
         }
 

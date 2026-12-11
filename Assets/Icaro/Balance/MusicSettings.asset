@@ -19,14 +19,14 @@ MonoBehaviour:
     - 2
     Clip: {fileID: 0}
     Resource: Musica/Bosque/FightingThroughTimeAndSpace1
-    Bpm: 172
+    Bpm: 173
   - Biome: Bosque
     Rooms:
     - 3
     - 4
     Clip: {fileID: 0}
     Resource: Musica/Bosque/FightingThroughTimeAndSpace2
-    Bpm: 115
+    Bpm: 86.5
   - Biome: Bosque
     Rooms:
     - 5
@@ -56,6 +56,106 @@ MonoBehaviour:
     Clip: {fileID: 0}
     Resource: 
     Bpm: 128
+  Staged:
+  - Biome: Bosque
+    Chapters:
+    - Rooms:
+      - 1
+      - 2
+      - 5
+      Folder: Musica/Bosque/Etapas/Sala1
+      Bpm: 173
+      BeatsPerBar: 4
+      TailSeconds: 0.15
+      Calm: Calma
+      Stages:
+      - From: 0
+        Into: 
+        Loop: Etapa1
+      - From: 0.34
+        Into: 
+        Loop: Etapa2
+      - From: 0.67
+        Into: 
+        Loop: Etapa3
+      Clear: Fim
+      StageCutBars: 2
+    - Rooms:
+      - 3
+      - 4
+      - 6
+      - 7
+      Folder: Musica/Bosque/Etapas/Sala3
+      Bpm: 86.5
+      BeatsPerBar: 4
+      TailSeconds: 0.15
+      Calm: Calma
+      Stages:
+      - From: 0
+        Into: 
+        Loop: Etapa1
+      - From: 0.34
+        Into: 
+        Loop: Etapa2
+      - From: 0.67
+        Into: 
+        Loop: Etapa3
+      Clear: 
+      StageCutBars: 1
+    - Rooms: []
+      Folder: Musica/Bosque/Etapas/Sala5
+      Bpm: 150
+      BeatsPerBar: 4
+      TailSeconds: 0.15
+      Calm: Calma
+      Stages:
+      - From: 0
+        Into: Etapa1_Entrada
+        Loop: Etapa1
+      - From: 0.5
+        Into: Etapa2_Entrada
+        Loop: Etapa2
+      Clear: Fim
+      StageCutBars: 2
+    - Rooms: []
+      Folder: Musica/Bosque/Etapas/Sala6
+      Bpm: 160
+      BeatsPerBar: 4
+      TailSeconds: 0.15
+      Calm: Calma
+      Stages:
+      - From: 0
+        Into: 
+        Loop: Etapa1
+      - From: 0.34
+        Into: Etapa2_Entrada
+        Loop: Etapa2
+      - From: 0.67
+        Into: 
+        Loop: Etapa3
+      Clear: Fim
+      StageCutBars: 2
+    - Rooms: []
+      Folder: Musica/Bosque/Etapas/Sala7
+      Bpm: 172
+      BeatsPerBar: 4
+      TailSeconds: 0.15
+      Calm: Calma
+      Stages:
+      - From: 0
+        Into: Etapa1_Entrada
+        Loop: Etapa1
+      - From: 0.4
+        Into: 
+        Loop: Etapa2
+      - From: 0.75
+        Into: 
+        Loop: Etapa3
+      - From: 0.9
+        Into: Etapa4_Entrada
+        Loop: Etapa4
+      Clear: Fim
+      StageCutBars: 2
   Volume: 0.45
   PitchAtMax: 1.35
   ClockAtStart: 0.35

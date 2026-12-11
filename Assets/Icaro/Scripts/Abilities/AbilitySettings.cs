@@ -55,12 +55,12 @@ namespace Icaro
         [Tooltip("Velocidade do arremesso (m/s) e quanto sobe no começo")] public float SingularityThrowSpeed = 20f;
         public float SingularityThrowLift = 5f;
         [Tooltip("Altura em que flutua depois de parar (m)")] public float SingularityHover = 1.2f;
-        [Tooltip("Raio e duração do puxão")] public float SingularityPullRadius = 10f;
+        [Tooltip("Raio e duração do puxão")] public float SingularityPullRadius = 20f;
         public float SingularityPullTime = 1.2f;
         [Tooltip("Velocidade do puxão no centro e na borda (m/s)")] public float SingularityPullSpeed = 11f;
         public float SingularityPullEdgeSpeed = 4f;
-        [Tooltip("Raio e dano da explosão")] public float SingularityBlastRadius = 3.5f;
-        public float SingularityDamage = 160f;
+        [Tooltip("Raio e dano da explosão")] public float SingularityBlastRadius = 7f;
+        public float SingularityDamage = 480f;
         [Min(1f)] public float SingularityCooldown = 18f;
         public int SingularityPrice = 110;
 
@@ -75,7 +75,7 @@ namespace Icaro
         public float GlaiveBounceRange = 16f;
         [Min(1)] public int GlaiveTargets = 4;
         public float GlaiveSpeed = 38f;
-        public float GlaiveDamage = 90f;
+        public float GlaiveDamage = 270f;
         [Tooltip("Dano a mais a cada ricochete (0,1 = +10%)")] public float GlaiveBounceBonus = 0.1f;
         [Min(1f)] public float GlaiveCooldown = 9f;
         public int GlaivePrice = 100;
@@ -94,14 +94,14 @@ namespace Icaro
         [Header("Canhão de Plasma")]
         public string PlasmaName = "Canhão de Plasma";
         [TextArea] public string PlasmaDescription =
-            "Segure para carregar e solte para disparar uma esfera de plasma que explode a até {0} m do impacto.";
+            "Carrega sozinho e dispara uma esfera de plasma que explode a até {0} m do impacto.";
         [Tooltip("Segundos para a carga completa")] [Min(0.1f)] public float PlasmaChargeTime = 0.9f;
         [Tooltip("Fração do dano e do raio com a carga mínima (soltar logo)")] [Range(0.1f, 1f)]
         public float PlasmaMinCharge = 0.35f;
         public float PlasmaSpeed = 46f;
         public float PlasmaRange = 90f;
         public float PlasmaBlastRadius = 7f;
-        public float PlasmaDamage = 420f;
+        public float PlasmaDamage = 1260f;
         [Min(1f)] public float PlasmaCooldown = 14f;
         public int PlasmaPrice = 120;
 
@@ -111,7 +111,7 @@ namespace Icaro
             "Pisa forte no chão: dano e empurrão em quem estiver a até {0} m e os tiros inimigos perto somem. No ar, " +
             "você para e desce de uma vez.";
         public float StompRadius = 12f;
-        public float StompDamage = 40f;
+        public float StompDamage = 1000f;
         [Tooltip("Velocidade inicial do empurrão (m/s) e quanto dura")] public float StompPush = 20f;
         public float StompPushTime = 0.45f;
         [Tooltip("Velocidade da investida até o chão (m/s) e o tempo máximo dela")] public float StompDiveSpeed = 45f;

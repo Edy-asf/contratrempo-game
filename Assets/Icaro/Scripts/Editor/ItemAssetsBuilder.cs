@@ -50,7 +50,7 @@ namespace Icaro.EditorTools
                     null,
                     E(PlayerStat.MoveSpeed, 0.09f, 0.09f)),
                 Item("PolvoraSintetica", "Pólvora Sintética", "V", ItemRarity.Comum, ItemTag.Dano,
-                    "+8% de dano em todos os tiros.",
+                    "+8% de dano em todos os tiros, nas habilidades e no soco.",
                     "+8% por pilha.",
                     null,
                     E(PlayerStat.DamageBonus, 0.08f, 0.08f)),

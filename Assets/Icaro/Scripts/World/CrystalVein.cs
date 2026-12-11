@@ -11,6 +11,9 @@ namespace Icaro
     // no raio. Apagado, o objetivo faz brotar de novo com o tempo. (Feed, a recarga pelo Carrapato, ficou sem uso.)
     // Montado pelo gerador do Bosque: o cristal aceso
     // no filho Lit (com os colisores que levam tiro e o Damageable), o toco escuro em Dead (sempre à vista) e a luz.
+    // Decorativo (2026-12-10, a Pedreira virou sala comum): aceso desde o começo, sem sino, quebrado a tiros não
+    // explode nem fere ninguém e não brota de novo; quebrado durante a luta, deixa o mundo em câmera lenta como a
+    // habilidade (PlayerAbilities.TriggerSlow).
     [RequireComponent(typeof(Health))]
     public class CrystalVein : MonoBehaviour
     {
@@ -36,6 +39,9 @@ namespace Icaro
         public float GrowTime = 1.4f;
 
         public static readonly List<CrystalVein> All = new List<CrystalVein>();
+
+        // Só decoração: não explode, não brota de novo e, quebrado na luta, liga a câmera lenta
+        public bool Decorative { get; set; }
 
         public State Current { get; private set; } = State.Dormant;
         public bool IsLit => Current == State.Lit;
@@ -93,7 +99,17 @@ namespace Icaro
             m_Grow = 0f;
             m_Relight = 0f;
             m_Claims.Clear();
-            EnemySounds.Play(LiftSounds.Chime, transform.position, 0.35f, 1.4f, 0.08f, 8f);
+        }
+
+        // Aceso na hora, sem brotar nem som (os veios decorativos começam assim)
+        public void LightUp()
+        {
+            Current = State.Lit;
+            m_Grow = 1f;
+            m_Relight = 0f;
+            if (m_Health)
+                m_Health.CurrentHealth = m_Health.MaxHealth;
+            Apply(1f, true);
         }
 
         // Quebra e apaga. 'blast' (a tiros ou em cadeia): explode, fere os inimigos em volta e estoura os veios acesos
@@ -108,6 +124,17 @@ namespace Icaro
             m_Relight = 0f;
             Vector3 center = Lit ? Lit.position : transform.position + Vector3.up;
             blast &= wasLit;
+            if (Decorative)
+            {
+                // Sem explosão: estilhaça e, na luta, o tempo fica lento
+                EnemySounds.Play(LiftSounds.Crack, center, 0.8f, 1.25f, 0.08f, 9f);
+                CameraShake.AddTrauma(0.12f);
+                StartCoroutine(Shards(center, 18, 7f));
+                Apply(0f, false);
+                if (wasLit && TimeManager.CurrentlyRunning && PlayerAbilities.Instance)
+                    PlayerAbilities.Instance.TriggerSlow();
+                return;
+            }
             EnemySounds.Play(LiftSounds.Crack, center, blast ? 1f : 0.6f, 1.25f, 0.08f, 9f);
             CameraShake.AddTrauma(blast ? 0.25f : 0.05f);
             StartCoroutine(Shards(center, blast ? 22 : 10, blast ? 9f : 5f));

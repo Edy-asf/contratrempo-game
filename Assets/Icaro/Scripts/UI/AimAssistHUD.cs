@@ -24,6 +24,9 @@ namespace Icaro
         const int k_DebugDots = 32;
 
         Canvas m_Canvas;
+
+        // Canvas da mira (o modo livre esconde o resto do HUD e deixa este)
+        public Canvas Canvas => m_Canvas;
         CrosshairGraphic m_Crosshair;
         RectTransform m_Marker;
         Image m_MarkerImage;
